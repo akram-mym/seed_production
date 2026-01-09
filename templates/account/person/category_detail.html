@@ -1,0 +1,219 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Category Details{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="page-header p-4 rounded-3" 
+                 style="background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-box bg-white rounded-circle p-3 me-3 shadow">
+                            <i class="bi bi-tag text-primary fs-3"></i>
+                        </div>
+                        <div>
+                            <h1 class="h3 text-white mb-1">Category Details</h1>
+                            <p class="text-white-50 mb-0">View detailed information about this category</p>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'account:category_update' category.pk %}" class="btn btn-warning btn-lg">
+                            <i class="bi bi-pencil me-2"></i>Edit
+                        </a>
+                        <a href="{% url 'account:category_list' %}" class="btn btn-light btn-lg">
+                            <i class="bi bi-arrow-left me-2"></i>Back to List
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="row">
+        <!-- Left Column: Category Info -->
+        <div class="col-lg-8">
+            <!-- Basic Information Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Basic Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Category ID</label>
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="mb-0 text-primary">{{ category.catagory_id }}</h4>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Category Name</label>
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="mb-0">{{ category.catagory }}</h4>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Company ID</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ category.com_id }}
+                            </div>
+                        </div>
+                        
+                        {% if created_date %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Created Date</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-calendar-plus me-2"></i>{{ created_date }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if last_updated %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Last Updated</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-clock-history me-2"></i>{{ last_updated }}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Category ID Generation Info -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-lightbulb me-2"></i>About Category ID</h5>
+                </div>
+                <div class="card-body">
+                    <p>The category ID <strong>{{ category.catagory_id }}</strong> was automatically generated from the category name <strong>"{{ category.catagory }}"</strong>.</p>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>How it works:</strong> The system takes the first letter of each word in the category name to create the ID.
+                        {% if category.com_id %}
+                        The company ID <strong>{{ category.com_id }}</strong> is prefixed to ensure uniqueness across the organization.
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column: Actions & Stats -->
+        <div class="col-lg-4">
+            <!-- Quick Actions Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-lightning me-2"></i>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'account:category_update' category.pk %}" class="btn btn-primary btn-lg">
+                            <i class="bi bi-pencil-square me-2"></i>Edit Category
+                        </a>
+                        <a href="{% url 'account:category_delete' category.pk %}" class="btn btn-danger btn-lg">
+                            <i class="bi bi-trash me-2"></i>Delete Category
+                        </a>
+                        <a href="{% url 'account:category_list' %}" class="btn btn-outline-secondary btn-lg">
+                            <i class="bi bi-list-ul me-2"></i>View All Categories
+                        </a>
+                        <button class="btn btn-outline-info btn-lg" onclick="window.print()">
+                            <i class="bi bi-printer me-2"></i>Print Details
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Category Stats Card -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Category Statistics</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <div class="icon-wrapper bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3">
+                            <i class="bi bi-tag-fill text-warning" style="font-size: 2rem;"></i>
+                        </div>
+                    </div>
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h5 class="text-primary mb-1">{{ category.catagory_id|length }}</h5>
+                                <small class="text-muted">ID Length</small>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h5 class="text-success mb-1">{{ category.catagory|length }}</h5>
+                                <small class="text-muted">Name Length</small>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded">
+                                <h5 class="text-info mb-1">{{ category.pk }}</h5>
+                                <small class="text-muted">Database ID</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-header {
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-box {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .card {
+        border-radius: 12px;
+        border: none;
+    }
+    
+    .card-header {
+        border-radius: 12px 12px 0 0 !important;
+    }
+    
+    .icon-wrapper {
+        width: 80px;
+        height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa !important;
+    }
+    
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem;
+        font-weight: 500;
+    }
+    
+    .alert {
+        border-radius: 8px;
+        border: none;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add any interactive features here
+        console.log('Category details loaded for:', '{{ category.catagory }}');
+    });
+</script>
+{% endblock %}

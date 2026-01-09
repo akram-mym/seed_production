@@ -1,0 +1,512 @@
+
+{% extends 'common_code/account_base.html' %}
+{% comment %} {% load crispy_forms_tags %}  <!-- Optional: if using django-crispy-forms --> {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">{{ title }}</h3>
+                    <p class="text-muted mb-0">Farmer Code: {{ farmer.farmer_code }}</p>
+                </div>
+                
+                <div class="card-body">
+                    <!-- Messages -->
+                    {% if messages %}
+                    <div class="mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <form method="post" enctype="multipart/form-data" id="production-form">
+                        {% csrf_token %}
+                        {{ formset.management_form }}
+                        
+                        <!-- Hidden field for company ID if needed -->
+                        {% if com_id %}
+                        <input type="hidden" name="com_id" value="{{ com_id }}">
+                        {% endif %}
+                        
+                        <!-- Display non-field errors -->
+                        {% if formset.non_form_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in formset.non_form_errors %}
+                            <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Formset Forms -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="formset-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 20%">Crop name</th>
+                                        <th style="width: 20%">Land</th>
+                                        <th style="width: 20%">Sowing Time</th>
+                                        <th style="width: 15%">Yield</th>
+                                        <th style="width: 15%">Note</th>
+                                        <th style="width: 10%">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="formset-container">
+                                    {% for form in formset %}
+                                    <tr class="formset-row">
+                                        <!-- Form errors for this row -->
+                                        {% if form.non_field_errors %}
+                                        <td colspan="5" class="bg-danger text-white">
+                                            {% for error in form.non_field_errors %}
+                                            {{ error }}
+                                            {% endfor %}
+                                        </td>
+                                        {% endif %}
+                                        
+                                        <!-- Hidden fields (including ID) -->
+                                        {% for hidden in form.hidden_fields %}
+                                        {{ hidden }}
+                                        {% endfor %}
+                                        
+                                        <!-- Visible fields -->
+                                        <td>
+                                            {{ form.crop_name }}
+                                            {% if form.crop_name.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.crop_name.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.land_decimal }}
+                                            {% if form.quantity.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.land_decimal.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.ps_time }}
+                                            {% if form.ps_time.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.ps_time.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.yield_detail }}
+                                            {% if form.yield_detail.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.yield_detail.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.note }}
+                                            {% if form.note.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.note.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            {% if form.instance.pk %}
+                                            {{ form.DELETE }}
+                                            {% else %}
+                                            <button type="button" class="btn btn-sm btn-danger remove-row" 
+                                                    {% if forloop.first %}disabled{% endif %}>
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Add More / Remove Buttons -->
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <button type="button" id="add-more" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-plus-circle me-1"></i> Add Another Product
+        </button>
+        <button type="button" id="remove-last" class="btn btn-outline-danger btn-sm ms-2" disabled>
+            <i class="fas fa-minus-circle me-1"></i> Remove Last
+        </button>
+        <button type="button" id="clear-empty" class="btn btn-outline-warning btn-sm ms-2">
+            <i class="fas fa-broom me-1"></i> Clear Empty Rows
+        </button>
+    </div>
+    
+    <div class="text-muted">
+        <small id="row-counter">
+            <i class="fas fa-list-ol me-1"></i>
+            <span id="total-rows">1</span> product(s) added
+        </small>
+        <div class="form-check form-check-inline ms-3">
+            <input class="form-check-input" type="checkbox" id="auto-add">
+            <label class="form-check-label" for="auto-add">
+                <small>Auto-add empty row</small>
+            </label>
+        </div>
+    </div>
+</div>
+
+                        
+                        <!-- Form Errors Summary -->
+                        {% if formset.total_error_count %}
+                        <div class="alert alert-warning">
+                            <strong>Please correct the following errors:</strong>
+                            <ul class="mb-0">
+                                {% for form in formset %}
+                                    {% for field in form %}
+                                        {% for error in field.errors %}
+                                        <li>Row {{ forloop.parentloop.counter }}: {{ field.label }} - {{ error }}</li>
+                                        {% endfor %}
+                                    {% endfor %}
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{% url 'seeddealer:farmer_production_detail_list' %}" 
+                               class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Back to List
+                            </a>
+                            <div>
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save"></i> Save Changes
+                                </button>
+                                <button type="reset" class="btn btn-outline-secondary">
+                                    <i class="fas fa-undo"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Info Alert -->
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Tip:</strong> You can add multiple products at once. Empty rows will be ignored when saving.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .formset-row td {
+        vertical-align: middle !important;
+    }
+    
+    .form-control.is-invalid {
+        border-color: #dc3545;
+    }
+    
+    /* Highlight empty forms differently */
+    .empty-form {
+        background-color: #f8f9fa;
+    }
+    
+    /* Style for delete checkbox */
+    .delete-checkbox {
+        transform: scale(1.2);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formsetContainer = document.getElementById('formset-container');
+    const addButton = document.getElementById('add-more');
+    const removeLastButton = document.getElementById('remove-last');
+    const clearEmptyButton = document.getElementById('clear-empty');
+    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+    const rowCounter = document.getElementById('total-rows');
+    const autoAddCheckbox = document.getElementById('auto-add');
+    
+    // Get the empty form template
+    const emptyFormTemplate = document.getElementById('empty-form-template')?.innerHTML || 
+        document.querySelector('.formset-row:last-child')?.outerHTML;
+    
+    let formCount = parseInt(totalForms.value) || 0;
+    let maxForms = parseInt(document.getElementById('id_form-MAX_NUM_FORMS').value) || 1000;
+    
+    // Initialize row counter
+    updateRowCounter();
+    
+    // Add new form row with validation
+    addButton.addEventListener('click', addNewRow);
+    
+    // Remove last row
+    removeLastButton.addEventListener('click', function() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        if (rows.length > 1) {
+            const lastRow = rows[rows.length - 1];
+            
+            // Check if row has data
+            const hasData = Array.from(lastRow.querySelectorAll('input:not([type="hidden"]), select, textarea'))
+                .some(field => field.value.trim() !== '');
+            
+            if (hasData && !confirm('This row contains data. Are you sure you want to remove it?')) {
+                return;
+            }
+            
+            lastRow.remove();
+            updateFormIndices();
+        }
+    });
+    
+    // Clear empty rows
+    clearEmptyButton.addEventListener('click', function() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        let removedCount = 0;
+        
+        rows.forEach(row => {
+            if (row !== rows[0]) { // Don't remove first row
+                const hasData = Array.from(row.querySelectorAll('input:not([type="hidden"]), select, textarea'))
+                    .some(field => field.value.trim() !== '');
+                
+                if (!hasData) {
+                    row.remove();
+                    removedCount++;
+                }
+            }
+        });
+        
+        if (removedCount > 0) {
+            updateFormIndices();
+            showToast(`Cleared ${removedCount} empty row(s)`);
+        } else {
+            showToast('No empty rows found', 'warning');
+        }
+    });
+    
+    // Auto-add functionality
+    autoAddCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            // Monitor the last row for input
+            monitorLastRow();
+        }
+    });
+    
+    // Add new row function
+    function addNewRow() {
+        if (formCount >= maxForms) {
+            showToast(`Maximum ${maxForms} products allowed`, 'warning');
+            return;
+        }
+        
+        const newRow = createNewRow();
+        formsetContainer.appendChild(newRow);
+        formCount++;
+        totalForms.value = formCount;
+        updateRowCounter();
+        updateButtonStates();
+        
+        // Focus on first input in new row
+        const firstInput = newRow.querySelector('input, select, textarea');
+        if (firstInput) firstInput.focus();
+        
+        // Scroll to new row
+        newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        
+        // Add animation
+        newRow.classList.add('highlight-new');
+        setTimeout(() => newRow.classList.remove('highlight-new'), 1000);
+    }
+    
+    // Create new row with proper field indices
+    function createNewRow() {
+        const template = document.createElement('template');
+        template.innerHTML = emptyFormTemplate;
+        const newRow = template.content.firstElementChild;
+        
+        // Update all field indices
+        const inputs = newRow.querySelectorAll('input, select, textarea');
+        const regex = /form-(\d+)-/g;
+        
+        inputs.forEach(input => {
+            if (input.name) {
+                input.name = input.name.replace(regex, `form-${formCount}-`);
+                input.id = `id_${input.name}`;
+                
+                // Clear values for new rows
+                if (!input.name.includes('DELETE') && !input.name.includes('id')) {
+                    input.value = '';
+                    input.classList.remove('is-valid', 'is-invalid');
+                }
+                
+                // Add change listener for auto-add
+                if (autoAddCheckbox.checked && !input.name.includes('DELETE')) {
+                    input.addEventListener('input', monitorLastRow);
+                }
+            }
+        });
+        
+        // Add remove button functionality
+        const removeBtn = newRow.querySelector('.remove-row');
+        if (removeBtn) {
+            removeBtn.disabled = false;
+            removeBtn.addEventListener('click', function() {
+                const row = this.closest('.formset-row');
+                row.remove();
+                updateFormIndices();
+            });
+        }
+        
+        return newRow;
+    }
+    
+    // Monitor last row for auto-add
+    function monitorLastRow() {
+        if (!autoAddCheckbox.checked) return;
+        
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        if (rows.length === 0) return;
+        
+        const lastRow = rows[rows.length - 1];
+        const hasData = Array.from(lastRow.querySelectorAll('input:not([type="hidden"]), select, textarea'))
+            .some(field => field.value.trim() !== '');
+        
+        if (hasData && formCount < maxForms) {
+            // Check if we already added a new row (prevent infinite loop)
+            const nextRow = lastRow.nextElementSibling;
+            if (!nextRow || !nextRow.classList.contains('formset-row')) {
+                setTimeout(addNewRow, 300); // Small delay for better UX
+            }
+        }
+    }
+    
+    // Update form indices after changes
+    function updateFormIndices() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        formCount = rows.length;
+        totalForms.value = formCount;
+        
+        rows.forEach((row, index) => {
+            const inputs = row.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                if (input.name) {
+                    input.name = input.name.replace(/form-\d+-/, `form-${index}-`);
+                    input.id = `id_${input.name}`;
+                }
+            });
+        });
+        
+        updateRowCounter();
+        updateButtonStates();
+    }
+    
+    // Update row counter
+    function updateRowCounter() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        const filledRows = Array.from(rows).filter(row => {
+            return Array.from(row.querySelectorAll('input:not([type="hidden"]), select, textarea'))
+                .some(field => field.value.trim() !== '');
+        }).length;
+        
+        rowCounter.textContent = `${filledRows} of ${rows.length}`;
+    }
+    
+    // Update button states
+    function updateButtonStates() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        removeLastButton.disabled = rows.length <= 1;
+        clearEmptyButton.disabled = rows.length <= 1;
+        addButton.disabled = formCount >= maxForms;
+        
+        if (formCount >= maxForms) {
+            addButton.title = `Maximum limit reached (${maxForms})`;
+            addButton.classList.add('disabled');
+        } else {
+            addButton.title = '';
+            addButton.classList.remove('disabled');
+        }
+    }
+    
+    // Show toast notification
+    function showToast(message, type = 'info') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-bg-${type} border-0`;
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">
+                    ${message}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        
+        // Add to container
+        const container = document.getElementById('toast-container') || createToastContainer();
+        container.appendChild(toast);
+        
+        // Initialize and show
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        
+        // Remove after hide
+        toast.addEventListener('hidden.bs.toast', () => toast.remove());
+        
+        return bsToast;
+    }
+    
+    // Create toast container if not exists
+    function createToastContainer() {
+        const container = document.createElement('div');
+        container.id = 'toast-container';
+        container.className = 'toast-container position-fixed top-0 end-0 p-3';
+        document.body.appendChild(container);
+        return container;
+    }
+    
+    // Listen for input changes to update counter
+    formsetContainer.addEventListener('input', function() {
+        updateRowCounter();
+    });
+    
+    // Initialize button states
+    updateButtonStates();
+    
+    // Add some CSS dynamically
+    const style = document.createElement('style');
+    style.textContent = `
+        .highlight-new {
+            animation: highlight-fade 1s ease-out;
+            background-color: rgba(25, 135, 84, 0.1) !important;
+        }
+        
+        @keyframes highlight-fade {
+            0% { background-color: rgba(25, 135, 84, 0.3); }
+            100% { background-color: rgba(25, 135, 84, 0.1); }
+        }
+        
+        .formset-row:hover {
+            background-color: rgba(0, 0, 0, 0.02);
+        }
+        
+        .btn-sm i {
+            font-size: 0.9em;
+        }
+    `;
+    document.head.appendChild(style);
+});
+</script>
+{% endblock %}

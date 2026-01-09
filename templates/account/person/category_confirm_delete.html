@@ -1,0 +1,230 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Delete Category{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <!-- Delete Confirmation Card -->
+            <div class="card shadow-lg border-danger">
+                <div class="card-header bg-danger text-white py-3">
+                    <h3 class="card-title mb-0 text-center">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Delete Category
+                    </h3>
+                </div>
+                
+                <div class="card-body p-4">
+                    <!-- Warning Icon -->
+                    <div class="text-center mb-4">
+                        <div class="icon-wrapper bg-danger bg-opacity-10 rounded-circle d-inline-flex p-4">
+                            <i class="bi bi-trash text-danger" style="font-size: 3rem;"></i>
+                        </div>
+                    </div>
+                    
+                    <!-- Warning Message -->
+                    <div class="alert alert-danger" role="alert">
+                        <h5 class="alert-heading">
+                            <i class="bi bi-exclamation-octagon-fill me-2"></i>
+                            Warning: This action cannot be undone!
+                        </h5>
+                        <p class="mb-0">
+                            You are about to permanently delete a category. This action will remove all associated data.
+                        </p>
+                    </div>
+                    
+                    <!-- Category Details -->
+                    <div class="card border-warning mb-4">
+                        <div class="card-header bg-warning bg-opacity-10 border-warning">
+                            <h5 class="mb-0">
+                                <i class="bi bi-info-circle me-2"></i>Category Details
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label text-muted">Category ID</label>
+                                    <p class="fw-bold">{{ category.catagory_id }}</p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label text-muted">Category Name</label>
+                                    <p class="fw-bold">{{ category.catagory }}</p>
+                                </div>
+                            </div>
+                            {% if category.created_at %}
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label text-muted">Created On</label>
+                                    <p>{{ category.created_at|date:"F d, Y" }}</p>
+                                </div>
+                                {% if category.updated_at %}
+                                <div class="col-md-6">
+                                    <label class="form-label text-muted">Last Updated</label>
+                                    <p>{{ category.updated_at|date:"F d, Y" }}</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Impact Assessment -->
+                    <div class="card border-info mb-4">
+                        <div class="card-header bg-info bg-opacity-10 border-info">
+                            <h5 class="mb-0">
+                                <i class="bi bi-graph-down me-2"></i>What will be affected?
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item">
+                                    <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                    The category will be permanently removed from the system
+                                </li>
+                                <li class="list-group-item">
+                                    <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                    Any associated transactions using this category may be affected
+                                </li>
+                                <li class="list-group-item">
+                                    <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                    This action cannot be reversed or undone
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Confirmation Form -->
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label for="confirmationText" class="form-label fw-bold">
+                                <i class="bi bi-shield-exclamation me-1"></i>
+                                Type "DELETE" to confirm
+                            </label>
+                            <input type="text" class="form-control form-control-lg" 
+                                   id="confirmationText" 
+                                   placeholder="Type DELETE here" 
+                                   required
+                                   oninput="validateConfirmation(this)">
+                            <div class="form-text text-muted">
+                                This extra step ensures you really want to delete this category.
+                            </div>
+                            <div id="confirmationError" class="text-danger small mt-1" style="display: none;">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                Please type "DELETE" exactly as shown to confirm.
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between pt-3 border-top">
+                            <a href="{% url 'account:category_list' %}" class="btn btn-outline-secondary btn-lg">
+                                <i class="bi bi-arrow-left me-2"></i>Cancel
+                            </a>
+                            
+                            <button type="submit" class="btn btn-danger btn-lg" id="deleteBtn" disabled>
+                                <i class="bi bi-trash me-2"></i>Delete Category Permanently
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Card Footer -->
+                <div class="card-footer bg-light py-3">
+                    <div class="text-center">
+                        <small class="text-muted">
+                            <i class="bi bi-shield-lock me-1"></i>
+                            Security confirmation required for irreversible actions
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border-radius: 12px;
+    }
+    
+    .card-header {
+        border-radius: 12px 12px 0 0 !important;
+    }
+    
+    .icon-wrapper {
+        width: 120px;
+        height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .list-group-item {
+        border: none;
+        padding: 0.75rem 0;
+    }
+    
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+    }
+    
+    input:invalid {
+        border-color: #dc3545;
+    }
+    
+    #deleteBtn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const confirmationInput = document.getElementById('confirmationText');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const confirmationError = document.getElementById('confirmationError');
+        
+        function validateConfirmation(input) {
+            const value = input.value.trim().toUpperCase();
+            const isValid = value === 'DELETE';
+            
+            if (isValid) {
+                input.classList.remove('is-invalid');
+                input.classList.add('is-valid');
+                confirmationError.style.display = 'none';
+                deleteBtn.disabled = false;
+            } else {
+                input.classList.remove('is-valid');
+                input.classList.add('is-invalid');
+                confirmationError.style.display = value ? 'block' : 'none';
+                deleteBtn.disabled = true;
+            }
+            
+            return isValid;
+        }
+        
+        // Initial validation
+        validateConfirmation(confirmationInput);
+        
+        // Form submission validation
+        const form = document.querySelector('form');
+        form.addEventListener('submit', function(e) {
+            if (!validateConfirmation(confirmationInput)) {
+                e.preventDefault();
+                confirmationError.style.display = 'block';
+            } else {
+                // Final confirmation
+                if (!confirm('Are you absolutely sure you want to delete this category?\n\nThis action is PERMANENT and cannot be undone.')) {
+                    e.preventDefault();
+                }
+            }
+        });
+        
+        // Auto-focus on confirmation input
+        confirmationInput.focus();
+    });
+</script>
+{% endblock %}

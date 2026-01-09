@@ -1,0 +1,25 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}Delete Block{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card shadow border-0">
+                <div class="card-header bg-danger text-white text-center">
+                    <h3 class="mb-0">Confirm Delete</h3>
+                </div>
+                <div class="card-body p-4 text-center">
+                    <p class="mb-4">Are you sure you want to delete block: <strong>{{ block.b_name }}</strong> ({{ block.b_id }})?</p>
+                    <form method="post" class="d-flex justify-content-center gap-3">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-lg px-4">Yes, Delete</button>
+                        <a href="{% url 'account:block_list' %}" class="btn btn-secondary btn-lg px-4">Cancel</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

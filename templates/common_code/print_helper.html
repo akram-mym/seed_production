@@ -1,0 +1,10 @@
+<!-- In any template -->
+<a href="{% url 'invoice_print' invoice.pk %}" target="_blank" class="btn btn-primary">
+    <i class="fas fa-print"></i> Print
+</a>
+
+<!-- Or with auto-print -->
+<a href="{% url 'invoice_print' invoice.pk %}?autoprint=true" target="_blank" 
+   class="btn btn-success">
+    <i class="fas fa-print"></i> Print & Open
+</a>

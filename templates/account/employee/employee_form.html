@@ -1,0 +1,63 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}{{ form.instance.pk|yesno:"Edit Employee,Add Employee" }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">
+                {% if form.instance.pk %} Edit Employee {% else %} Add New Employee {% endif %}
+            </h4>
+        </div>
+        <div class="card-body">
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label">Employee Name</label>
+                    {{ form.em_Name }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Mobile</label>
+                    {{ form.em_Mobile }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Salary</label>
+                    {{ form.em_Salary }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    {{ form.em_Email }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Birth Date</label>
+                    {{ form.em_Birth_Date }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Join Date</label>
+                    {{ form.em_Join_Date }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Designation</label>
+                    {{ form.em_Desin }}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Department</label>
+                    {{ form.em_Dept }}
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-2">Save</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

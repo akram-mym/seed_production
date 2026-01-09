@@ -1,0 +1,54 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% load math_filters %}  {# <- here at top #}
+
+{% block title %}Land Measures - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+{% include "land/land_header.html" %}
+
+<div class="container mt-4">
+    <h4 class="mb-3">Land Measures Plot to Plot</h4>
+    <form method="get" class="mb-3">
+        <input type="text" name="q" placeholder="Search Plot No,LName" value="{{ query }}">
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    </form>
+
+    {% if measures %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Plot No</th>                    
+                    <th>Landlord</th>
+                    <th>Owner Type</th>                    
+                    <th class="text-end">Area (Deci)</th>
+                    <th class="text-end">Area (Acres)</th>
+                    <th colspan=2> Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in measures %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ m.plot_no|slice:"-4:" }}</td>
+                    <td>{{ m.landlord }}</td>
+                    <td>{{ m.plot_owner_id }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|multiply:100|floatformat:2 }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
+                    <td><a href="{% url 'land:landmeasure_detail' m.id %}" class="btn btn-sm btn-info">View</a></td>
+                    <td><a href="{% url 'land:landmeasure_update' m.id %}" class="btn btn-sm btn-warning">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-info text-center">
+        No land measurements found.
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

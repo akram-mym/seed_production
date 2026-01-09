@@ -1,0 +1,40 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Zilla List{% endblock %}
+{% block content %}
+{% include 'seeddealer/zilla_upzilla/zilla_upazila_header.html' %}
+<div class="container mt-4">
+    <h2>Zilla List</h2>
+    <a href="{% url 'seeddealer:zilla_create' %}" class="btn btn-success mb-3">
+        <i class="bi bi-plus-circle"></i> Add New Zilla
+    </a>
+    <table class="table table-bordered table-striped">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for zilla in zillas %}
+            <tr>
+                <td>{{ zilla.zilla_code }}</td>
+                <td>{{ zilla.name }}</td>
+                <td>
+                    <a href="{% url 'seeddealer:zilla_update' zilla.zilla_code %}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-pencil-square"></i> Edit
+                    </a>
+                    <a href="{% url 'seeddealer:zilla_delete' zilla.zilla_code %}" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash"></i> Delete
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3">No zillas found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,199 @@
+{% extends 'product/product/pr_base.html' %}
+
+{% block title %}{{ title }} - Product Management{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="bi bi-{% if receipt %}pencil{% else %}plus-circle{% endif %}"></i>
+                    {{ title }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <!-- Non-field errors -->
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}
+                                {{ error }}<br>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        <!-- Invoice -->
+                        <div class="col-md-6">
+                            <label for="{{ form.invoice.id_for_label }}" class="form-label">{{ form.invoice.label }}</label>
+                            {{ form.invoice }}
+                            {% if form.invoice.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.invoice.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Product -->
+                        <div class="col-md-6">
+                            <label for="{{ form.product.id_for_label }}" class="form-label">{{ form.product.label }}</label>
+                            {{ form.product }}
+                            {% if form.product.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.product.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Receive Date -->
+                        <div class="col-md-6">
+                            <label for="{{ form.receive_date.id_for_label }}" class="form-label">{{ form.receive_date.label }}</label>
+                            {{ form.receive_date }}
+                            {% if form.receive_date.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.receive_date.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Quantity -->
+                        <div class="col-md-6">
+                            <label for="{{ form.product_quantity.id_for_label }}" class="form-label">{{ form.product_quantity.label }}</label>
+                            <div class="input-group">
+                                {{ form.product_quantity }}
+                                <span class="input-group-text">units</span>
+                            </div>
+                            {% if form.product_quantity.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.product_quantity.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label for="{{ form.note.id_for_label }}" class="form-label">{{ form.note.label }}</label>
+                            {{ form.note }}
+                            {% if form.note.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.note.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Form actions -->
+                    <div class="row mt-4">
+                        <div class="col-12 d-flex justify-content-between">
+                            <a href="{% url 'product:product_received_list' %}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Back to List
+                            </a>
+                            <div>
+                                {% if show_save_and_add %}
+                                <button type="submit" name="save_and_add" class="btn btn-outline-primary">
+                                    <i class="bi bi-plus-circle"></i> Save & Add Another
+                                </button>
+                                {% endif %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-circle"></i> {{ submit_text }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Stock Info -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-box"></i> Stock Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center" id="stock-info">
+                    <div class="col-md-3">
+                        <div class="p-3 border rounded">
+                            <h5 class="mb-1" id="opening-stock">0</h5>
+                            <small class="text-muted">Opening Stock</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 border rounded">
+                            <h5 class="mb-1" id="received-stock">0</h5>
+                            <small class="text-muted">Received</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 border rounded">
+                            <h5 class="mb-1" id="deliver-stock">0</h5>
+                            <small class="text-muted">Delivered</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-3 border rounded bg-light">
+                            <h5 class="mb-1 text-success" id="closing-stock">0</h5>
+                            <small class="text-muted">Available Stock</small>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-muted mt-3 mb-0" id="stock-message">
+                    Select a product and invoice to view stock information.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Initialize Select2
+    $('#id_invoice, #id_product').select2({
+        theme: 'bootstrap-5',
+        width: '100%',
+        placeholder: 'Select an option...'
+    });
+
+    function loadStockInfo() {
+        var productId = $('#id_product').val();
+        var invoiceId = $('#id_invoice').val();
+
+        if (productId && invoiceId) {
+            $.ajax({
+                url: '{% url "product:ajax_check_stock" %}',
+                data: {
+                    'product_id': productId,
+                    'invoice_id': invoiceId
+                },
+                success: function(data) {
+                    $('#opening-stock').text(data.opening_stock.toFixed(2));
+                    $('#received-stock').text(data.received_stock.toFixed(2));
+                    $('#deliver-stock').text(data.deliver_stock.toFixed(2));
+                    $('#closing-stock').text(data.closing_stock.toFixed(2));
+
+                    if (data.closing_stock > 0) {
+                        $('#stock-message').html(
+                            '<i class="bi bi-check-circle text-success"></i> Stock available: ' + data.closing_stock.toFixed(2) + ' units'
+                        );
+                    } else {
+                        $('#stock-message').html(
+                            '<i class="bi bi-exclamation-triangle text-warning"></i> No stock available for this product'
+                        );
+                    }
+                }
+            });
+        } else {
+            $('#stock-info h5').text('0');
+            $('#stock-message').text('Select a product and invoice to view stock information.');
+        }
+    }
+
+    $('#id_product, #id_invoice').on('change', loadStockInfo);
+});
+</script>
+{% endblock %}

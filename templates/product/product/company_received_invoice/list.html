@@ -1,0 +1,52 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block title %}Company Received Invoices{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="bi bi-receipt"></i> Company Received Invoices</h1>
+    <a href="{% url 'product:company_received_invoice_create_func' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Add New Invoice
+    </a>
+</div>
+
+<form method="get" class="mb-3">
+    <input type="text" name="q" class="form-control" placeholder="Search invoices..." value="{{ query }}">
+</form>
+
+{% if invoices %}
+<div class="table-responsive">
+    <table class="table table-bordered table-hover">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>Invoice No</th>
+                <th>Company</th>
+                <th>Invoice Date</th>
+                <th>Received By</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for invoice in invoices %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ invoice.invoice_no }}</td>
+                <td>{{ invoice.product_company.name }}</td>
+                <td>{{ invoice.invoice_date }}</td>
+                <td>{{ invoice.received_by }}</td>
+                <td>
+                    <a href="{% url 'product:company_received_invoice_detail_func' invoice.pk %}" class="btn btn-sm btn-info">View</a>
+                    <a href="{% url 'product:company_received_invoice_update_func' invoice.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                    <a href="{% url 'product:company_received_invoice_delete_func' invoice.pk %}" class="btn btn-sm btn-danger">Delete</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">No invoices found.</div>
+{% endif %}
+{% endblock %}

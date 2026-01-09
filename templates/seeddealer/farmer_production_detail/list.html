@@ -1,0 +1,38 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Farmer Productions{% endblock %}
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+<div class="container mt-4">
+    <h2>Farmer Productions</h2>
+    <a href="{% url 'seeddealer:farmer_production_detail_create' %}" class="btn btn-primary mb-2">Add Product</a>
+
+    <table class="table table-bordered table-striped">
+        <thead>
+            <tr>
+                <th>Farmer</th>
+                <th>Crop Name</th>
+                <th>Land (Decimal)</th>
+                <th>PS Time</th>
+                <th>Yield Detail</th>
+                <th>Note</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in products %}
+            <tr>
+                <td>{{ product.farmer.name }}</td>
+                <td>{{ product.crop_name }}</td>
+                <td>{{ product.land_decimal }}</td>
+                <td>{{ product.ps_time }}</td>
+                <td>{{ product.yield_detail }}</td>
+                <td>{{ product.note }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center">No products found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "common_code/base.html" %}
+{% load static %}
+{% block title %}Auto Delete{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="text-danger fw-bold">⚠ Dangerous Tools (Admin Only)</h2>
+    <p class="text-muted">Delete table data, auto-backup, and reset primary keys. Handle carefully.</p>
+
+    <form method="POST" class="border p-4 rounded bg-light">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            <label class="form-label fw-bold">Select Model</label>
+            <select name="model_name" class="form-select" required>
+                {% for model in model_list %}
+                <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-bold">Enter PIN to Unlock</label>
+            <input type="password" name="pin" class="form-control" placeholder="Enter Security PIN" required>
+        </div>
+
+        <div class="alert alert-warning">
+            This action will:
+            <ul>
+                <li>Backup full table data</li>
+                <li>Delete all rows</li>
+                <li>Reset primary key auto-increment</li>
+            </ul>
+            <strong>Irreversible! Proceed with caution.</strong>
+        </div>
+
+        <button type="submit" class="btn btn-danger w-100 fw-bold">⚠ DELETE ALL & RESET</button>
+    </form>
+</div>
+  <!-- Confirmation Modal -->
+  <div class="fixed inset-0 bg-black/50 hidden items-center justify-center" id="confirmModal">
+    <div class="bg-white p-6 rounded-xl shadow-xl w-96">
+      <h2 class="font-semibold text-lg mb-3 text-red-600">⚠ Confirm Delete</h2>
+      <p class="mb-4">Are you sure you want to delete all data from this table?</p>
+      <div class="flex justify-end gap-3">
+        <button class="px-4 py-2 rounded bg-gray-300" onclick="hideModal()">Cancel</button>
+        <button class="px-4 py-2 rounded bg-red-600 text-white" onclick="submitDangerousForm()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('dangerForm');
+    const modal = document.getElementById('confirmModal');
+
+    function showModal() {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function hideModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitDangerousForm() {
+      form.submit();
+    }
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      showModal();
+    });
+  </script>
+
+{% endblock %}

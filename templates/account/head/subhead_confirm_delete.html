@@ -1,0 +1,12 @@
+
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block content %}
+<h2>Delete SubHead</h2>
+<p>Are you sure you want to delete {{ subhead }}?</p>
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+    <a href="{% url 'account:subhead_list' %}" class="btn btn-secondary">Cancel</a>
+</form>
+{% endblock %}

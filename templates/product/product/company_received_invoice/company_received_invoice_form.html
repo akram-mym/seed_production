@@ -1,0 +1,50 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+<div class="container mt-4">
+    <a href="{% url 'product:company_received_invoice_list' %}" class="btn btn-link mb-3">← Invoice List</a>
+    <h4>Company Received Invoice</h4>
+
+    <form method="post" id="invoiceForm">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            {{ form.product_company.label_tag }}
+            {{ form.product_company }}
+        </div>
+
+        <div class="mb-3">
+            {{ form.invoice_no.label_tag }}
+            {{ form.invoice_no }}
+        </div>
+
+        <div class="mb-3">
+            {{ form.invoice_date.label_tag }}
+            {{ form.invoice_date }}
+        </div>
+
+        <button type="submit" class="btn btn-success">Save</button>
+        <a href="{% url 'product:company_received_invoice_list' %}" class="btn btn-secondary">Back</a>
+    </form>
+</div>
+
+<script>
+document.getElementById('invoiceForm').addEventListener('submit', function(e){
+    e.preventDefault();
+
+    fetch("", {
+        method: "POST",
+        body: new FormData(this),
+        headers: {
+            "X-Requested-With": "XMLHttpRequest"
+        }
+    })
+    .then(response => {
+        if (response.redirected) {
+            window.location.href = response.url;
+        }
+    });
+});
+</script>
+
+
+{% endblock %}

@@ -1,0 +1,302 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+
+
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-paper-plane me-2"></i>
+                        Send Message to {{ landlord.FName }} {{ landlord.LName }}
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <!-- Recipient Info -->
+                    <div class="alert alert-info mb-4">
+                        <div class="d-flex align-items-center">
+                            <div class="avatar-circle me-3">
+                                {% if landlord.profile_picture %}
+                                    <img src="{{ landlord.profile_picture.url }}" alt="{{ landlord.LName }}" 
+                                         class="rounded-circle" width="50" height="50">
+                                {% else %}
+                                    <div class="avatar-placeholder rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" 
+                                         style="width: 50px; height: 50px;">
+                                        {{ landlord.LName|first|upper }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <h6 class="mb-1">{{ landlord.FName }} {{ landlord.LName }}</h6>
+                                {% if landlord.Email %}
+                                <small><i class="fas fa-envelope me-1"></i> {{ landlord.Email }}</small><br>
+                                {% endif %}
+                                {% if landlord.Mobile %}
+                                <small><i class="fas fa-mobile-alt me-1"></i> {{ landlord.Mobile }}</small><br>
+                                {% endif %}
+                                {% if landlord.Phone %}
+                                <small><i class="fas fa-phone me-1"></i> {{ landlord.Phone }}</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Message Form -->
+                    <form method="post" action="{% url 'account:send_message' landlord.pk %}">
+                        {% csrf_token %}
+                        
+                        <!-- Message Type -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Select Message Type</label>
+                            <div class="row g-3">
+                                {% for type in message_types %}
+                                <div class="col-md-4">
+                                    <div class="card message-type-card {% if forloop.first %}border-primary{% endif %}" 
+                                         data-type="{{ type.value }}">
+                                        <div class="card-body text-center">
+                                            <i class="{{ type.icon }} fa-2x mb-2 {% if forloop.first %}text-primary{% else %}text-secondary{% endif %}"></i>
+                                            <h6 class="card-title">{{ type.label }}</h6>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" 
+                                                       name="message_type" value="{{ type.value }}" 
+                                                       id="type_{{ type.value }}" {% if forloop.first %}checked{% endif %}>
+                                                <label class="form-check-label" for="type_{{ type.value }}">
+                                                    Select
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <!-- Message Content -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Message Content</label>
+                            <textarea class="form-control" name="message" rows="6" 
+                                      placeholder="Type your message here..." required></textarea>
+                            <div class="form-text">
+                                You can use variables like {{ "{{ landlord.FName }}" }} in your message.
+                            </div>
+                        </div>
+                        
+                        <!-- Message Preview -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Preview</label>
+                            <div class="card">
+                                <div class="card-body">
+                                    <div id="emailPreview" class="message-preview">
+                                        <p class="text-muted">Your message will appear here...</p>
+                                    </div>
+                                    <div id="smsPreview" class="message-preview d-none">
+                                        <div class="bg-light p-3 rounded">
+                                            <small class="text-muted">SMS Preview (160 chars max):</small>
+                                            <p id="smsText" class="mb-0"></p>
+                                            <small class="text-muted float-end">
+                                                <span id="charCount">0</span>/160
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'account:landlord_detail' landlord.pk %}" 
+                               class="btn btn-outline-secondary">
+                                <i class="fas fa-arrow-left me-1"></i> Back
+                            </a>
+                            <div>
+                                <button type="button" class="btn btn-outline-info me-2" id="saveDraftBtn">
+                                    <i class="fas fa-save me-1"></i> Save as Draft
+                                </button>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-paper-plane me-1"></i> Send Message
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Recent Messages -->
+            <div class="card shadow mt-4">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-history me-2"></i> Recent Messages to {{ landlord.FName }}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if landlord.message_logs.all %}
+                    <div class="list-group list-group-flush">
+                        {% for log in landlord.message_logs.all|slice:":5" %}
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <span class="badge bg-{% if log.status == 'sent' %}success{% else %}danger{% endif %} me-2">
+                                        {{ log.get_message_type_display }}
+                                    </span>
+                                    <small>{{ log.sent_at|date:"M d, Y H:i" }}</small>
+                                </div>
+                                <span class="badge bg-{% if log.status == 'sent' %}success{% else %}danger{% endif %}">
+                                    {{ log.get_status_display }}
+                                </span>
+                            </div>
+                            <p class="mb-0 mt-2 text-muted small">{{ log.message_content|truncatewords:20 }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No messages sent yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-type-card {
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .message-type-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .message-type-card.active {
+        border-color: #4a6fa5 !important;
+        background-color: #f8f9fa;
+    }
+    .avatar-placeholder {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 18px;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Message type selection
+        const messageTypeCards = document.querySelectorAll('.message-type-card');
+        const messageTypeRadios = document.querySelectorAll('input[name="message_type"]');
+        const emailPreview = document.getElementById('emailPreview');
+        const smsPreview = document.getElementById('smsPreview');
+        const smsText = document.getElementById('smsText');
+        const charCount = document.getElementById('charCount');
+        const messageTextarea = document.querySelector('textarea[name="message"]');
+        
+        // Update preview when message type changes
+        messageTypeRadios.forEach(radio => {
+            radio.addEventListener('change', function() {
+                // Update card styling
+                messageTypeCards.forEach(card => {
+                    card.classList.remove('active', 'border-primary');
+                });
+                this.closest('.message-type-card').classList.add('active', 'border-primary');
+                
+                // Show appropriate preview
+                if (this.value === 'sms') {
+                    emailPreview.classList.add('d-none');
+                    smsPreview.classList.remove('d-none');
+                    updateSMSPreview();
+                } else {
+                    emailPreview.classList.remove('d-none');
+                    smsPreview.classList.add('d-none');
+                }
+            });
+        });
+        
+        // Update SMS character count
+        function updateSMSPreview() {
+            const text = messageTextarea.value;
+            smsText.textContent = text;
+            charCount.textContent = text.length;
+            
+            if (text.length > 160) {
+                charCount.classList.add('text-danger');
+            } else {
+                charCount.classList.remove('text-danger');
+            }
+        }
+        
+        messageTextarea.addEventListener('input', function() {
+            const selectedType = document.querySelector('input[name="message_type"]:checked').value;
+            if (selectedType === 'sms') {
+                updateSMSPreview();
+            }
+        });
+        
+        // Initialize first card as active
+        document.querySelector('.message-type-card').classList.add('active', 'border-primary');
+        
+        // Save draft functionality
+        document.getElementById('saveDraftBtn').addEventListener('click', function() {
+            const message = messageTextarea.value;
+            const messageType = document.querySelector('input[name="message_type"]:checked').value;
+            
+            if (!message.trim()) {
+                alert('Please enter a message to save as draft.');
+                return;
+            }
+            
+            // Save to localStorage
+            const draft = {
+                message: message,
+                messageType: messageType,
+                timestamp: new Date().toISOString(),
+                landlordId: {{ landlord.pk }},
+                landlordName: '{{ landlord.FName }} {{ landlord.LName }}'
+            };
+            
+            localStorage.setItem('messageDraft', JSON.stringify(draft));
+            alert('Message saved as draft!');
+        });
+        
+        // Load draft if exists
+        const savedDraft = localStorage.getItem('messageDraft');
+        if (savedDraft) {
+            const draft = JSON.parse(savedDraft);
+            if (draft.landlordId === {{ landlord.pk }}) {
+                if (confirm('You have a saved draft for this landlord. Load it?')) {
+                    messageTextarea.value = draft.message;
+                    document.querySelector(`input[value="${draft.messageType}"]`).checked = true;
+                    document.querySelector(`input[value="${draft.messageType}"]`).dispatchEvent(new Event('change'));
+                }
+            }
+        }
+        
+        // Form submission validation
+        document.querySelector('form').addEventListener('submit', function(e) {
+            const message = messageTextarea.value.trim();
+            if (!message) {
+                e.preventDefault();
+                alert('Please enter a message.');
+                return;
+            }
+            
+            // Clear draft if saved
+            localStorage.removeItem('messageDraft');
+            
+            // Show loading
+            const submitBtn = this.querySelector('button[type="submit"]');
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Sending...';
+            submitBtn.disabled = true;
+        });
+    });
+</script>
+{% endblock %}

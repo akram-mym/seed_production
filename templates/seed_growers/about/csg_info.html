@@ -1,0 +1,14 @@
+
+{% block content %}
+
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'seed_growers:grower_list' %}" class="btn btn-outline-primary me-2 mb-2">+ CSG List</a>
+    <a href="{% url 'seed_growers:cg_bill_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add CG Bill</a>
+    <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Bank Info</a>
+        
+    <a href="{% url 'seed_growers:bill_date_search' %}" class="btn btn-outline-primary me-2 mb-2">Bill Date Search</a>
+    <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Bank Info</a>
+</div>
+
+
+{% endblock %}

@@ -1,0 +1,1 @@
+[{"model": "product.product", "pk": 7, "fields": {"product_code": "C011UF", "product_name": "Urea Fer", "product_type": 1, "status": "ON", "com_id": "C01"}}, {"model": "product.product", "pk": 8, "fields": {"product_code": "C016SB", "product_name": "Solo Bore", "product_type": 6, "status": "ON", "com_id": "C01"}}]

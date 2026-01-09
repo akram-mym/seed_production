@@ -1,0 +1,15 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Farmer Productions{% endblock %}
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+
+<div class="container mt-4">
+    <h2>{{ title }}</h2>
+    <form method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-success">Save</button>
+        <a href="{% url 'seeddealer:farmer_production_detail_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

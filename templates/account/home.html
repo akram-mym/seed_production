@@ -1,0 +1,481 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block content %}
+
+<div class="container py-5">
+    <!-- Header Section -->
+    <div class="profile-header text-center mb-5">
+        <div class="profile-avatar mb-3">
+            {% if request.user.userprofile.image %}
+                <img src="{{ request.user.userprofile.image.url }}" 
+                     class="rounded-circle shadow-lg" 
+                     width="150" 
+                     height="150"
+                     style="object-fit: cover; border: 5px solid #fff; box-shadow: 0 8px 25px rgba(0,0,0,0.15);">
+            {% else %}
+                <div class="avatar-placeholder rounded-circle d-flex align-items-center justify-content-center mx-auto"
+                     style="width: 150px; height: 150px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-size: 3rem;">
+                    <i class="fas fa-user"></i>
+                </div>
+            {% endif %}
+        </div>
+        <h2 class="fw-bold text-gradient mb-2">Welcome, {{ request.user.username }}</h2>
+        <p class="text-muted">Your Profile Dashboard</p>
+    </div>
+
+    {% if request.user.is_authenticated %}
+        <!-- Main Profile Card -->
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card shadow-lg border-0">
+                    <div class="card-header bg-gradient-primary text-white py-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h4 class="mb-0 fw-bold">
+                                <i class="fas fa-id-card me-2"></i>Profile Information
+                            </h4>
+                            <span class="badge bg-light text-dark">
+                                <i class="fas fa-circle text-success me-1"></i>Active
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body p-4">
+                        <!-- Personal Info Section -->
+                        <div class="section-header mb-4">
+                            <h5 class="fw-bold text-primary mb-3">
+                                <i class="fas fa-user-circle me-2"></i>Personal Details
+                            </h5>
+                        </div>
+                        
+                        <div class="row">
+                            <!-- Left Column -->
+                            <div class="col-md-6">
+                                <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                    <div class="d-flex align-items-center">
+                                        <div class="icon-circle me-3" style="background: linear-gradient(135deg, #4CAF50, #45a049);">
+                                            <i class="fas fa-user text-white"></i>
+                                        </div>
+                                        <div>
+                                            <small class="text-muted d-block">Username</small>
+                                            <h6 class="mb-0 fw-bold">{{ request.user.username }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                    <div class="d-flex align-items-center">
+                                        <div class="icon-circle me-3" style="background: linear-gradient(135deg, #2196F3, #1976D2);">
+                                            <i class="fas fa-envelope text-white"></i>
+                                        </div>
+                                        <div>
+                                            <small class="text-muted d-block">Email Address</small>
+                                            <h6 class="mb-0 fw-bold">{{ request.user.email|default:"Not provided" }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                    <div class="d-flex align-items-center">
+                                        <div class="icon-circle me-3" style="background: linear-gradient(135deg, #FF9800, #F57C00);">
+                                            <i class="fas fa-phone text-white"></i>
+                                        </div>
+                                        <div>
+                                            <small class="text-muted d-block">Phone Number</small>
+                                            <h6 class="mb-0 fw-bold">{{ request.user.userprofile.phone|default:"Not provided" }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Right Column -->
+                            <div class="col-md-6">
+                                <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                    <div class="d-flex align-items-center">
+                                        <div class="icon-circle me-3" style="background: linear-gradient(135deg, #9C27B0, #7B1FA2);">
+                                            <i class="fas fa-home text-white"></i>
+                                        </div>
+                                        <div>
+                                            <small class="text-muted d-block">Address</small>
+                                            <h6 class="mb-0 fw-bold">{{ request.user.userprofile.address|default:"Not provided" }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Professional Info -->
+                                {% with emp=request.user.userprofile.login_emp_id %}
+                                    {% for current in current_blocks %}
+                                        {% if current.block_emp.em_Id == emp %}
+                                            <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-circle me-3" style="background: linear-gradient(135deg, #00BCD4, #0097A7);">
+                                                        <i class="fas fa-building text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <small class="text-muted d-block">Assigned Block</small>
+                                                        <h6 class="mb-0 fw-bold">{{ current.block.b_name|default:"Not assigned" }}</h6>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-circle me-3" style="background: linear-gradient(135deg, #607D8B, #455A64);">
+                                                        <i class="fas fa-id-badge text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <small class="text-muted d-block">Employee ID</small>
+                                                        <h6 class="mb-0 fw-bold">{{ emp }}</h6>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-circle me-3" style="background: linear-gradient(135deg, #FF5722, #D84315);">
+                                                        <i class="fas fa-user-tie text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <small class="text-muted d-block">Employee Name</small>
+                                                        <h6 class="mb-0 fw-bold">{{ current.block_emp.em_Name }}</h6>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="info-card mb-3 p-3 rounded-3 bg-light-hover">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-circle me-3" style="background: linear-gradient(135deg, #795548, #5D4037);">
+                                                        <i class="fas fa-hashtag text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <small class="text-muted d-block">Company ID</small>
+                                                        <h6 class="mb-0 fw-bold">{{ current.com_id }}</h6>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endwith %}
+                            </div>
+                        </div>
+                        
+                        <!-- Quick Stats -->
+                        <div class="section-header mb-4 mt-5">
+                            <h5 class="fw-bold text-primary mb-3">
+                                <i class="fas fa-chart-line me-2"></i>Account Summary
+                            </h5>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-3 col-6 mb-3">
+                                <div class="stat-card text-center p-3 rounded-3 shadow-sm" style="background: linear-gradient(135deg, #E3F2FD, #BBDEFB);">
+                                    <div class="stat-icon mb-2">
+                                        <i class="fas fa-calendar-check fa-2x text-primary"></i>
+                                    </div>
+                                    <h4 class="fw-bold mb-1">0</h4>
+                                    <small class="text-muted">Days Active</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-6 mb-3">
+                                <div class="stat-card text-center p-3 rounded-3 shadow-sm" style="background: linear-gradient(135deg, #F3E5F5, #E1BEE7);">
+                                    <div class="stat-icon mb-2">
+                                        <i class="fas fa-tasks fa-2x text-purple"></i>
+                                    </div>
+                                    <h4 class="fw-bold mb-1">0</h4>
+                                    <small class="text-muted">Tasks Completed</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-6 mb-3">
+                                <div class="stat-card text-center p-3 rounded-3 shadow-sm" style="background: linear-gradient(135deg, #E8F5E9, #C8E6C9);">
+                                    <div class="stat-icon mb-2">
+                                        <i class="fas fa-file-alt fa-2x text-success"></i>
+                                    </div>
+                                    <h4 class="fw-bold mb-1">0</h4>
+                                    <small class="text-muted">Documents</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-6 mb-3">
+                                <div class="stat-card text-center p-3 rounded-3 shadow-sm" style="background: linear-gradient(135deg, #FFF3E0, #FFE0B2);">
+                                    <div class="stat-icon mb-2">
+                                        <i class="fas fa-star fa-2x text-warning"></i>
+                                    </div>
+                                    <h4 class="fw-bold mb-1">0</h4>
+                                    <small class="text-muted">Achievements</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="section-header mb-4 mt-5">
+                            <h5 class="fw-bold text-primary mb-3">
+                                <i class="fas fa-cogs me-2"></i>Quick Actions
+                            </h5>
+                        </div>
+                        
+                        <div class="d-flex flex-wrap gap-3 justify-content-center">
+                            <a href="{% url 'account:profile_update' %}" 
+                               class="btn btn-primary btn-lg px-4 py-3 rounded-pill shadow-sm action-btn">
+                                <i class="fas fa-user-edit me-2"></i>Update Profile
+                            </a>
+                            <a href="#" 
+                               class="btn btn-success btn-lg px-4 py-3 rounded-pill shadow-sm action-btn">
+                                <i class="fas fa-key me-2"></i>Change Password
+                            </a>
+                            <a href="#" 
+                               class="btn btn-info btn-lg px-4 py-3 rounded-pill shadow-sm action-btn">
+                                <i class="fas fa-bell me-2"></i>Notifications
+                            </a>
+                            <a href="#" 
+                               class="btn btn-warning btn-lg px-4 py-3 rounded-pill shadow-sm action-btn">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <!-- Footer -->
+                    <div class="card-footer bg-light py-3 text-center">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Last updated: {{ request.user.date_joined|date:"F d, Y" }}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Activity (Optional) -->
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-light py-3">
+                        <h5 class="mb-0 fw-bold">
+                            <i class="fas fa-history me-2"></i>Recent Activity
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center py-4">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">No recent activity to display</p>
+                            <button class="btn btn-outline-primary">
+                                <i class="fas fa-sync-alt me-2"></i>Refresh Activity
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    {% else %}
+        <!-- Not Logged In Message -->
+        <div class="row justify-content-center">
+            <div class="col-lg-6">
+                <div class="card shadow-lg border-0">
+                    <div class="card-body p-5 text-center">
+                        <div class="mb-4">
+                            <i class="fas fa-lock fa-4x text-danger mb-3"></i>
+                            <h3 class="fw-bold text-danger">Access Restricted</h3>
+                            <p class="text-muted">Please log in to view your profile details.</p>
+                        </div>
+                        <a href="{% url 'account:login' %}" class="btn btn-primary btn-lg px-5">
+                            <i class="fas fa-sign-in-alt me-2"></i>Login Now
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Add custom CSS for enhanced styling -->
+<style>
+    .text-gradient {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+    
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    .icon-circle {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    .info-card {
+        transition: all 0.3s ease;
+        border-left: 4px solid transparent;
+    }
+    
+    .info-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        border-left-color: #667eea;
+        background-color: #f8f9fa;
+    }
+    
+    .bg-light-hover:hover {
+        background-color: #f8f9fa !important;
+    }
+    
+    .stat-card {
+        transition: all 0.3s ease;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+    
+    .action-btn {
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .action-btn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+    }
+    
+    .action-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+        transition: all 0.5s;
+    }
+    
+    .action-btn:hover::before {
+        left: 100%;
+    }
+    
+    .profile-header {
+        position: relative;
+        padding-bottom: 30px;
+    }
+    
+    .profile-header::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100px;
+        height: 4px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 2px;
+    }
+    
+    .section-header {
+        position: relative;
+        padding-bottom: 10px;
+    }
+    
+    .section-header::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 60px;
+        height: 3px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 2px;
+    }
+    
+    .text-purple {
+        color: #9C27B0;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .info-card {
+            margin-bottom: 15px;
+        }
+        
+        .action-btn {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .d-flex.gap-3 {
+            gap: 10px !important;
+        }
+    }
+</style>
+
+<!-- Include Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<script>
+    // Add some interactive effects
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add animation to cards on load
+        const cards = document.querySelectorAll('.info-card, .stat-card');
+        cards.forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+            
+            setTimeout(() => {
+                card.style.transition = 'all 0.5s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+        
+        // Add click effect to action buttons
+        const actionBtns = document.querySelectorAll('.action-btn');
+        actionBtns.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                // Create ripple effect
+                const ripple = document.createElement('span');
+                const rect = this.getBoundingClientRect();
+                const size = Math.max(rect.width, rect.height);
+                const x = e.clientX - rect.left - size / 2;
+                const y = e.clientY - rect.top - size / 2;
+                
+                ripple.style.cssText = `
+                    position: absolute;
+                    border-radius: 50%;
+                    background: rgba(255, 255, 255, 0.7);
+                    transform: scale(0);
+                    animation: ripple-animation 0.6s linear;
+                    width: ${size}px;
+                    height: ${size}px;
+                    top: ${y}px;
+                    left: ${x}px;
+                    pointer-events: none;
+                `;
+                
+                this.appendChild(ripple);
+                
+                setTimeout(() => {
+                    ripple.remove();
+                }, 600);
+            });
+        });
+    });
+    
+    // Add CSS for ripple animation
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes ripple-animation {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+</script>
+
+{% endblock %}

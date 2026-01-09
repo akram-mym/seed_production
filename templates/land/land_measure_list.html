@@ -1,0 +1,59 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+
+{% block title %}Land Measures - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+  <!-- Include header info -->
+  {% include "land/land_header.html" %}
+
+<div class="container mt-4">
+    <h4 class="mb-3">Land Measures</h4>
+
+    {% if measures %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Plot No</th>
+                    <th>Measure Date</th>
+                    <th>Landlord</th>
+                    <th>Owner Type</th>
+                    <th class="text-end">Length 1 (m)</th>
+                    <th class="text-end">Length 2 (m)</th>
+                    <th class="text-end">Width 1 (m)</th>
+                    <th class="text-end">Width 2 (m)</th>
+                    <th class="text-end">Area (Deci)</th>
+                    <th class="text-end">Area (Acres)</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for m in measures %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ m.plot_no|slice:"-4:" }}</td>
+                    <td class="text-center">{{ m.measure_date|date:"d-m-Y" }}</td>
+                    <td>{{ m.landlord }}</td>
+                    <td>{{ m.get_plot_owner_id_display }}</td>
+                    <td class="text-end">{{ m.length_1_m|floatformat:2 }}</td>
+                    <td class="text-end">{{ m.length_2_m|floatformat:2 }}</td>
+                    <td class="text-end">{{ m.wedth_1_m|floatformat:2 }}</td>
+                    <td class="text-end">{{ m.wedth_2_m|floatformat:2 }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-info text-center">
+        No land measurements found.
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

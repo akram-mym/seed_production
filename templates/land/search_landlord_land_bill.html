@@ -1,0 +1,94 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Search Landlord Land{% endblock %}
+
+{% block content %}
+{% include "land/land_header.html" %}
+
+<div class="container mt-4">
+    <h4 class="mb-3">Search Landlord's Land</h4>
+
+    <!-- 🔽 Landlord Dropdown -->
+    <form method="get" class="mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <select name="landlord" class="form-select" required>
+                    <option value="">-- Select Landlord --</option>
+                    {% for l in landlords %}
+                        <option value="{{ l.LLordID }}"
+                            {% if l.LLordID|stringformat:"s" == selected_landlord %}selected{% endif %}>
+                            {{ l.LName }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    Search
+                </button>
+            </div>
+        </div>
+    </form>
+
+    {% if measures %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Landlord</th>
+                    <th>Plot No</th>
+                    <th>Owner Type</th>
+                    <th class="text-end">Area (Deci)</th>
+                    <th class="text-end">Area (Acres)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in measures %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ m.landlord.LName }}({{ m.landlord.LLordID|slice:"-7:" }})</td>
+                    <td>{{ m.plot_no|slice:"-4:" }}</td>
+                    <td>{{ m.get_plot_owner_id_display }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:2 }}</td>
+                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div> {% if selected_landlord and measures %}
+    <hr>
+    <div class="mt-3 alert alert-success">
+        <strong>Note:Per decimal ={{ perdecimal_rate }} Tk. <br />Here is total area of selected landlord's({{ selected_landlord|slice:"-7:" }}) land:</strong><br>
+        Total Area (Acres):
+        <span class="fw-bold">
+            {{ total_area_acres|floatformat:4 }}, 
+        </span>
+        Total Land Bill(Tk):        
+        <span class="fw-bold">
+            {{ total_area_bill|floatformat:2 }} TK
+        </span>
+        , Due Bill(Tk): (later do it)       
+        <span class="fw-bold">
+            {{ total_area_bill|floatformat:2 }} TK
+        </span>
+    </div>      
+    {% endif %}
+    </div>
+    <div class="text-end">
+        <a href="{% url 'land:plot_to_plot' %}" class="btn btn-secondary btn-sm">
+            Back to Plot to Plot
+        </a>
+    </div>
+    {% else %}
+        {% if selected_landlord %}
+        <div class="alert alert-warning text-center">
+            No land found for selected landlord.
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% endblock %}

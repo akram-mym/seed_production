@@ -1,0 +1,15 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Delete Bill{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="alert alert-warning">
+        <p>Are you sure you want to delete the bill for <strong>{{ bill.landlord.LName }}</strong> dated <strong>{{ bill.bill_date|date:"d/m/Y" }}</strong>?</p>
+        <form method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Yes, Delete</button>
+            <a href="{% url 'land:land_owner_bill_list' %}" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

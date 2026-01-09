@@ -1,0 +1,17 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Birthday List{% endblock %}
+{% block content %}
+
+{% if  birthdays %}
+<h4>🎉 Today's Birthday 🎂</h4>
+<ul>
+  {% for emp  in  birthdays %}
+    <li>
+      🎈 {{ emp.em_Name }} ({{ emp.em_Dept }}, {{ emp.em_Desin }}, {{ emp.em_Email }})
+    </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No birthdays today 😊</p>
+{% endif %}
+{% endblock %}

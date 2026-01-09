@@ -1,0 +1,25 @@
+{% extends 'common_code/account_base.html' %}
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="container mt-5">
+    <div class="card">
+        <div class="card-header bg-danger text-white">
+            <h4>{{ title }}</h4>
+        </div>
+        <div class="card-body">
+            <p>Are you sure you want to delete the invoice <strong>{{ invoice.invoice_no }}</strong>?</p>
+            <p class="text-muted">This action cannot be undone.</p>
+
+            <form method="POST">
+                {% csrf_token %}
+                <a href="{% url 'product:company_delivery_invoice_list' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-danger">
+                    Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

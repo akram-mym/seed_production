@@ -1,0 +1,1 @@
+[{"model": "product.companydeliveryinvoice", "pk": 1, "fields": {"person": "C01B001CSG0001", "invoice_no": "4536", "invoice_date": "2026-01-02", "delivery_by": "E0001"}}]

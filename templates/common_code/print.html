@@ -1,0 +1,446 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block print_title %}Print Document{% endblock %}</title>
+    
+    <!-- Print-specific CSS -->
+    <style>
+        /* Reset and base styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #000;
+            background: #fff;
+            margin: 0;
+            padding: 15px;
+        }
+        
+        /* Hide elements during screen view, show during print */
+        .no-print {
+            display: none !important;
+        }
+        
+        .print-only {
+            display: block !important;
+        }
+        
+        /* Print-specific styles */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                font-size: 11px;
+            }
+            
+            @page {
+                size: A4;
+                margin: 0.5in;
+                
+                /* Add header/footer if needed */
+                @top-left {
+                    content: "{{ company_name|default:'Company Name' }}";
+                    font-size: 9px;
+                    color: #666;
+                }
+                
+                @top-right {
+                    content: "Page " counter(page) " of " counter(pages);
+                    font-size: 9px;
+                    color: #666;
+                }
+                
+                @bottom-center {
+                    content: "Confidential Document";
+                    font-size: 8px;
+                    color: #999;
+                }
+            }
+            
+            /* Page break control */
+            .page-break {
+                page-break-before: always;
+            }
+            
+            .avoid-break {
+                page-break-inside: avoid;
+            }
+            
+            /* Force background colors in print */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            
+            /* Hide print button when printing */
+            .print-button {
+                display: none !important;
+            }
+            
+            /* Ensure images and tables don't break across pages */
+            img, table {
+                page-break-inside: avoid;
+            }
+            
+            /* Link handling */
+            a {
+                color: #000 !important;
+                text-decoration: none !important;
+            }
+            
+            a[href]:after {
+                content: " (" attr(href) ")";
+                font-size: 9px;
+                color: #666;
+            }
+            
+            /* Hide specific elements */
+            .no-print {
+                display: none !important;
+            }
+        }
+        
+        /* Screen-specific styles */
+        @media screen {
+            body {
+                background-color: #f5f5f5;
+                padding: 20px;
+            }
+            
+            .print-container {
+                max-width: 8.5in;
+                min-height: 11in;
+                margin: 0 auto;
+                background: white;
+                box-shadow: 0 0 20px rgba(0,0,0,0.1);
+                padding: 20px;
+                border-radius: 5px;
+            }
+            
+            .print-header {
+                text-align: center;
+                margin-bottom: 20px;
+                padding-bottom: 15px;
+                border-bottom: 2px solid #333;
+            }
+            
+            .print-controls {
+                position: fixed;
+                top: 10px;
+                right: 10px;
+                z-index: 1000;
+                background: white;
+                padding: 10px;
+                border-radius: 5px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            }
+        }
+        
+        /* Common styles for both screen and print */
+        .header-logo {
+            max-height: 60px;
+            margin-bottom: 10px;
+        }
+        
+        .document-title {
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            margin: 15px 0;
+            text-transform: uppercase;
+        }
+        
+        .document-subtitle {
+            font-size: 14px;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #666;
+        }
+        
+        .document-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .meta-item {
+            flex: 1;
+            padding: 0 10px;
+        }
+        
+        .meta-label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 3px;
+        }
+        
+        .meta-value {
+            color: #333;
+        }
+        
+        /* Table styles */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        .data-table th {
+            background-color: #f2f2f2;
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            font-weight: bold;
+        }
+        
+        .data-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+        }
+        
+        .data-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        /* Signature section */
+        .signature-section {
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid #000;
+        }
+        
+        .signature-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+        
+        .signature-box {
+            text-align: center;
+            width: 200px;
+        }
+        
+        .signature-line {
+            border-top: 1px solid #000;
+            margin: 40px 0 5px;
+        }
+        
+        /* Footer */
+        .print-footer {
+            margin-top: 30px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+            font-size: 10px;
+            color: #666;
+            text-align: center;
+        }
+        
+        /* Watermark */
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 80px;
+            color: rgba(0,0,0,0.1);
+            z-index: -1;
+            pointer-events: none;
+            display: none;
+        }
+        
+        @media print {
+            .watermark {
+                display: block;
+            }
+        }
+        
+        /* QR Code/Barcode */
+        .barcode {
+            text-align: center;
+            margin: 10px 0;
+        }
+        
+        .barcode img {
+            max-width: 200px;
+            height: auto;
+        }
+    </style>
+    
+    <!-- Optional JavaScript for print functionality -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-print option
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('autoprint') === 'true') {
+                window.print();
+            }
+            
+            // Print button functionality
+            document.getElementById('printBtn')?.addEventListener('click', function() {
+                window.print();
+            });
+            
+            // Close window button
+            document.getElementById('closeBtn')?.addEventListener('click', function() {
+                window.close();
+            });
+            
+            // Add watermark text from URL or data attribute
+            const watermarkElement = document.getElementById('watermark');
+            const watermarkText = urlParams.get('watermark') || 
+                                 document.body.getAttribute('data-watermark') ||
+                                 'CONFIDENTIAL';
+            
+            if (watermarkElement) {
+                watermarkElement.textContent = watermarkText;
+            }
+            
+            // Add page numbers dynamically
+            function addPageNumbers() {
+                const totalPages = Math.ceil(document.body.scrollHeight / 1123); // A4 height in pixels at 96dpi
+                const pageCounter = document.getElementById('pageCounter');
+                
+                if (pageCounter) {
+                    pageCounter.textContent = `Page 1 of ${totalPages}`;
+                }
+            }
+            
+            // Add print date
+            function addPrintDate() {
+                const now = new Date();
+                const dateStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+                const printDateElement = document.getElementById('printDate');
+                
+                if (printDateElement) {
+                    printDateElement.textContent = dateStr;
+                }
+            }
+            
+            addPageNumbers();
+            addPrintDate();
+        });
+    </script>
+</head>
+<body {% if watermark %}data-watermark="{{ watermark }}"{% endif %}>
+    <!-- Watermark (only shows when printing) -->
+    <div id="watermark" class="watermark"></div>
+    
+    <!-- Print Controls (only shows on screen) -->
+    <div class="print-controls no-print">
+        <button id="printBtn" class="btn btn-primary print-button">
+            <i class="fas fa-print"></i> Print
+        </button>
+        <button id="closeBtn" class="btn btn-secondary">
+            <i class="fas fa-times"></i> Close
+        </button>
+        <button onclick="window.history.back()" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back
+        </button>
+    </div>
+    
+    <!-- Main Print Container -->
+    <div class="print-container">
+        <!-- Header Section -->
+        <div class="print-header">
+            {% if logo_url %}
+            <img src="{% static logo_url %}" alt="Company Logo" class="header-logo">
+            {% endif %}
+            
+            <h1 class="document-title">{% block document_title %}DOCUMENT TITLE{% endblock %}</h1>
+            <p class="document-subtitle">{% block document_subtitle %}Document Subtitle{% endblock %}</p>
+        </div>
+        
+        <!-- Meta Information -->
+        <div class="document-meta">
+            <div class="meta-item">
+                <div class="meta-label">Document ID:</div>
+                <div class="meta-value">{% block document_id %}N/A{% endblock %}</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-label">Date:</div>
+                <div class="meta-value">
+                    <span id="printDate"></span>
+                    {% if print_date %}
+                    <br><small>Generated: {{ print_date }}</small>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-label">Page:</div>
+                <div class="meta-value" id="pageCounter">Page 1 of 1</div>
+            </div>
+        </div>
+        
+        <!-- Barcode/QR Code Section -->
+        {% if barcode_data %}
+        <div class="barcode">
+            <!-- You can integrate a barcode generator here -->
+            <div>Barcode: {{ barcode_data }}</div>
+        </div>
+        {% endif %}
+        
+        <!-- Main Content Block -->
+        <div class="print-content">
+            {% block print_content %}
+            <!-- This block will be overridden by child templates -->
+            <p>No content provided for printing.</p>
+            {% endblock %}
+        </div>
+        
+        <!-- Signature Section -->
+        {% block signature_section %}
+        <div class="signature-section avoid-break">
+            <div class="signature-row">
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <div>Prepared By</div>
+                    <div><strong>{% block prepared_by %}{{ request.user.get_full_name|default:request.user.username }}{% endblock %}</strong></div>
+                </div>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <div>Authorized Signature</div>
+                    <div><strong>{% block authorized_by %}Authorized Person{% endblock %}</strong></div>
+                </div>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <div>Date</div>
+                    <div><strong>{% now "d/m/Y" %}</strong></div>
+                </div>
+            </div>
+        </div>
+        {% endblock %}
+        
+        <!-- Footer -->
+        <div class="print-footer">
+            <p>{% block footer_text %}This is a computer-generated document. No signature is required.{% endblock %}</p>
+            <p>Printed from: {{ request.build_absolute_uri }}</p>
+        </div>
+    </div>
+    
+    <!-- Optional: Include Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Optional: Bootstrap for better buttons (screen only) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .btn {
+            margin: 2px;
+            padding: 5px 10px;
+            font-size: 14px;
+        }
+    </style>
+</body>
+</html>

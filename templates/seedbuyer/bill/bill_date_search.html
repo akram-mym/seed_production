@@ -1,0 +1,97 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+
+<div class="container mt-4">
+
+    <h3 class="mb-3">Search Bills by Date</h3>
+
+    <!-- 🔍 Search Form -->
+    <form method="get" class="row g-3 align-items-end mb-4">
+
+        <div class="col-md-2">
+            <label class="form-label">Start Date</label>
+            <input type="date" name="start_date" class="form-control"
+                   value="{{ start_date|default:'' }}">
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">End Date</label>
+            <input type="date" name="end_date" class="form-control"
+                   value="{{ end_date|default:'' }}">
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Search (Bill No / CG Name / ID)</label>
+            <input type="text" name="search" class="form-control"
+                   placeholder="Bill No / CG Name / ID"
+                   value="{{ search|default:'' }}">
+        </div>
+
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">
+                Search
+            </button>
+        </div>
+
+    </form>
+
+    <!-- 📋 Bills Table -->
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered align-middle">
+
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>Bill No</th>
+                    <th>Date</th>
+                    <th>Seed Buyer</th>
+                    <th class="text-end">Debt</th>
+                    <th class="text-end">Credit</th>
+                    <th>Description</th>
+                    <th>Entry Person</th>
+                </tr>
+            </thead>
+
+            <tbody>
+            {% for bill in bills %}
+                <tr>
+                    <td class="text-center">{{ bill.bill_no|slice:"-4:" }}</td>
+                    <td class="text-center">{{ bill.bill_date }}</td>
+                    <td>{{ bill.cc_ID.LName }}</td>
+                    <td class="text-end">{{ bill.debt_bill|default:"0" }}</td>
+                    <td class="text-end">{{ bill.credit_bill|default:"0" }}</td>
+                    <td>{{ bill.Descr|default:"-" }}</td>
+                    <td>{{ bill.entryperson|default:"-" }}</td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted">
+                        No bills found
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+
+            <!-- 📊 Totals -->
+            <tfoot class="table-light fw-semibold">
+                <tr>
+                    <td colspan="3" class="text-end">Totals</td>
+                    <td class="text-end">{{ totals.total_debt|default:"0" }}</td>
+                    <td class="text-end">{{ totals.total_credit|default:"0" }}</td>
+                    <td colspan="2"></td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end">Due</td>
+                    <td colspan="2" class="text-end text-danger">
+                        {{ dues|default:"0" }}
+                    </td>
+                </tr>
+            </tfoot>
+
+        </table>
+    </div>
+
+</div>
+{% endblock %}

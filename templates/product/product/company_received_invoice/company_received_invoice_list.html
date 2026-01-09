@@ -1,0 +1,62 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <h4>Received Invoice List</h4>
+
+    <form method="get" class="row g-2 mb-3">
+        <div class="col">
+            <input type="text" name="search" class="form-control"
+                   placeholder="Invoice No">
+        </div>
+
+        <div class="col">
+            <input type="date" name="start_date" class="form-control">
+        </div>
+
+        <div class="col">
+            <input type="date" name="end_date" class="form-control">
+        </div>
+
+        <div class="col">
+            <button class="btn btn-primary">Search</button>
+        </div>
+    </form>
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Company</th>
+                <th>Invoice No</th>
+                <th>Date</th>
+                <th>Received By</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in invoices %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ inv.product_company.name }}</td>
+                <td>{{ inv.invoice_no }}</td>
+                <td>{{ inv.invoice_date }}</td>
+                <td>{{ inv.received_by }}</td>
+                <td>
+                    <a href="{% url 'product:company_received_invoice_update' inv.id %}"
+                       class="btn btn-sm btn-warning">Edit</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center">No records found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <a href="{% url 'product:company_received_invoice_create' %}"
+       class="btn btn-success">Add New</a>
+</div>
+
+{% endblock %}

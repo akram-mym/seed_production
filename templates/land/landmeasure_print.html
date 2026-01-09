@@ -1,0 +1,76 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+
+{% block title %}Land Measures - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+  <!-- Include header info -->
+  {% include "land/land_header.html" %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Land Measurement Report</title>
+    <style>
+        body { font-family: Arial; margin: 30px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #000; padding: 8px; }
+        th { background: #f2f2f2; text-align: left; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+    </style>
+</head>
+
+<body onload="window.print()">
+
+<h2 class="text-center">Land Measurement Report</h2>
+
+<table>
+    <tr>
+        <th>Plot No</th>
+        <td>{{ land.plot_no }}</td>
+    </tr>
+    <tr>
+        <th>Measure Date</th>
+        <td>{{ land.measure_date }}</td>
+    </tr>
+    <tr>
+        <th>Landlord</th>
+        <td>{{ land.landlord }}</td>
+    </tr>
+    <tr>
+        <th>Owner Type</th>
+        <td>{{ land.get_plot_owner_id_display }}</td>
+    </tr>
+    <tr>
+        <th>Length 1 (m)</th>
+        <td>{{ land.length_1_m }}</td>
+    </tr>
+    <tr>
+        <th>Length 2 (m)</th>
+        <td>{{ land.length_2_m }}</td>
+    </tr>
+    <tr>
+        <th>Width 1 (m)</th>
+        <td>{{ land.wedth_1_m }}</td>
+    </tr>
+    <tr>
+        <th>Width 2 (m)</th>
+        <td>{{ land.wedth_2_m }}</td>
+    </tr>
+    <tr>
+        <th>Total Area (Acres)</th>
+        <td class="text-left"><strong>{{ land.area_acres }}</strong></td>
+    </tr>
+    <tr>
+        <th>Notes</th>
+        <td>{{ land.notes|default:"-" }}</td>
+    </tr>
+</table>
+
+<br>
+<p><strong>Generated on:</strong> {% now "d-m-Y H:i" %}</p>
+
+</body>
+</html>
+{% endblock %}

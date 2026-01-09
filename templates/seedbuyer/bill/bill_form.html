@@ -1,0 +1,77 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<!-- Include header info -->
+{% include "seedbuyer/header_sbc.html" %}
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    {{ form.non_field_errors }}
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+            {{ form.bill_date.label_tag }}
+            {{ form.bill_date }}
+            {{ form.bill_date.errors }}
+        </div>
+
+        <div class="col-md-4">
+            {{ form.cc_ID.label_tag }}
+            {{ form.cc_ID }}
+            {{ form.cc_ID.errors }}
+        </div>
+
+        <div class="col-md-4">
+            {{ form.debt_bill.label_tag }}
+            {{ form.debt_bill }}
+            {{ form.debt_bill.errors }}
+        </div>
+
+        <div class="col-md-4">
+            {{ form.credit_bill.label_tag }}
+            {{ form.credit_bill }}
+            {{ form.credit_bill.errors }}
+        </div>
+
+        <div class="col-md-8">
+            {{ form.Descr.label_tag }}
+            {{ form.Descr }}
+        </div>
+
+        <div class="col-md-4">
+            {{ form.image.label_tag }}
+            {{ form.image }}
+            {{ form.image.errors }}
+        </div>
+
+        <div class="col-md-4">
+            {{ form.sms_status.label_tag }}
+            {{ form.sms_status }}
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a href="{% url 'seedbuyer:sbc_bill_list' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+<script>
+const imageInput = document.getElementById("image");
+const preview = document.getElementById("imagePreview");
+imageInput.addEventListener("change", function(event){
+    const file = event.target.files[0];
+    if(file){
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = "block";
+    } else {
+        preview.src = "";
+        preview.style.display = "none";
+    }
+});
+</script>
+{% endblock %}

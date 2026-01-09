@@ -1,0 +1,81 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+
+    <h4 class="mb-3">
+        Deliver Products for Invoice: {{ invoice.invoice_no }}
+    </h4>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {{ formset.management_form }}
+
+        <table class="table table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width:40%">Product</th>
+                    <th style="width:20%">Quantity</th>
+                    <th>Note</th>
+                    <th style="width:10%">Delete</th>
+                </tr>
+            </thead>
+            <tbody id="formset-body">
+                {% for form in formset %}
+                <tr class="form-row">
+                    <td>{{ form.product }}</td>
+                    <td>{{ form.quantity }}</td>
+                    <td>{{ form.notes }}</td>
+                    <td class="text-center">
+                        {% if form.instance.pk %}
+                            {{ form.DELETE }}
+                        {% else %}
+                            <input type="checkbox" disabled>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <button type="submit" class="btn btn-primary">
+            Save Deliveries
+        </button>
+        <a href="{% url 'product:delivery_list' %}"
+           class="btn btn-secondary">
+           Cancel
+        </a>
+    </form>
+
+    <button id="add-row" class="btn btn-outline-secondary mt-3">
+        + Add Product
+    </button>
+
+</div>
+
+<script>
+const addBtn = document.getElementById('add-row');
+const formsetBody = document.getElementById('formset-body');
+const totalForms = document.querySelector(
+    'input[name$="-TOTAL_FORMS"]'
+);
+
+addBtn.addEventListener('click', () => {
+    let formCount = parseInt(totalForms.value);
+    let newRow = formsetBody.children[0].cloneNode(true);
+
+    newRow.innerHTML = newRow.innerHTML
+        .replace(/-\d+-/g, `-${formCount}-`)
+        .replace(/_\d+_/g, `_${formCount}_`);
+
+    newRow.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.type !== 'hidden') el.value = '';
+        if (el.type === 'checkbox') el.checked = false;
+    });
+
+    formsetBody.appendChild(newRow);
+    totalForms.value = formCount + 1;
+});
+</script>
+
+{% endblock %}

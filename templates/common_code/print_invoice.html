@@ -1,0 +1,75 @@
+<!-- invoices/print_invoice.html -->
+{% extends "print.html" %}
+
+{% block print_title %}Invoice #{{ invoice.invoice_number }}{% endblock %}
+
+{% block document_title %}INVOICE{% endblock %}
+
+{% block document_subtitle %}
+Invoice #{{ invoice.invoice_number }} | Date: {{ invoice.issue_date|date:"d/m/Y" }}
+{% endblock %}
+
+{% block print_content %}
+<div class="invoice-details">
+    <div class="row">
+        <div class="col-6">
+            <h4>Bill From:</h4>
+            <p><strong>{{ invoice.company.name }}</strong><br>
+            {{ invoice.company.address }}<br>
+            Phone: {{ invoice.company.phone }}<br>
+            Email: {{ invoice.company.email }}</p>
+        </div>
+        <div class="col-6 text-end">
+            <h4>Bill To:</h4>
+            <p><strong>{{ invoice.customer.name }}</strong><br>
+            {{ invoice.customer.address }}<br>
+            Phone: {{ invoice.customer.phone }}</p>
+        </div>
+    </div>
+    
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Description</th>
+                <th>Quantity</th>
+                <th>Unit Price</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ item.description }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>${{ item.unit_price }}</td>
+                <td>${{ item.total_price }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="4" class="text-end"><strong>Total:</strong></td>
+                <td><strong>${{ total }}</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+{% endblock %}
+
+{% block signature_section %}
+<div class="signature-section">
+    <p><strong>Payment Terms:</strong> {{ invoice.payment_terms }}</p>
+    <div class="signature-row">
+        <div class="signature-box">
+            <div class="signature-line"></div>
+            <div>Customer Signature</div>
+        </div>
+        <div class="signature-box">
+            <div class="signature-line"></div>
+            <div>Company Stamp</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

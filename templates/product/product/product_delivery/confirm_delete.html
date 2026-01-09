@@ -1,0 +1,29 @@
+
+
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include 'product/product_header.html' %}
+
+<div class="container mt-5">
+    <div class="card border-danger">
+        <div class="card-header bg-danger text-white">
+            <h4>Delete Delivery - {{ object.product.name }}</h4>
+        </div>
+        <div class="card-body">
+            <p>Are you sure you want to delete the delivery of <strong>{{ object.product.name }}</strong> (Quantity: {{ object.product_quantity }})?</p>
+            <p class="text-muted">This action cannot be undone. Stock will be rolled back.</p>
+
+            <form method="POST">
+                {% csrf_token %}
+                <a href="{% url 'product:delivery_list' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-danger">
+                    Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

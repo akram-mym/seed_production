@@ -1,0 +1,68 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Land Owner Bills{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h4 class="mb-3">Land Owner Bills</h4>
+
+    <form method="get" class="mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <select name="landlord" class="form-select">
+                    <option value="">-- All Landlords --</option>
+                    {% for l in landlords %}
+                        <option value="{{ l.id }}" {% if l.id|stringformat:"s" == selected_landlord %}selected{% endif %}>
+                            {{ l.LName }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                <a href="{% url 'land:land_owner_bill_add' %}" class="btn btn-success btn-sm">Add Bill</a>
+            </div>
+        </div>
+    </form>
+
+    {% if bills %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Landlord</th>
+                    <th>Bill Date</th>
+                    <th>Total Area (Acres)</th>
+                    <th>Per Decimal Rate</th>
+                    <th>Total Bill</th>
+                    <th>Paid Amount</th>
+                    <th>Due Amount</th>                    
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bills %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ b.landlord.LName }}</td>
+                    <td>{{ b.bill_date|date:"d/m/Y" }}</td>
+                    <td class="text-end">{{ b.total_area_acres|floatformat:4 }}</td>
+                    <td class="text-end">{{ b.per_decimal_rate|floatformat:2 }}</td>
+                    <td class="text-end">{{ b.total_bill_amount|floatformat:2 }}</td>
+                    <td class="text-end">{{ b.paid_amount|floatformat:2 }}</td>
+                    <td class="text-end">{{ b.due_amount|floatformat:2 }}</td>
+                    
+                    <td class="text-center">
+                        <a href="{% url 'land:land_owner_bill_edit' b.pk %}" class="btn btn-sm btn-primary">Edit</a>
+                        <a href="{% url 'land:land_owner_bill_delete' b.pk %}" class="btn btn-sm btn-danger">Delete</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="alert alert-info text-center">No bills found.</div>
+    {% endif %}
+</div>
+{% endblock %}

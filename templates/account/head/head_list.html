@@ -1,0 +1,907 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Head List - Management{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="page-header p-4 rounded-3" 
+                 style="background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-box bg-white rounded-circle p-3 me-3 shadow">
+                            <i class="bi bi-card-checklist text-primary fs-3"></i>
+                        </div>
+                        <div>
+                            <h1 class="h3 text-white mb-1">Head Management</h1>
+                            <p class="text-white-50 mb-0">Manage all accounting heads in your organization</p>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'account:head_create' %}" class="btn btn-success btn-lg px-4 shadow">
+                            <i class="bi bi-plus-circle me-2"></i>Add New Head
+                        </a>
+                        <button type="button" class="btn btn-outline-light btn-lg" data-bs-toggle="modal" data-bs-target="#exportModal">
+                            <i class="bi bi-download me-2"></i>Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card border-primary border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Total Heads</h6>
+                            <h3 class="mb-0 text-primary">{{ heads|length }}</h3>
+                        </div>
+                        <div class="icon-wrapper bg-primary bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-layers fs-4 text-primary"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <span class="badge bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-arrow-up me-1"></i> All Active
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-success border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Active Heads</h6>
+                            <h3 class="mb-0 text-success">{{ active_count|default:heads|length }}</h3>
+                        </div>
+                        <div class="icon-wrapper bg-success bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-check-circle fs-4 text-success"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <span class="badge bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-check-lg me-1"></i> In Use
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-info border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Last Updated</h6>
+                            <h5 class="mb-0 text-info">{% now "M d, Y" %}</h5>
+                        </div>
+                        <div class="icon-wrapper bg-info bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-clock-history fs-4 text-info"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <span class="badge bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-person me-1"></i> {{ request.user.username }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-warning border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Quick Actions</h6>
+                            <div class="btn-group">
+                                <a href="{% url 'account:head_create' %}" class="btn btn-sm btn-warning">
+                                    <i class="bi bi-plus"></i>
+                                </a>
+                                <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#filterModal">
+                                    <i class="bi bi-funnel"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning" onclick="window.print()">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="icon-wrapper bg-warning bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-lightning fs-4 text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filter Bar -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light border-end-0">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text" class="form-control" placeholder="Search by code or name..." 
+                               id="searchInput">
+                        <button class="btn btn-outline-secondary" type="button" id="clearSearch">
+                            <i class="bi bi-x-circle"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="d-flex gap-2 justify-content-end">
+                        <div class="dropdown">
+                            <button class="btn btn-outline-primary dropdown-toggle" type="button" 
+                                    data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-filter me-2"></i>Filter
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="#" data-filter="all">All Heads</a></li>
+                                <li><a class="dropdown-item" href="#" data-filter="active">Active Only</a></li>
+                                <li><a class="dropdown-item" href="#" data-filter="inactive">Inactive</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="#" data-filter="recent">Recently Added</a></li>
+                            </ul>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-outline-secondary dropdown-toggle" type="button" 
+                                    data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-sort-down me-2"></i>Sort By
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="#" data-sort="code">Head Code</a></li>
+                                <li><a class="dropdown-item" href="#" data-sort="name">Head Name</a></li>
+                                <li><a class="dropdown-item" href="#" data-sort="date">Date Created</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Table Card -->
+    <div class="card shadow-lg border-0">
+        <div class="card-header py-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0 text-white">
+                    <i class="bi bi-table me-2"></i>Heads List
+                </h3>
+                <span class="badge bg-light text-dark fs-6 px-3 py-2">
+                    Showing <span id="countDisplay">{{ heads|length }}</span> of {{ heads|length }} Heads
+                </span>
+            </div>
+        </div>
+        
+        <div class="card-body p-0">
+            {% if heads %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="headsTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAll">
+                                </div>
+                            </th>
+                            <th>#</th>
+                            <th class="sortable" data-sort="code">
+                                Head Code <i class="bi bi-arrow-down-up ms-1"></i>
+                            </th>
+                            <th class="sortable" data-sort="name">
+                                Head Name <i class="bi bi-arrow-down-up ms-1"></i>
+                            </th>
+                            <th>Status</th>
+                            <th>Created Date</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for head in heads %}
+                        <tr class="head-row" data-code="{{ head.h_code|lower }}" data-name="{{ head.h_name|lower }}">
+                            <td class="ps-4">
+                                <div class="form-check">
+                                    <input class="form-check-input row-checkbox" type="checkbox" value="{{ head.id }}">
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary rounded-pill px-3 py-2">{{ forloop.counter }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="symbol symbol-40px symbol-circle me-3">
+                                        <span class="symbol-label bg-primary bg-opacity-10 text-primary fw-bold">
+                                            {{ head.h_code|slice:":3" }}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-0 fw-bold">{{ head.h_code }}</h6>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <h6 class="mb-1">{{ head.h_name }}</h6>
+                                <small class="text-muted">ID: {{ head.id }}</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success rounded-pill px-3">
+                                    <i class="bi bi-check-circle-fill me-1"></i>Active
+                                </span>
+                            </td>
+                            <td>
+                                <small class="text-muted">
+                                    <i class="bi bi-calendar me-1"></i>
+                                    {{ head.created_at|date:"M d, Y"|default:"N/A" }}
+                                </small>
+                            </td>
+                            <td class="text-center">
+                                <div class="btn-group" role="group">
+                                    <a href="{% url 'account:head_update' head.id %}" 
+                                       class="btn btn-sm btn-outline-primary rounded-start" 
+                                       data-bs-toggle="tooltip" title="Edit">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+                                    <a href="#" 
+                                       class="btn btn-sm btn-outline-info" 
+                                       data-bs-toggle="tooltip" title="View Details">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'account:head_delete' head.id %}" 
+                                       class="btn btn-sm btn-outline-danger rounded-end" 
+                                       onclick="return confirmDelete('{{ head.h_name }}')"
+                                       data-bs-toggle="tooltip" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <div class="empty-state mb-4">
+                    <i class="bi bi-folder-x text-muted" style="font-size: 4rem;"></i>
+                </div>
+                <h4 class="text-muted mb-3">No Heads Found</h4>
+                <p class="text-muted mb-4">Start by creating your first accounting head</p>
+                <a href="{% url 'account:head_create' %}" class="btn btn-primary btn-lg px-4">
+                    <i class="bi bi-plus-circle me-2"></i>Create First Head
+                </a>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Table Footer -->
+        {% if heads %}
+        <div class="card-footer bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-danger btn-sm" id="deleteSelected" disabled>
+                        <i class="bi bi-trash me-1"></i>Delete Selected
+                    </button>
+                    <span class="text-muted">
+                        <span id="selectedCount">0</span> selected
+                    </span>
+                </div>
+                <div>
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination mb-0">
+                            <li class="page-item disabled"><a class="page-link" href="#">Previous</a></li>
+                            <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                            <li class="page-item"><a class="page-link" href="#">2</a></li>
+                            <li class="page-item"><a class="page-link" href="#">3</a></li>
+                            <li class="page-item"><a class="page-link" href="#">Next</a></li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal fade" id="exportModal" tabindex="-1" aria-labelledby="exportModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="exportModalLabel">
+                    <i class="bi bi-download me-2"></i>Export Data
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="exportForm" method="POST" action="/api/export">
+                <div class="modal-body">
+                    <!-- File Format Selection -->
+                    <div class="mb-3">
+                        <label for="exportFormat" class="form-label fw-semibold">Export Format</label>
+                        <select class="form-select" id="exportFormat" name="format" required>
+                            <option value="csv">CSV File (.csv)</option>
+                            <option value="excel">Excel File (.xlsx)</option>
+                            <option value="pdf">PDF Document (.pdf)</option>
+                            <option value="json">JSON Format (.json)</option>
+                        </select>
+                        <small class="text-muted">Select the file format for your export</small>
+                    </div>
+                    
+                    <!-- Include Columns -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Include Columns</label>
+                        <div class="d-flex mb-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="selectAllColumns">
+                                Select All
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="deselectAllColumns">
+                                Deselect All
+                            </button>
+                        </div>
+                        <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="headCode" id="colHeadCode" checked>
+                                <label class="form-check-label" for="colHeadCode">Head Code</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="headName" id="colHeadName" checked>
+                                <label class="form-check-label" for="colHeadName">Head Name</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="status" id="colStatus">
+                                <label class="form-check-label" for="colStatus">Status</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="createdDate" id="colCreatedDate">
+                                <label class="form-check-label" for="colCreatedDate">Created Date</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="updatedDate" id="colUpdatedDate">
+                                <label class="form-check-label" for="colUpdatedDate">Updated Date</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input column-checkbox" type="checkbox" name="columns[]" value="createdBy" id="colCreatedBy">
+                                <label class="form-check-label" for="colCreatedBy">Created By</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Export Options -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Export Options</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="includeHeader" name="includeHeader" checked>
+                            <label class="form-check-label" for="includeHeader">Include column headers</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="formatDates" name="formatDates" checked>
+                            <label class="form-check-label" for="formatDates">Format dates (YYYY-MM-DD)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="onlyActive" name="onlyActive">
+                            <label class="form-check-label" for="onlyActive">Export active records only</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Status Message Area -->
+                    <div id="exportStatus" class="alert alert-info d-none">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            <span id="statusText">Preparing your export...</span>
+                        </div>
+                        <div class="progress mt-2 d-none" id="exportProgress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success" id="exportButton">
+                        <i class="bi bi-download me-2"></i>Export Now
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Filter Modal -->
+<div class="modal fade" id="filterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-funnel me-2"></i>Advanced Filters</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select">
+                        <option value="">All Status</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Created Date Range</label>
+                    <div class="row g-2">
+                        <div class="col">
+                            <input type="date" class="form-control" placeholder="From">
+                        </div>
+                        <div class="col">
+                            <input type="date" class="form-control" placeholder="To">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary">Apply Filters</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-header {
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-box {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .stat-card {
+        border-radius: 12px;
+        transition: transform 0.3s;
+        cursor: pointer;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-wrapper {
+        width: 60px;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .table th {
+        font-weight: 600;
+        border-bottom-width: 2px;
+        padding: 1rem;
+    }
+    
+    .table td {
+        padding: 1rem;
+        vertical-align: middle;
+    }
+    
+    .table-hover tbody tr:hover {
+        background-color: rgba(102, 126, 234, 0.05);
+    }
+    
+    .sortable {
+        cursor: pointer;
+        user-select: none;
+    }
+    
+    .sortable:hover {
+        background-color: rgba(0,0,0,0.02);
+    }
+    
+    .symbol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    
+    .symbol-40px {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .symbol-circle {
+        border-radius: 50%;
+    }
+    
+    .symbol-label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        width: 100%;
+        height: 100%;
+    }
+    
+    .empty-state {
+        opacity: 0.6;
+    }
+    
+    .btn-group .btn {
+        border-radius: 0;
+    }
+    
+    .btn-group .btn:first-child {
+        border-top-left-radius: 6px;
+        border-bottom-left-radius: 6px;
+    }
+    
+    .btn-group .btn:last-child {
+        border-top-right-radius: 6px;
+        border-bottom-right-radius: 6px;
+    }
+    
+    .form-check-input:checked {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+    
+    .badge {
+        font-weight: 500;
+    }
+</style>
+
+<!-- JavaScript for Export Functionality -->
+<script>
+// Wait for DOM to be fully loaded
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if all required elements exist
+    const exportForm = document.getElementById('exportForm');
+    const exportButton = document.getElementById('exportButton');
+    const exportStatus = document.getElementById('exportStatus');
+    const statusText = document.getElementById('statusText');
+    const exportProgress = document.getElementById('exportProgress');
+    const selectAllBtn = document.getElementById('selectAllColumns');
+    const deselectAllBtn = document.getElementById('deselectAllColumns');
+    const columnCheckboxes = document.querySelectorAll('.column-checkbox');
+    
+    // If critical elements are missing, show error
+    if (!exportForm || !exportButton) {
+        console.error('Required elements not found in DOM');
+        return;
+    }
+    
+    // Select/Deselect all columns
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function() {
+            columnCheckboxes.forEach(cb => cb.checked = true);
+        });
+    }
+    
+    if (deselectAllBtn) {
+        deselectAllBtn.addEventListener('click', function() {
+            columnCheckboxes.forEach(cb => cb.checked = false);
+        });
+    }
+    
+    // Handle form submission
+    exportForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        // Validate at least one column is selected
+        const selectedColumns = Array.from(columnCheckboxes).filter(cb => cb.checked);
+        if (selectedColumns.length === 0) {
+            alert('Please select at least one column to export.');
+            return;
+        }
+        
+        // Disable button and show loading state
+        exportButton.disabled = true;
+        exportButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Exporting...';
+        
+        // Show status message
+        if (exportStatus) {
+            exportStatus.classList.remove('d-none');
+            exportStatus.classList.remove('alert-danger');
+            exportStatus.classList.add('alert-info');
+            
+            // Reset status text
+            if (statusText) {
+                statusText.textContent = 'Preparing your export...';
+            }
+        }
+        
+        // Show progress bar if it exists
+        if (exportProgress) {
+            exportProgress.classList.remove('d-none');
+        }
+        
+        // Simulate progress (remove this in production)
+        simulateProgress();
+        
+        try {
+            // Prepare form data
+            const formData = new FormData(this);
+            
+            // Send export request
+            const response = await fetch(this.action, {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (response.ok) {
+                // Get the file blob
+                const blob = await response.blob();
+                
+                // Check if blob is valid
+                if (!blob || blob.size === 0) {
+                    throw new Error('Empty response from server');
+                }
+                
+                // Create download link
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                // Get filename from response headers or generate one
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = 'export';
+                if (contentDisposition) {
+                    const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+                    if (filenameMatch) {
+                        filename = filenameMatch[1];
+                    }
+                } else {
+                    const format = document.getElementById('exportFormat').value;
+                    const extensions = {
+                        'csv': 'csv',
+                        'excel': 'xlsx',
+                        'pdf': 'pdf',
+                        'json': 'json'
+                    };
+                    filename = `export_${new Date().getTime()}.${extensions[format]}`;
+                }
+                
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                // Update status
+                if (statusText) {
+                    statusText.textContent = 'Export completed successfully!';
+                }
+                
+                if (exportProgress) {
+                    exportProgress.classList.add('d-none');
+                }
+                
+                // Close modal after delay
+                setTimeout(() => {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('exportModal'));
+                    if (modal) {
+                        modal.hide();
+                    }
+                    
+                    resetExportForm();
+                }, 1500);
+                
+            } else {
+                // Handle HTTP errors
+                let errorMessage = 'Export failed. Please try again.';
+                try {
+                    const errorData = await response.json();
+                    if (errorData.message) {
+                        errorMessage = errorData.message;
+                    }
+                } catch (parseError) {
+                    // If response is not JSON, use default message
+                }
+                
+                throw new Error(errorMessage);
+            }
+            
+        } catch (error) {
+            console.error('Export error:', error);
+            
+            // Show error message with proper error handling
+            showErrorMessage(error.message || 'Export failed. Please try again.');
+        }
+    });
+    
+    // Helper function to show error messages
+    function showErrorMessage(message) {
+        if (statusText) {
+            statusText.textContent = message;
+        }
+        
+        if (exportStatus) {
+            exportStatus.classList.remove('alert-info');
+            exportStatus.classList.add('alert-danger');
+        }
+        
+        if (exportProgress) {
+            exportProgress.classList.add('d-none');
+        }
+        
+        // Reset button after delay
+        setTimeout(() => {
+            exportButton.disabled = false;
+            exportButton.innerHTML = '<i class="bi bi-download me-2"></i>Export Now';
+            
+            if (exportStatus) {
+                exportStatus.classList.add('d-none');
+                exportStatus.classList.remove('alert-danger');
+                exportStatus.classList.add('alert-info');
+            }
+        }, 3000);
+    }
+    
+    // Helper function to reset form
+    function resetExportForm() {
+        exportForm.reset();
+        
+        // Re-check default columns
+        const colHeadCode = document.getElementById('colHeadCode');
+        const colHeadName = document.getElementById('colHeadName');
+        if (colHeadCode) colHeadCode.checked = true;
+        if (colHeadName) colHeadName.checked = true;
+        
+        if (exportStatus) {
+            exportStatus.classList.add('d-none');
+        }
+        
+        exportButton.disabled = false;
+        exportButton.innerHTML = '<i class="bi bi-download me-2"></i>Export Now';
+    }
+    
+    // Simulate progress bar (remove in production)
+    function simulateProgress() {
+        let progress = 0;
+        const interval = setInterval(() => {
+            progress += 10;
+            if (exportProgress) {
+                const progressBar = exportProgress.querySelector('.progress-bar');
+                if (progressBar) {
+                    progressBar.style.width = progress + '%';
+                }
+            }
+            
+            if (progress >= 100) {
+                clearInterval(interval);
+            }
+        }, 200);
+    }
+    
+    // Reset form when modal is closed
+    const exportModal = document.getElementById('exportModal');
+    if (exportModal) {
+        exportModal.addEventListener('hidden.bs.modal', resetExportForm);
+    }
+});
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        const clearSearch = document.getElementById('clearSearch');
+        const rows = document.querySelectorAll('.head-row');
+        const countDisplay = document.getElementById('countDisplay');
+        
+        function performSearch() {
+            const searchTerm = searchInput.value.toLowerCase();
+            let visibleCount = 0;
+            
+            rows.forEach(row => {
+                const code = row.dataset.code || '';
+                const name = row.dataset.name || '';
+                
+                if (code.includes(searchTerm) || name.includes(searchTerm)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            countDisplay.textContent = visibleCount;
+        }
+        
+        if (searchInput) {
+            searchInput.addEventListener('input', performSearch);
+        }
+        
+        if (clearSearch) {
+            clearSearch.addEventListener('click', function() {
+                searchInput.value = '';
+                performSearch();
+            });
+        }
+        
+        // Checkbox selection
+        const selectAll = document.getElementById('selectAll');
+        const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+        const deleteSelectedBtn = document.getElementById('deleteSelected');
+        const selectedCount = document.getElementById('selectedCount');
+        
+        function updateSelection() {
+            const checkedCount = document.querySelectorAll('.row-checkbox:checked').length;
+            selectedCount.textContent = checkedCount;
+            deleteSelectedBtn.disabled = checkedCount === 0;
+            
+            selectAll.checked = checkedCount > 0 && checkedCount === rowCheckboxes.length;
+            selectAll.indeterminate = checkedCount > 0 && checkedCount < rowCheckboxes.length;
+        }
+        
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = selectAll.checked;
+                });
+                updateSelection();
+            });
+        }
+        
+        rowCheckboxes.forEach(cb => {
+            cb.addEventListener('change', updateSelection);
+        });
+        
+        // Sort functionality
+        document.querySelectorAll('.sortable').forEach(header => {
+            header.addEventListener('click', function() {
+                const sortType = this.dataset.sort;
+                console.log(`Sorting by: ${sortType}`);
+                // Add actual sorting logic here
+            });
+        });
+        
+        // Filter functionality
+        document.querySelectorAll('[data-filter]').forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                const filter = this.dataset.filter;
+                console.log(`Filtering by: ${filter}`);
+                // Add actual filtering logic here
+            });
+        });
+        
+        // Delete confirmation
+        window.confirmDelete = function(headName) {
+            return confirm(`Are you sure you want to delete "${headName}"?\nThis action cannot be undone.`);
+        };
+        
+        // Bulk delete
+        deleteSelectedBtn.addEventListener('click', function() {
+            const selectedIds = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(cb => {
+                selectedIds.push(cb.value);
+            });
+            
+            if (selectedIds.length > 0 && confirm(`Delete ${selectedIds.length} selected item(s)?`)) {
+                console.log('Deleting items:', selectedIds);
+                // Add bulk delete logic here
+            }
+        });
+    });
+</script>
+{% endblock %}

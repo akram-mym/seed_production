@@ -1,0 +1,13 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Delete Zilla{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h3>Delete Zilla</h3>
+    <p>Are you sure you want to delete <strong>{{ zilla.name }}</strong> ({{ zilla.zilla_code }})?</p>
+    <form method="post">
+        {% csrf_token %}
+        <a href="{% url 'seeddealer:zilla_list' %}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+</div>
+{% endblock %}

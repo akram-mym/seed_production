@@ -1,0 +1,33 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            {% if form.instance.pk %} Edit Bank Info {% else %} Add Bank Info {% endif %}
+        </h2>
+        <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-secondary">Back to Bank List</a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                    <div class="mb-3">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% if field.errors %}
+                            <div class="text-danger">{{ field.errors }}</div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-success">
+                    {% if form.instance.pk %} Update {% else %} Add {% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

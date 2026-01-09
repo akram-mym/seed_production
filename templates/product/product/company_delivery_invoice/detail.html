@@ -1,0 +1,377 @@
+{% extends 'common_code/account_base.html' %}
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-md-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0">
+                    <i class="fas fa-file-invoice text-primary"></i> {{ title }}
+                </h2>
+                <div class="btn-group">
+                    <a href="{% url 'product:company_delivery_invoice_list' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to List
+                    </a>
+                    <a href="{% url 'product:company_delivery_invoice_update' invoice.pk %}" class="btn btn-warning">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                    <a href="{% url 'product:company_delivery_invoice_delete' invoice.pk %}" class="btn btn-danger">
+                        <i class="fas fa-trash"></i> Delete
+                    </a>
+                    <button onclick="window.print()" class="btn btn-info">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                </div>
+            </div>
+            <hr>
+        </div>
+    </div>
+
+    <!-- Invoice Header -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-info-circle"></i> Invoice Information
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- Invoice Details -->
+                        <div class="col-md-6">
+                            <div class="info-box bg-light">
+                                <div class="info-box-content">
+                                    <h5 class="text-primary">
+                                        <i class="fas fa-receipt"></i> Invoice Details
+                                    </h5>
+                                    <hr>
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th width="40%"><i class="fas fa-hashtag"></i> Invoice No:</th>
+                                            <td>
+                                                <span class="badge badge-success" style="font-size: 1.1em;">
+                                                    {{ invoice.invoice_no }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-calendar-alt"></i> Invoice Date:</th>
+                                            <td>
+                                                <span class="badge badge-info">
+                                                    {{ invoice.invoice_date|date:"F d, Y" }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-calendar-check"></i> Created On:</th>
+                                            <td>{{ invoice.created_at|date:"F d, Y H:i"|default:"N/A" }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-history"></i> Last Updated:</th>
+                                            <td>{{ invoice.updated_at|date:"F d, Y H:i"|default:"N/A" }}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Delivery Information -->
+                        <div class="col-md-6">
+                            <div class="info-box bg-light">
+                                <div class="info-box-content">
+                                    <h5 class="text-primary">
+                                        <i class="fas fa-truck"></i> Delivery Information
+                                    </h5>
+                                    <hr>
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th width="40%"><i class="fas fa-user-tie"></i> Delivered By:</th>
+                                            <td>
+                                                {% if invoice.delivery_by %}
+                                                <span class="badge badge-secondary">
+                                                    <i class="fas fa-user-check"></i> {{ invoice.delivery_by }}
+                                                </span>
+                                                {% else %}
+                                                <span class="text-muted">Not specified</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><i class="fas fa-id-badge"></i> Delivery Status:</th>
+                                            <td>
+                                                <span class="badge badge-success">
+                                                    <i class="fas fa-check-circle"></i> Delivered
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Person Information -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-user"></i> Person Details
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <table class="table table-hover">
+                                <tr>
+                                    <th width="30%"><i class="fas fa-user-circle"></i> Person Name:</th>
+                                    <td>{{ invoice.person.name|default:"N/A" }}</td>
+                                </tr>
+                                <tr>
+                                    <th><i class="fas fa-id-card"></i> Person ID:</th>
+                                    <td>{{ invoice.person.id }}</td>
+                                </tr>
+                                <tr>
+                                    <th><i class="fas fa-tags"></i> Category:</th>
+                                    <td>
+                                        <span class="badge badge-primary">
+                                            Category {{ invoice.person.category_id }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th><i class="fas fa-envelope"></i> Email:</th>
+                                    <td>{{ invoice.person.email|default:"N/A" }}</td>
+                                </tr>
+                                <tr>
+                                    <th><i class="fas fa-phone"></i> Phone:</th>
+                                    <td>{{ invoice.person.phone|default:"N/A" }}</td>
+                                </tr>
+                                <tr>
+                                    <th><i class="fas fa-map-marker-alt"></i> Address:</th>
+                                    <td>{{ invoice.person.address|default:"N/A" }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5><i class="fas fa-chart-bar"></i> Stats</h5>
+                                    <hr>
+                                    <div class="row text-center">
+                                        <div class="col-6">
+                                            <div class="small-box bg-gradient-success p-2">
+                                                <div class="inner">
+                                                    <h3>{{ invoice.person.delivery_invoices.count }}</h3>
+                                                    <p>Total Invoices</p>
+                                                </div>
+                                                <div class="icon">
+                                                    <i class="fas fa-file-invoice"></i>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="small-box bg-gradient-info p-2">
+                                                <div class="inner">
+                                                    <h3>{{ invoice.person.delivery_invoices.count }}</h3>
+                                                    <p>This Year</p>
+                                                </div>
+                                                <div class="icon">
+                                                    <i class="fas fa-calendar"></i>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Information -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-secondary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-link"></i> Related Information
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <!-- Recent Invoices from Same Person -->
+                    <h5>
+                        <i class="fas fa-history"></i> Recent Invoices from {{ invoice.person.name }}
+                    </h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>Invoice No</th>
+                                    <th>Date</th>
+                                    <th>Delivered By</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for related_invoice in invoice.person.delivery_invoices.all|slice:":5" %}
+                                <tr {% if related_invoice.id == invoice.id %}class="table-active"{% endif %}>
+                                    <td>
+                                        {% if related_invoice.id == invoice.id %}
+                                        <strong>{{ related_invoice.invoice_no }}</strong>
+                                        <span class="badge badge-success ml-1">Current</span>
+                                        {% else %}
+                                        {{ related_invoice.invoice_no }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ related_invoice.invoice_date|date:"Y-m-d" }}</td>
+                                    <td>{{ related_invoice.delivery_by|default:"-" }}</td>
+                                    <td>
+                                        <span class="badge badge-success">Completed</span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'product:company_delivery_invoice_detail' related_invoice.pk %}" 
+                                           class="btn btn-xs btn-info">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">
+                                        No other invoices found for this person
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons (Bottom) -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="btn-group" role="group">
+                        <a href="{% url 'product:company_delivery_invoice_update' invoice.pk %}" 
+                           class="btn btn-lg btn-warning">
+                            <i class="fas fa-edit"></i> Edit Invoice
+                        </a>
+                        <a href="{% url 'product:company_delivery_invoice_delete' invoice.pk %}" 
+                           class="btn btn-lg btn-danger">
+                            <i class="fas fa-trash"></i> Delete Invoice
+                        </a>
+                        <a href="{% url 'product:company_delivery_invoice_create' %}" 
+                           class="btn btn-lg btn-success">
+                            <i class="fas fa-plus"></i> Create New Invoice
+                        </a>
+                        <a href="{% url 'product:company_delivery_invoice_list' %}" 
+                           class="btn btn-lg btn-secondary">
+                            <i class="fas fa-list"></i> View All Invoices
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print View (Hidden) -->
+    <div id="print-section" style="display: none;">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h2>Company Delivery Invoice</h2>
+            <h3>{{ invoice.invoice_no }}</h3>
+        </div>
+        
+        <table style="width: 100%; margin-bottom: 20px;">
+            <tr>
+                <td><strong>Invoice No:</strong> {{ invoice.invoice_no }}</td>
+                <td><strong>Date:</strong> {{ invoice.invoice_date|date:"F d, Y" }}</td>
+            </tr>
+            <tr>
+                <td><strong>Person:</strong> {{ invoice.person.name }}</td>
+                <td><strong>Delivered By:</strong> {{ invoice.delivery_by }}</td>
+            </tr>
+        </table>
+        
+        <hr style="border: 1px solid #000;">
+        
+        <p style="text-align: center; font-style: italic;">
+            Printed on {% now "F d, Y H:i" %}
+        </p>
+    </div>
+</div>
+
+<style>
+    .info-box {
+        padding: 20px;
+        border-radius: 10px;
+        border-left: 5px solid #007bff;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .small-box {
+        border-radius: 10px;
+        color: white;
+        margin-bottom: 10px;
+    }
+    
+    .small-box .inner {
+        padding: 10px;
+    }
+    
+    .small-box h3 {
+        font-size: 1.8rem;
+        font-weight: bold;
+        margin: 0;
+    }
+    
+    .small-box p {
+        font-size: 0.9rem;
+        margin: 0;
+    }
+    
+    .table-borderless th {
+        color: #495057;
+        font-weight: 600;
+    }
+    
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+        
+        #print-section {
+            display: block !important;
+        }
+        
+        body * {
+            visibility: hidden;
+        }
+        
+        #print-section, #print-section * {
+            visibility: visible;
+        }
+        
+        #print-section {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+    }
+</style>
+
+{% endblock %}

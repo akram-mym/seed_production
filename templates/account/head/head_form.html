@@ -1,0 +1,402 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}
+    {% if form.instance.pk %}Edit Head{% else %}Add New Head{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="page-header d-flex justify-content-between align-items-center p-4 rounded-3" 
+                 style="background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box bg-white rounded-circle p-3 me-3">
+                        {% if form.instance.pk %}
+                            <i class="bi bi-pencil-square text-primary fs-3"></i>
+                        {% else %}
+                            <i class="bi bi-plus-circle text-success fs-3"></i>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <h1 class="h3 text-white mb-1">
+                            {% if form.instance.pk %}
+                                Edit Head
+                            {% else %}
+                                Create New Head
+                            {% endif %}
+                        </h1>
+                        <p class="text-white-50 mb-0">
+                            {% if form.instance.pk %}
+                                Update existing head information
+                            {% else %}
+                                Add a new head to the system
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                
+                <a href="{% url 'account:head_list' %}" class="btn btn-light btn-lg">
+                    <i class="bi bi-arrow-left me-2"></i>Back to List
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Form Card -->
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg border-0">
+                <div class="card-header py-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <h3 class="card-title mb-0 text-white">
+                        <i class="bi bi-card-heading me-2"></i>
+                        Head Information
+                    </h3>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="post" novalidate class="needs-validation">
+                        {% csrf_token %}
+                        
+                        <!-- Non-field errors -->
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                {{ form.non_field_errors }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endif %}
+
+                        <!-- Form Steps Indicator -->
+                        <div class="mb-4">
+                            <div class="d-flex align-items-center">
+                                <div class="step active">
+                                    <span class="step-number">1</span>
+                                    <span class="step-label">Basic Info</span>
+                                </div>
+                                <div class="step-line"></div>
+                                <div class="step">
+                                    <span class="step-number">2</span>
+                                    <span class="step-label">Additional</span>
+                                </div>
+                                <div class="step-line"></div>
+                                <div class="step">
+                                    <span class="step-number">3</span>
+                                    <span class="step-label">Review</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Head Code Field -->
+                        <div class="mb-4">
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-primary text-white border-primary">
+                                    <i class="bi bi-hash"></i>
+                                </span>
+                                <div class="form-floating flex-grow-1">
+                                    {{ subheads.h_code }}
+                                    <label for="{{ subheads.h_code.id_for_label }}">
+                                        <i class="bi bi-code-slash me-1"></i>Head Code
+                                    </label>
+                                </div>
+                                <span class="input-group-text bg-light border-primary">
+                                    <i class="bi bi-info-circle text-primary" 
+                                       data-bs-toggle="tooltip" 
+                                       title="Unique identifier for the head"></i>
+                                </span>
+                            </div>
+                            {% if subheads.h_code.errors %}
+                                <div class="alert alert-danger mt-2 py-2">
+                                    <i class="bi bi-x-circle-fill me-1"></i>
+                                    {{ subheads.h_code.errors }}
+                                </div>
+                            {% else %}
+                                <div class="form-text text-muted ms-1">
+                                    <i class="bi bi-lightbulb me-1"></i>
+                                    Enter a unique code for this head (e.g., H001, H002)
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Head Name Field -->
+                        <div class="mb-4">
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-success text-white border-success">
+                                    <i class="bi bi-fonts"></i>
+                                </span>
+                                <div class="form-floating flex-grow-1">
+                                    {{ form.h_name }}
+                                    <label for="{{ form.h_name.id_for_label }}">
+                                        <i class="bi bi-card-text me-1"></i>Head Name
+                                    </label>
+                                </div>
+                                <span class="input-group-text bg-light border-success">
+                                    <i class="bi bi-info-circle text-success"
+                                       data-bs-toggle="tooltip"
+                                       title="Descriptive name for the head"></i>
+                                </span>
+                            </div>
+                            {% if form.h_name.errors %}
+                                <div class="alert alert-danger mt-2 py-2">
+                                    <i class="bi bi-x-circle-fill me-1"></i>
+                                    {{ form.h_name.errors }}
+                                </div>
+                            {% else %}
+                                <div class="form-text text-muted ms-1">
+                                    <i class="bi bi-lightbulb me-1"></i>
+                                    Enter a descriptive name for the head (e.g., "Operating Expenses", "Revenue")
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Status Field (if exists) -->
+                        {% if form.status %}
+                        <div class="mb-4">
+                            <label class="form-label fw-bold mb-2">
+                                <i class="bi bi-toggle-on me-1"></i>Status
+                            </label>
+                            <div class="d-flex gap-3">
+                                {% for choice in form.status %}
+                                <div class="form-check">
+                                    {{ choice.tag }}
+                                    <label class="form-check-label" for="{{ choice.id_for_label }}">
+                                        {{ choice.choice_label }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Preview Section -->
+                        <div class="card preview-card mb-4 border-info">
+                            <div class="card-header bg-info bg-opacity-10 border-info">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-eye me-2"></i>Preview
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <p class="mb-2"><strong>Head Code:</strong></p>
+                                        <div id="preview-code" class="badge bg-primary p-2 fs-6">-</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p class="mb-2"><strong>Head Name:</strong></p>
+                                        <div id="preview-name" class="fw-bold text-dark">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between align-items-center border-top pt-4 mt-4">
+                            <div>
+                                <a href="{% url 'account:head_list' %}" class="btn btn-outline-secondary btn-lg">
+                                    <i class="bi bi-x-circle me-2"></i>Cancel
+                                </a>
+                            </div>
+                            
+                            <div class="d-flex gap-3">
+                                <button type="reset" class="btn btn-warning btn-lg">
+                                    <i class="bi bi-arrow-clockwise me-2"></i>Reset
+                                </button>
+                                <button type="submit" class="btn btn-success btn-lg px-4">
+                                    {% if form.instance.pk %}
+                                        <i class="bi bi-check-circle me-2"></i>Update Head
+                                    {% else %}
+                                        <i class="bi bi-plus-circle me-2"></i>Create Head
+                                    {% endif %}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Card Footer -->
+                <div class="card-footer bg-light py-3">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <small class="text-muted">
+                                <i class="bi bi-shield-check me-1"></i>
+                                All data is securely stored
+                            </small>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">
+                                <i class="bi bi-clock-history me-1"></i>
+                                Created: {% now "F d, Y" %}
+                            </small>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">
+                                <i class="bi bi-person-check me-1"></i>
+                                User: {{ request.user.username }}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-header {
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-box {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+    }
+    
+    .step-number {
+        width: 40px;
+        height: 40px;
+        background: #e9ecef;
+        color: #6c757d;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin-bottom: 5px;
+        transition: all 0.3s;
+    }
+    
+    .step.active .step-number {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 4px 10px rgba(102, 126, 234, 0.4);
+    }
+    
+    .step-label {
+        font-size: 0.85rem;
+        color: #6c757d;
+        font-weight: 500;
+    }
+    
+    .step.active .step-label {
+        color: #667eea;
+        font-weight: bold;
+    }
+    
+    .step-line {
+        width: 60px;
+        height: 2px;
+        background: #e9ecef;
+        margin: 0 10px;
+        margin-top: -20px;
+    }
+    
+    .input-group-text {
+        border-radius: 8px 0 0 8px;
+    }
+    
+    .form-control, .form-select {
+        border-radius: 8px;
+        padding: 1rem 0.75rem;
+        border: 2px solid #dee2e6;
+        transition: all 0.3s;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.25);
+    }
+    
+    .form-floating > .form-control:focus ~ label,
+    .form-floating > .form-control:not(:placeholder-shown) ~ label {
+        color: #667eea;
+        font-weight: 500;
+    }
+    
+    .preview-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    }
+    
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        transition: all 0.3s;
+    }
+    
+    .btn-success {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        border: none;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 15px rgba(40, 167, 69, 0.4);
+    }
+    
+    .card {
+        border-radius: 15px;
+        overflow: hidden;
+    }
+    
+    .form-check-input:checked {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+    
+    .alert {
+        border-radius: 8px;
+        border: none;
+    }
+</style>
+
+<script>
+    // Real-time preview functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const codeInput = document.getElementById('{{ subheads.h_code.id_for_label }}');
+        const nameInput = document.getElementById('{{ form.h_name.id_for_label }}');
+        const previewCode = document.getElementById('preview-code');
+        const previewName = document.getElementById('preview-name');
+        
+        // Update preview on input
+        function updatePreview() {
+            previewCode.textContent = codeInput.value || '-';
+            previewName.textContent = nameInput.value || '-';
+        }
+        
+        if (codeInput && nameInput) {
+            codeInput.addEventListener('input', updatePreview);
+            nameInput.addEventListener('input', updatePreview);
+            
+            // Initial update
+            updatePreview();
+        }
+        
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Form validation
+        const forms = document.querySelectorAll('.needs-validation');
+        Array.from(forms).forEach(form => {
+            form.addEventListener('submit', event => {
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        });
+    });
+</script>
+{% endblock %}

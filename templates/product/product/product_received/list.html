@@ -1,0 +1,274 @@
+{% extends 'product/product/pr_base.html' %}
+{% load humanize %}
+
+{% block title %}Product Receipts - Product Management{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-list-check"></i> Product Receipts</h2>
+        <p class="text-muted">Manage all product receipts and deliveries</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'product:product_received_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Receipt
+        </a>
+        <a href="{% url 'product:export_receipts_csv' %}" class="btn btn-success">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Filter Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-funnel"></i> Filters
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control" name="date_from" value="{{ date_from }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control" name="date_to" value="{{ date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Company</label>
+                <select class="form-select" name="company">
+                    <option value="">All Companies</option>
+                    {% for company in companies %}
+                        <option value="{{ company.id }}" {% if company_id == company.id|stringformat:"s" %}selected{% endif %}>
+                            {{ company.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Product</label>
+                <select class="form-select" name="product">
+                    <option value="">All Products</option>
+                    {% for product in products %}
+                        <option value="{{ product.id }}" {% if product_id == product.id|stringformat:"s" %}selected{% endif %}>
+                            {{ product.product_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Search</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="search" placeholder="Search by invoice, product, notes..." value="{{ search_query }}">
+                    <button class="btn btn-outline-secondary" type="submit">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+                <div class="btn-group w-100">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-filter"></i> Apply Filters
+                    </button>
+                    <a href="{% url 'product:product_received_list' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Card -->
+{% if summary %}
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card total">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ summary.count }}</h3>
+                    <p>Total Receipts</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-receipt"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card recent">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ summary.total_quantity|floatformat:2|intcomma }}</h3>
+                    <p>Total Quantity</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-box"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card pending">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ summary.unique_products }}</h3>
+                    <p>Unique Products</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-tags"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" style="background: linear-gradient(135deg, #96e6a1 0%, #d4fc79 100%);">
+            <div class="row">
+                <div class="col-8">
+                    <h3>${{ summary.total_value|floatformat:2|intcomma }}</h3>
+                    <p>Total Value</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-currency-dollar"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Receipts Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table"></i> Recent Receipts</span>
+        <span class="badge bg-primary">{{ receipts|length }} records</span>
+    </div>
+    <div class="card-body">
+        {% if receipts %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Invoice</th>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Company</th>
+                        <th>Notes</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for receipt in receipts %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ receipt.receive_date|date:"d M Y" }}</td>
+                        <td>
+                            <span class="badge bg-info">{{ receipt.invoice.invoice_no }}</span>
+                            <small class="text-muted d-block">{{ receipt.invoice.invoice_date|date:"d M" }}</small>
+                        </td>
+                        <td>
+                            <strong>{{ receipt.product.product_name }}</strong>
+                            {% if receipt.product.product_code %}
+                            <br><small class="text-muted">Code: {{ receipt.product.product_code }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-success">{{ receipt.product_quantity|floatformat:2 }}</span>
+                        </td>
+                        <td>{{ receipt.com_id.name }}</td>
+                        <td>
+                            {% if receipt.note %}
+                                <small class="text-muted">{{ receipt.note|truncatechars:30 }}</small>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'product:product_received_detail' receipt.id %}" class="btn btn-outline-info" title="View">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'product:product_received_update' receipt.id %}" class="btn btn-outline-primary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'product:product_received_delete' receipt.id %}" class="btn btn-outline-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                {% endif %}
+                
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                                {{ num }}
+                            </a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 48px; color: #ddd;"></i>
+            <h4 class="mt-3">No receipts found</h4>
+            <p class="text-muted">Try adjusting your filters or add a new receipt</p>
+            <a href="{% url 'product:product_received_create_func' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create First Receipt
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        // Initialize Select2 for dropdowns
+        $('select[name="company"], select[name="product"]').select2({
+            theme: 'bootstrap-5',
+            width: '100%'
+        });
+        
+        // Auto-submit form when filters change
+        $('select[name="company"], select[name="product"]').on('change', function() {
+            $(this).closest('form').submit();
+        });
+    });
+</script>
+{% endblock %}

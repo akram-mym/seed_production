@@ -1,0 +1,11 @@
+{% block content %}
+
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'seedbuyer:seed_buyer_company_list' %}" class="btn btn-outline-primary me-2 mb-2">+ SBC List</a>
+    <a href="{% url 'seedbuyer:sbc_bill_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Add SBC Bill</a>
+    
+    <a href="{% url 'seedbuyer:bill_date_search' %}" class="btn btn-outline-primary me-2 mb-2">Bill Date Search</a>
+    
+
+
+{% endblock %}

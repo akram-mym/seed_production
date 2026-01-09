@@ -1,0 +1,13 @@
+{% block content %}
+{% if profile %}
+  <h1>Welcome, {{ profile.user }}</h1>
+{% endif %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'seeddealer:farmer_list' %}" class="btn btn-outline-primary me-2 mb-2">farmer_list</a>
+    
+    <a href="{% url 'seeddealer:farmer_production_detail_list' %}" class="btn btn-outline-primary me-2 mb-2">Farmer Production Detail List</a>
+     
+    
+    
+</div>
+{% endblock %}

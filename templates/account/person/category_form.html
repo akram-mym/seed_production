@@ -1,0 +1,401 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}{{ action }} Category{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="page-header d-flex justify-content-between align-items-center p-4 rounded-3" 
+                 style="background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box bg-white rounded-circle p-3 me-3 shadow-sm">
+                        {% if action == 'Edit' %}
+                            <i class="bi bi-pencil-square text-warning fs-3"></i>
+                        {% else %}
+                            <i class="bi bi-plus-circle text-success fs-3"></i>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <h1 class="h3 text-white mb-1">
+                            {% if action == 'Edit' %}
+                                <i class="bi bi-pencil me-2"></i>Edit Category
+                            {% else %}
+                                <i class="bi bi-plus-lg me-2"></i>Create New Category
+                            {% endif %}
+                        </h1>
+                        <p class="text-white-50 mb-0">
+                            {% if action == 'Edit' %}
+                                Update existing category information
+                            {% else %}
+                                Add a new category to your organization
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                
+                <a href="{% url 'account:category_list' %}" class="btn btn-light btn-lg">
+                    <i class="bi bi-arrow-left me-2"></i>Back to List
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <i class="bi 
+                    {% if message.tags == 'success' %}bi-check-circle-fill
+                    {% elif message.tags == 'error' or message.tags == 'danger' %}bi-exclamation-triangle-fill
+                    {% elif message.tags == 'warning' %}bi-exclamation-circle-fill
+                    {% else %}bi-info-circle-fill{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Main Form -->
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg border-0">
+                <div class="card-header py-3" style="background: linear-gradient(135deg, #4a6fa5 0%, #2c3e50 100%);">
+                    <h3 class="card-title mb-0 text-white">
+                        <i class="bi bi-tags me-2"></i>
+                        Category Information
+                    </h3>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="post" novalidate class="needs-validation">
+                        {% csrf_token %}
+                        
+                        <!-- Form Steps Indicator -->
+                        <div class="mb-4">
+                            <div class="d-flex align-items-center justify-content-center">
+                                <div class="step active">
+                                    <span class="step-number">1</span>
+                                    <span class="step-label">Category Info</span>
+                                </div>
+                                <div class="step-line"></div>
+                                <div class="step">
+                                    <span class="step-number">2</span>
+                                    <span class="step-label">Review</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Category Name Field -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold mb-2">
+                                <i class="bi bi-tag me-1"></i>Category Name
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-primary text-white">
+                                    <i class="bi bi-tag"></i>
+                                </span>
+                                {{ form.catagory }}
+                                <span class="input-group-text bg-light">
+                                    <i class="bi bi-info-circle" 
+                                       data-bs-toggle="tooltip" 
+                                       title="Enter a descriptive name for the category"></i>
+                                </span>
+                            </div>
+                            {% if form.catagory.errors %}
+                                <div class="alert alert-danger mt-2 py-2">
+                                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                    {{ form.catagory.errors }}
+                                </div>
+                            {% endif %}
+                            {% if form.catagory.help_text %}
+                                <div class="form-text text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>{{ form.catagory.help_text }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Auto-generated ID Preview -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold mb-2">
+                                <i class="bi bi-hash me-1"></i>Auto-generated Category ID
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-info text-white">
+                                    <i class="bi bi-hash"></i>
+                                </span>
+                                <input type="text" class="form-control" id="preview-id" 
+                                       value="{% if action == 'Edit' %}{{ category.catagory_id }}{% else %}Auto-generated{% endif %}" 
+                                       readonly>
+                                <span class="input-group-text bg-light">
+                                    <i class="bi bi-info-circle"
+                                       data-bs-toggle="tooltip"
+                                       title="This ID will be automatically generated from the category name"></i>
+                                </span>
+                            </div>
+                            <div class="form-text text-muted mt-1">
+                                <i class="bi bi-lightbulb me-1"></i>
+                                Category ID will be generated automatically from the category name initials.
+                            </div>
+                        </div>
+
+                        <!-- Preview Section -->
+                        <div class="card preview-card mb-4 mt-4 border-success">
+                            <div class="card-header bg-success bg-opacity-10 border-success">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-eye me-2"></i>Preview
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <p class="mb-1"><small class="text-muted">Category ID:</small></p>
+                                        <div id="preview-id-display" class="badge bg-info p-2">Auto-generated</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p class="mb-1"><small class="text-muted">Category Name:</small></p>
+                                        <div id="preview-name" class="fw-bold text-dark">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between align-items-center border-top pt-4 mt-4">
+                            <div>
+                                <a href="{% url 'account:category_list' %}" class="btn btn-outline-secondary btn-lg">
+                                    <i class="bi bi-x-circle me-2"></i>Cancel
+                                </a>
+                            </div>
+                            
+                            <div class="d-flex gap-3">
+                                <button type="reset" class="btn btn-warning btn-lg">
+                                    <i class="bi bi-arrow-clockwise me-2"></i>Reset Form
+                                </button>
+                                {% if action == 'Edit' %}
+                                <button type="submit" name="save_and_continue" class="btn btn-info btn-lg">
+                                    <i class="bi bi-save me-2"></i>Save & Continue
+                                </button>
+                                {% endif %}
+                                <button type="submit" class="btn btn-success btn-lg px-4 shadow-sm">
+                                    {% if action == 'Edit' %}
+                                        <i class="bi bi-check-circle me-2"></i>Update Category
+                                    {% else %}
+                                        <i class="bi bi-plus-circle me-2"></i>Create Category
+                                    {% endif %}
+                                </button>
+                                {% if action != 'Edit' %}
+                                <button type="submit" name="save_and_add_another" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-plus-circle me-2"></i>Save & Add Another
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-header {
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-box {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        min-width: 100px;
+    }
+    
+    .step-number {
+        width: 40px;
+        height: 40px;
+        background: #e9ecef;
+        color: #6c757d;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin-bottom: 8px;
+        transition: all 0.3s;
+    }
+    
+    .step.active .step-number {
+        background: linear-gradient(135deg, #4a6fa5 0%, #2c3e50 100%);
+        color: white;
+        box-shadow: 0 4px 10px rgba(74, 111, 165, 0.4);
+    }
+    
+    .step-label {
+        font-size: 0.85rem;
+        color: #6c757d;
+        font-weight: 500;
+        text-align: center;
+    }
+    
+    .step.active .step-label {
+        color: #4a6fa5;
+        font-weight: bold;
+    }
+    
+    .step-line {
+        width: 60px;
+        height: 2px;
+        background: #e9ecef;
+        margin: 0 10px;
+        margin-top: -24px;
+    }
+    
+    .form-control {
+        border-radius: 8px;
+        padding: 0.75rem;
+        border: 2px solid #dee2e6;
+        transition: all 0.3s;
+    }
+    
+    .form-control:focus {
+        border-color: #4a6fa5;
+        box-shadow: 0 0 0 0.25rem rgba(74, 111, 165, 0.25);
+    }
+    
+    .input-group-text {
+        border-radius: 8px 0 0 8px;
+        border: 2px solid transparent;
+    }
+    
+    .input-group:focus-within .input-group-text {
+        border-color: #4a6fa5;
+    }
+    
+    .preview-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border-radius: 10px;
+    }
+    
+    .btn {
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        transition: all 0.3s;
+    }
+    
+    .btn-success {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        border: none;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 15px rgba(40, 167, 69, 0.4);
+    }
+    
+    input:read-only {
+        background-color: #f8f9fa;
+        cursor: not-allowed;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Real-time preview functionality
+        const nameInput = document.getElementById('{{ form.catagory.id_for_label }}');
+        const previewId = document.getElementById('preview-id-display');
+        const previewName = document.getElementById('preview-name');
+        
+        function generateCategoryId(categoryName) {
+            if (!categoryName) return 'Auto-generated';
+            
+            // Remove special characters
+            const cleanedName = categoryName.replace(/[^\w\s]/g, '');
+            const words = cleanedName.split(' ');
+            
+            // Generate initials (first letter of each word)
+            let initials = '';
+            for (let word of words) {
+                if (word) {
+                    initials += word[0].toUpperCase();
+                }
+            }
+            
+            // If initials are too short, use first 3 letters
+            if (initials.length < 2) {
+                initials = cleanedName.substring(0, 3).toUpperCase();
+            }
+            
+            // Add company prefix (you might want to get this from server)
+            return initials;
+        }
+        
+        function updatePreview() {
+            const categoryName = nameInput.value || '';
+            
+            // Update name preview
+            previewName.textContent = categoryName || '-';
+            
+            // Update ID preview
+            if (categoryName) {
+                const generatedId = generateCategoryId(categoryName);
+                previewId.textContent = generatedId;
+                previewId.className = 'badge bg-info p-2';
+            } else {
+                previewId.textContent = 'Auto-generated';
+                previewId.className = 'badge bg-secondary p-2';
+            }
+        }
+        
+        // Add event listeners for real-time updates
+        if (nameInput) {
+            nameInput.addEventListener('input', updatePreview);
+            
+            // Initial update
+            updatePreview();
+        }
+        
+        // Form validation
+        const forms = document.querySelectorAll('.needs-validation');
+        Array.from(forms).forEach(form => {
+            form.addEventListener('submit', event => {
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    
+                    // Highlight invalid fields
+                    form.querySelectorAll(':invalid').forEach(field => {
+                        field.classList.add('is-invalid');
+                    });
+                }
+                form.classList.add('was-validated');
+            }, false);
+        });
+        
+        // Auto-focus on name input for new categories
+        {% if action != 'Edit' %}
+        if (nameInput) {
+            nameInput.focus();
+        }
+        {% endif %}
+    });
+</script>
+{% endblock %}

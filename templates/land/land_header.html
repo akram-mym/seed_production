@@ -1,0 +1,15 @@
+{% block content %}
+{% if profile %}
+  <h1>Welcome, {{ profile.user }}</h1>
+{% endif %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'land:landlord_list' %}" class="btn btn-outline-primary me-2 mb-2">Landlord List</a>
+    <a href="{% url 'land:landmeasure_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Add LamdMueasure</a>
+    <a href="{% url 'land:land_measure_list' %}" class="btn btn-outline-primary me-2 mb-2">+ land measure list</a>
+        
+    <a href="{% url 'land:plot_to_plot' %}" class="btn btn-outline-primary me-2 mb-2">Plot To Plot</a>
+    <a href="{% url 'land:search_landlord_land' %}" class="btn btn-outline-primary me-2 mb-2">Search Landlord</a>
+    <a href="{% url 'land:search_landlord_land_bill' %}" class="btn btn-outline-primary me-2 mb-2">Bill</a>
+    <a href="{% url 'land:land_owner_bill_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Land Bill</a>
+</div>
+{% endblock %}

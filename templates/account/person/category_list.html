@@ -1,0 +1,535 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Category Management{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="page-header p-4 rounded-3" 
+                 style="background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-box bg-white rounded-circle p-3 me-3 shadow">
+                            <i class="bi bi-tags text-primary fs-3"></i>
+                        </div>
+                        <div>
+                            <h1 class="h3 text-white mb-1">Category Management</h1>
+                            <p class="text-white-50 mb-0">Manage categories for {{ company_name }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'account:category_create' %}" class="btn btn-success btn-lg px-4 shadow">
+                            <i class="bi bi-plus-circle me-2"></i>Add New Category
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card border-primary border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Total Categories</h6>
+                            <h3 class="mb-0 text-primary">{{ total_categories }}</h3>
+                        </div>
+                        <div class="icon-wrapper bg-primary bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-layers fs-4 text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-success border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Company</h6>
+                            <h5 class="mb-0 text-success">{{ company_name }}</h5>
+                        </div>
+                        <div class="icon-wrapper bg-success bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-building fs-4 text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-info border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Last Updated</h6>
+                            <h5 class="mb-0 text-info">{% now "M d, Y" %}</h5>
+                        </div>
+                        <div class="icon-wrapper bg-info bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-clock-history fs-4 text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card stat-card border-warning border-2">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Quick Actions</h6>
+                            <div class="btn-group">
+                                <a href="{% url 'account:category_create' %}" class="btn btn-sm btn-warning">
+                                    <i class="bi bi-plus"></i>
+                                </a>
+                                <button class="btn btn-sm btn-outline-warning" onclick="window.print()">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                                <a href="{% url 'account:category_export' %}" class="btn btn-sm btn-outline-warning">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="icon-wrapper bg-warning bg-opacity-10 rounded-circle p-3">
+                            <i class="bi bi-lightning fs-4 text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <i class="bi 
+                    {% if message.tags == 'success' %}bi-check-circle-fill
+                    {% elif message.tags == 'error' or message.tags == 'danger' %}bi-exclamation-triangle-fill
+                    {% elif message.tags == 'warning' %}bi-exclamation-circle-fill
+                    {% else %}bi-info-circle-fill{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Search Bar -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light border-end-0">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text" class="form-control" placeholder="Search categories by name or ID..." 
+                               id="searchInput">
+                        <button class="btn btn-outline-secondary" type="button" id="clearSearch">
+                            <i class="bi bi-x-circle"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-danger w-100" id="bulkDeleteBtn" disabled>
+                            <i class="bi bi-trash me-2"></i>Delete Selected
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Table Card -->
+    <div class="card shadow-lg border-0">
+        <div class="card-header py-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0 text-white">
+                    <i class="bi bi-table me-2"></i>Categories List
+                </h3>
+                <span class="badge bg-light text-dark fs-6 px-3 py-2">
+                    <span id="countDisplay">{{ total_categories }}</span> Categories
+                </span>
+            </div>
+        </div>
+        
+        <div class="card-body p-0">
+            {% if categories %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="categoriesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4" width="50">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAll">
+                                </div>
+                            </th>
+                            <th>#</th>
+                            <th>Category ID</th>
+                            <th>Category Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for category in categories %}
+                        <tr class="category-row" 
+                            data-id="{{ category.catagory_id|lower }}" 
+                            data-name="{{ category.catagory|lower }}">
+                            <td class="ps-4">
+                                <div class="form-check">
+                                    <input class="form-check-input row-checkbox" type="checkbox" 
+                                           value="{{ category.pk }}" data-name="{{ category.catagory }}">
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary rounded-pill px-3 py-2">{{ forloop.counter }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="symbol symbol-40px symbol-circle me-3">
+                                        <span class="symbol-label bg-info bg-opacity-10 text-info fw-bold">
+                                            {{ category.catagory_id|slice:":2" }}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-0 fw-bold">{{ category.catagory_id }}</h6>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <h6 class="mb-1">{{ category.catagory }}</h6>
+                                {% if category.created_at %}
+                                <small class="text-muted">
+                                    <i class="bi bi-calendar me-1"></i>
+                                    Created: {{ category.created_at|date:"M d, Y" }}
+                                </small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a href="{% url 'account:category_update' category.pk %}" 
+                                       class="btn btn-sm btn-outline-primary rounded-start" 
+                                       data-bs-toggle="tooltip" title="Edit">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+                                    <a href="{% url 'account:category_detail' category.pk %}" 
+                                       class="btn btn-sm btn-outline-info" 
+                                       data-bs-toggle="tooltip" title="View Details">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a href="{% url 'account:category_delete' category.pk %}" 
+                                       class="btn btn-sm btn-outline-danger rounded-end" 
+                                       data-bs-toggle="tooltip" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <div class="empty-state mb-4">
+                    <i class="bi bi-tags text-muted" style="font-size: 4rem;"></i>
+                </div>
+                <h4 class="text-muted mb-3">No Categories Found</h4>
+                <p class="text-muted mb-4">Start by creating your first category</p>
+                <a href="{% url 'account:category_create' %}" class="btn btn-primary btn-lg px-4">
+                    <i class="bi bi-plus-circle me-2"></i>Create First Category
+                </a>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Table Footer -->
+        {% if categories %}
+        <div class="card-footer bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted">
+                        <span id="selectedCount">0</span> selected
+                    </span>
+                </div>
+                <div>
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination mb-0">
+                            <li class="page-item disabled"><a class="page-link" href="#">Previous</a></li>
+                            <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                            <li class="page-item"><a class="page-link" href="#">2</a></li>
+                            <li class="page-item"><a class="page-link" href="#">3</a></li>
+                            <li class="page-item"><a class="page-link" href="#">Next</a></li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Bulk Delete Modal -->
+<div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirm Bulk Delete
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <span id="deleteCount">0</span> selected category(ies)?</p>
+                <div id="deleteList" class="mt-3 p-2 bg-light rounded"></div>
+                <p class="text-danger mt-3">
+                    <i class="bi bi-exclamation-circle me-1"></i>
+                    This action cannot be undone.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="{% url 'account:category_bulk_delete' %}" id="bulkDeleteForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="category_ids[]" id="bulkDeleteIds">
+                    <button type="submit" class="btn btn-danger">Delete Selected</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .page-header {
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-box {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .stat-card {
+        border-radius: 12px;
+        transition: transform 0.3s;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    
+    .icon-wrapper {
+        width: 60px;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .table th {
+        font-weight: 600;
+        border-bottom-width: 2px;
+        padding: 1rem;
+    }
+    
+    .table td {
+        padding: 1rem;
+        vertical-align: middle;
+    }
+    
+    .table-hover tbody tr:hover {
+        background-color: rgba(102, 126, 234, 0.05);
+    }
+    
+    .symbol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    
+    .symbol-40px {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .symbol-circle {
+        border-radius: 50%;
+    }
+    
+    .symbol-label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        width: 100%;
+        height: 100%;
+    }
+    
+    .empty-state {
+        opacity: 0.6;
+    }
+    
+    .btn-group .btn {
+        border-radius: 0;
+    }
+    
+    .btn-group .btn:first-child {
+        border-top-left-radius: 6px;
+        border-bottom-left-radius: 6px;
+    }
+    
+    .btn-group .btn:last-child {
+        border-top-right-radius: 6px;
+        border-bottom-right-radius: 6px;
+    }
+    
+    .form-check-input:checked {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+    
+    .alert {
+        border-radius: 8px;
+        border: none;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        const clearSearch = document.getElementById('clearSearch');
+        const rows = document.querySelectorAll('.category-row');
+        const countDisplay = document.getElementById('countDisplay');
+        
+        function performSearch() {
+            const searchTerm = searchInput.value.toLowerCase();
+            let visibleCount = 0;
+            
+            rows.forEach(row => {
+                const id = row.dataset.id || '';
+                const name = row.dataset.name || '';
+                
+                if (id.includes(searchTerm) || name.includes(searchTerm)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            countDisplay.textContent = visibleCount;
+        }
+        
+        if (searchInput) {
+            searchInput.addEventListener('input', performSearch);
+        }
+        
+        if (clearSearch) {
+            clearSearch.addEventListener('click', function() {
+                searchInput.value = '';
+                performSearch();
+            });
+        }
+        
+        // Checkbox selection
+        const selectAll = document.getElementById('selectAll');
+        const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        const selectedCount = document.getElementById('selectedCount');
+        const deleteCount = document.getElementById('deleteCount');
+        const deleteList = document.getElementById('deleteList');
+        const bulkDeleteForm = document.getElementById('bulkDeleteForm');
+        const bulkDeleteIds = document.getElementById('bulkDeleteIds');
+        const bulkDeleteModal = new bootstrap.Modal(document.getElementById('bulkDeleteModal'));
+        
+        function updateSelection() {
+            const checkedCheckboxes = document.querySelectorAll('.row-checkbox:checked');
+            const checkedCount = checkedCheckboxes.length;
+            selectedCount.textContent = checkedCount;
+            bulkDeleteBtn.disabled = checkedCount === 0;
+            
+            selectAll.checked = checkedCount > 0 && checkedCount === rowCheckboxes.length;
+            selectAll.indeterminate = checkedCount > 0 && checkedCount < rowCheckboxes.length;
+        }
+        
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = selectAll.checked;
+                });
+                updateSelection();
+            });
+        }
+        
+        rowCheckboxes.forEach(cb => {
+            cb.addEventListener('change', updateSelection);
+        });
+        
+        // Bulk delete
+        bulkDeleteBtn.addEventListener('click', function() {
+            const checkedCheckboxes = document.querySelectorAll('.row-checkbox:checked');
+            const checkedCount = checkedCheckboxes.length;
+            
+            if (checkedCount === 0) return;
+            
+            // Update modal content
+            deleteCount.textContent = checkedCount;
+            
+            // Build list of items to delete
+            let itemsList = '';
+            const ids = [];
+            
+            checkedCheckboxes.forEach(cb => {
+                const name = cb.dataset.name;
+                itemsList += `<div class="mb-1">• ${name}</div>`;
+                ids.push(cb.value);
+            });
+            
+            deleteList.innerHTML = itemsList;
+            bulkDeleteIds.value = ids.join(',');
+            
+            // Show modal
+            bulkDeleteModal.show();
+        });
+        
+        // Handle bulk delete form submission
+        bulkDeleteForm.addEventListener('submit', function(e) {
+            // Form will be submitted normally via POST
+        });
+        
+        // Individual delete confirmation
+        document.querySelectorAll('a[href*="delete"]').forEach(link => {
+            if (link.href.includes('category_delete')) {
+                link.addEventListener('click', function(e) {
+                    if (!confirm('Are you sure you want to delete this category?\nThis action cannot be undone.')) {
+                        e.preventDefault();
+                    }
+                });
+            }
+        });
+    });
+</script>
+{% endblock %}

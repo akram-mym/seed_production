@@ -1,0 +1,107 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block content %}
+<!-- Include header info -->
+{% include "seed_growers/about/csg_info.html" %}
+
+
+<div class="container mt-4">
+
+    <h4 class="mb-3">Bill List (Date Range Search)</h4>
+
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-md-3">
+            <label>From Date:</label>
+            <input type="date" name="from_date" class="form-control"
+                   value="{{ from_date }}" placeholder="From Date">
+        </div>
+
+        <div class="col-md-3">
+            <label>To Date:</label>
+            <input type="date" name="to_date" class="form-control"
+                   value="{{ to_date }}" placeholder="To Date">
+        </div>
+
+        <div class="col-md-3">
+            <label>Search(Bill No/ CG Name/ID):</label>
+            <input type="text" name="search" class="form-control"
+                   value="{{ search }}" placeholder="Bill No / CG ID">
+        </div>
+
+        <div class="col-md-3">
+             <label></label>
+            <button class="btn btn-primary w-100">Search</button>
+        </div>
+    </form>
+
+    <div class="table-responsive mt-3">
+    <table class="table table-bordered table-sm align-middle financial-table">
+        <thead class="table-dark text-center">
+            <tr>
+                <th>#</th>
+                <th>Bill No</th>
+                <th>Date</th>
+                <th>Landlord ID</th>
+                <th>Landlord Name</th>
+                <th class="text-end">Debit (৳)</th>
+                <th class="text-end">Credit (৳)</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for bill in cgbills %}
+            <tr>
+                <td class="text-center">{{ forloop.counter }}</td>
+                <td class="fw-semibold">
+                    {{ bill.bill_no|slice:"-4:" }}
+                </td>
+                <td class="text-center">
+                    {{ bill.sfdate|date:"d-m-Y" }}
+                </td>
+                <td class="text-center">
+                    {{ bill.cc_ID.LLordID|slice:"-7:" }}
+                </td>
+                <td>
+                    {{ bill.cc_ID.LName }}
+                </td>
+                <td class="text-end text-danger fw-semibold">
+                    {{ bill.debt_bill|floatformat:2 }}
+                </td>
+                <td class="text-end text-success fw-semibold">
+                    {{ bill.credit_bill|floatformat:2 }}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center text-muted">
+                    No records found
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+
+        <!-- ===== TOTAL FOOTER ===== -->
+        <tfoot class="table-light fw-bold">
+            <tr>
+                <td colspan="5" class="text-end">TOTAL:</td>
+                <td class="text-end text-danger">
+                    {{ totals.total_debt|floatformat:2 }}
+                </td>
+                <td class="text-end text-success">
+                    {{ totals.total_credit|floatformat:2 }}
+                </td>
+            </tr>
+            <tr>
+                <td colspan="5" class="text-end">Dues:</td>                
+                <td colspan="2" class="text-end text-success">
+                    {{ dues|default:0 |floatformat:2 }}
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+
+</div>
+
+{% endblock %}

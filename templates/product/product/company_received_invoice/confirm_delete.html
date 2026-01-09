@@ -1,0 +1,15 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block title %}Delete Invoice {{ invoice.invoice_no }}{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<h2>Delete Invoice</h2>
+<p>Are you sure you want to delete invoice <strong>{{ invoice.invoice_no }}</strong>?</p>
+
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+    <a href="{% url 'product:company_received_invoice_list_func' %}" class="btn btn-secondary">Cancel</a>
+</form>
+{% endblock %}

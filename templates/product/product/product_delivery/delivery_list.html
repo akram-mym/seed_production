@@ -1,0 +1,108 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <h4 class="mb-3">Product Deliveries</h4>
+
+    {# Messages #}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {# Filters #}
+    <form method="get" class="row g-3 mb-4">
+        <div class="col-md-3">
+            <label class="form-label">Invoice</label>
+            <input type="number" name="invoice" class="form-control" value="{{ request.GET.invoice }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Start Date</label>
+            <input type="date" name="start_date" class="form-control" value="{{ request.GET.start_date }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">End Date</label>
+            <input type="date" name="end_date" class="form-control" value="{{ request.GET.end_date }}">
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary me-2">Filter</button>
+            <a href="{% url 'product:delivery_list' %}" class="btn btn-secondary">Reset</a>
+        </div>
+    </form>
+
+    {# Export buttons #}
+    {% comment %} <div class="mb-3">
+        <a href="{% url 'product:delivery_export' %}?format=excel{% if request.GET.invoice %}&invoice={{ request.GET.invoice }}{% endif %}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn btn-success btn-sm">Export Excel</a>
+
+        <a href="{% url 'product:delivery_export' %}?format=pdf{% if request.GET.invoice %}&invoice={{ request.GET.invoice }}{% endif %}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn btn-danger btn-sm">Export PDF</a>
+    </div> {% endcomment %}
+
+    {# Table #}
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th>
+                <th>Delivery Date</th>
+                <th>Invoice</th>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Note</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="delivery-table">
+            {% for delivery in deliveries %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ delivery.delivery_date }}</td>
+                <td>{{ delivery.invoice.invoice_no }}</td>
+                <td>{{ delivery.product.product_name }}</td>
+                <td>{{ delivery.product_quantity }}</td>
+                <td>{{ delivery.note|default:"-" }}</td>
+                <td>
+                    <a href="{% url 'product:delivery_edit' delivery.id %}" class="btn btn-sm btn-warning">Edit</a>
+                    <a href="{% url 'product:delivery_delete' delivery.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure? This will rollback stock!')">Delete</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center">No deliveries found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {# Pagination #}
+    {% if page_obj.has_other_pages %}
+    <nav>
+        <ul class="pagination">
+            {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.invoice %}&invoice={{ request.GET.invoice }}{% endif %}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}">&laquo;</a></li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+            {% endif %}
+
+            {% for i in page_obj.paginator.page_range %}
+                {% if i == page_obj.number %}
+                    <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+                {% else %}
+                    <li class="page-item"><a class="page-link" href="?page={{ i }}{% if request.GET.invoice %}&invoice={{ request.GET.invoice }}{% endif %}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}">{{ i }}</a></li>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.invoice %}&invoice={{ request.GET.invoice }}{% endif %}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}">&raquo;</a></li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+</div>
+{% endblock %}

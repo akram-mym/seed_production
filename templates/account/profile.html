@@ -1,0 +1,316 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Profile Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">Welcome, {{ request.user.username }}</h2>
+                    <p class="text-muted mb-0">Profile Information & Details</p>
+                </div>
+                <div>
+                    <span class="badge bg-primary">{{ profile.get_role_display|default:"User" }}</span>
+                </div>
+            </div>
+            <hr>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Column: Profile Info -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-person-vcard me-2"></i>Profile Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- Basic Information -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Block</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.blockid|default:"Not specified" }}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Com Name</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.com_id|default:"Not specified" }}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label text-muted fw-bold">Full Name</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.cname|default:"Not specified" }}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label text-muted fw-bold">Address</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.cname|default:"Not specified" }}
+                            </div>
+                        </div>
+                        
+                        <!-- Additional Fields -->
+                        {% if profile.phone %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Phone Number</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-telephone me-2"></i>{{ profile.phone }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.email %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Email Address</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-envelope me-2"></i>{{ profile.email }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.department %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Department</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.department }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.position %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Position</label>
+                            <div class="p-2 bg-light rounded">
+                                {{ profile.position }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.join_date %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Join Date</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-calendar me-2"></i>{{ profile.join_date|date:"F d, Y" }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.date_of_birth %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Date of Birth</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-calendar-heart me-2"></i>{{ profile.date_of_birth|date:"F d, Y" }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Status Fields -->
+                        {% if profile.is_active %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Account Status</label>
+                            <div class="p-2 bg-light rounded">
+                                <span class="badge bg-success">Active</span>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.last_login %}
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted fw-bold">Last Login</label>
+                            <div class="p-2 bg-light rounded">
+                                <i class="bi bi-clock-history me-2"></i>{{ profile.last_login|timesince }} ago
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Additional Information Card -->
+            {% if profile.bio or profile.notes %}
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Additional Information</h5>
+                </div>
+                <div class="card-body">
+                    {% if profile.bio %}
+                    <div class="mb-3">
+                        <label class="form-label text-muted fw-bold">Bio</label>
+                        <div class="p-3 bg-light rounded">
+                            {{ profile.bio|linebreaks }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if profile.notes %}
+                    <div>
+                        <label class="form-label text-muted fw-bold">Notes</label>
+                        <div class="p-3 bg-light rounded">
+                            {{ profile.notes|linebreaks }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Right Column: Profile Image & Actions -->
+        <div class="col-lg-4">
+            <!-- Profile Image Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0"><i class="bi bi-image me-2"></i>Profile Image</h5>
+                </div>
+                <div class="card-body text-center">
+                    {% if profile.profile_image %}
+                        <img src="{{ profile.profile_image.url }}" 
+                             class="img-thumbnail rounded-circle mb-3" 
+                             width="200" 
+                             height="200"
+                             alt="{{ request.user.username }}'s profile picture"
+                             style="object-fit: cover;">
+                    {% else %}
+                        <div class="mb-4">
+                            <i class="bi bi-person-circle" style="font-size: 150px; color: #6c757d;"></i>
+                            <p class="text-muted mt-2">No profile image uploaded</p>
+                        </div>
+                    {% endif %}
+                    
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'account:profile_update' %}" class="btn btn-primary">
+                            <i class="bi bi-pencil-square me-2"></i>Update Profile
+                        </a>
+                        <a href="{% url 'account:change_password' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-key me-2"></i>Change Password
+                        </a>
+                        {% if profile.profile_image %}
+                        <a href="{{ profile.profile_image.url }}" 
+                           class="btn btn-outline-info" 
+                           target="_blank">
+                            <i class="bi bi-eye me-2"></i>View Full Image
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Quick Stats Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Quick Stats</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="text-primary">{{ profile.get_total_logins|default:"0" }}</h4>
+                                <small class="text-muted">Total Logins</small>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="text-success">{{ profile.get_days_since_join|default:"0" }}</h4>
+                                <small class="text-muted">Days Active</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="text-warning">{{ profile.get_completed_tasks|default:"0" }}</h4>
+                                <small class="text-muted">Completed Tasks</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-light rounded">
+                                <h4 class="text-info">{{ profile.get_active_projects|default:"0" }}</h4>
+                                <small class="text-muted">Active Projects</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Account Actions Card -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-gear me-2"></i>Account Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'account:profile_update' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-pencil me-2"></i>Edit Profile
+                        </a>
+                        <a href="{% url 'account:change_email' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-envelope me-2"></i>Change Email
+                        </a>
+                        <a href="{% url 'account:privacy_settings' %}" class="btn btn-outline-info">
+                            <i class="bi bi-shield-lock me-2"></i>Privacy Settings
+                        </a>
+                        <a href="{% url 'account:delete_account' %}" class="btn btn-outline-danger">
+                            <i class="bi bi-trash me-2"></i>Delete Account
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer Notes -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Profile last updated: {{ profile.updated_at|date:"F d, Y H:i"|default:"Never" }} | 
+                        Member since: {{ request.user.date_joined|date:"F d, Y" }}
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border-radius: 10px;
+        border: none;
+        transition: transform 0.2s;
+    }
+    
+    .card:hover {
+        transform: translateY(-2px);
+    }
+    
+    .card-header {
+        border-radius: 10px 10px 0 0 !important;
+    }
+    
+    .form-label {
+        font-size: 0.9rem;
+        margin-bottom: 0.3rem;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa !important;
+    }
+    
+    .rounded-circle {
+        border: 3px solid #dee2e6;
+        padding: 3px;
+    }
+    
+    .badge {
+        font-size: 0.8em;
+        padding: 0.4em 0.8em;
+    }
+</style>
+{% endblock %}

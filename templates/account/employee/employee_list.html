@@ -1,0 +1,86 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block content %}
+<div class="container mt-4">
+    <h2>Employee List</h2>
+
+    <!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Add Employee Button -->
+    <div class="mb-3">
+        <a href="{% url 'account:employee_add' %}" class="btn btn-primary">Add New Employee</a>
+    </div>
+
+    <!-- Employee Table -->
+    <table class="table table-striped table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th>Employee ID</th>
+                <th>Name</th>
+                <th>Mobile</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Designation</th>
+                <th>Company</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for emp in employees %}
+            <tr>
+                <td>{{ emp.em_Id }}</td>
+                <td>{{ emp.em_Name }}</td>
+                <td>{{ emp.em_Mobile }}</td>
+                <td>{{ emp.em_Email }}</td>
+                <td>{{ emp.em_Dept }}</td>
+                <td>{{ emp.em_Desin }}</td>
+                <td>{{ emp.com_id|default:"-" }}</td>
+                <td>
+                    <a href="{% url 'account:employee_edit' emp.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                    <form action="{% url 'account:employee_delete' emp.pk %}" method="post" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-danger"
+                            onclick="return confirm('Are you sure you want to delete this employee?');">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center">No employees found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Optional: Employee Dropdown Filter -->
+    <div class="mt-4">
+        <label for="employeeFilter" class="form-label">Filter by Employee:</label>
+        <select id="employeeFilter" class="form-select">
+            <option value="">-- Select Employee --</option>
+            {% for emp in employees %}
+                <option value="{{ emp.pk }}">{{ emp.em_Name }} ({{ emp.em_Id }})</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<!-- Optional JS for redirect on filter -->
+<script>
+document.getElementById('employeeFilter').addEventListener('change', function() {
+    var pk = this.value;
+    if(pk){
+        window.location.href = "{% url 'account:employee_edit' 'TEMP' %}".replace('TEMP', pk);
+    }
+});
+</script>
+{% endblock %}

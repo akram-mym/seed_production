@@ -1,0 +1,18 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block title %}Invoice {{ invoice.invoice_no }}{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<h2>Invoice Details</h2>
+<table class="table table-striped">
+    <tr><th>Invoice No</th><td>{{ invoice.invoice_no }}</td></tr>
+    <tr><th>Company</th><td>{{ invoice.product_company.name }}</td></tr>
+    <tr><th>Invoice Date</th><td>{{ invoice.invoice_date }}</td></tr>
+    <tr><th>Received By</th><td>{{ invoice.received_by }}</td></tr>
+</table>
+
+<a href="{% url 'product:company_received_invoice_update_func' invoice.pk %}" class="btn btn-warning">Edit</a>
+<a href="{% url 'product:company_received_invoice_delete_func' invoice.pk %}" class="btn btn-danger">Delete</a>
+<a href="{% url 'product:company_received_invoice_list_func' %}" class="btn btn-secondary">Back to List</a>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <!-- Page Title -->
+                    <h4 class="mb-3 text-danger">🗑️ Delete Head</h4>
+
+                    <!-- Confirmation Message -->
+                    <p>Are you sure you want to delete the head: <strong>{{ head.h_name }}</strong>?</p>
+                    <p class="text-muted">This action cannot be undone.</p>
+
+                    <!-- Form -->
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{% url 'account:head_list' %}" class="btn btn-secondary">
+                                ← Cancel
+                            </a>
+                            <button type="submit" class="btn btn-danger">
+                                🗑️ Delete
+                            </button>
+                        </div>
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

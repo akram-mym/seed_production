@@ -1,0 +1,55 @@
+<table class="table table-bordered table-hover">
+    <thead class="table-light">
+        <tr>
+            <th>LLord ID</th>
+            <th>Name</th>
+            <th>Mobile</th>
+            <th>Category</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for l in page_obj %}
+        <tr>
+            <td>{{ l.LLordID }}</td>
+            <td>{{ l.LName }}</td>
+            <td>{{ l.LMobile }}</td>
+            <td>{{ l.category|default:"-" }}</td>
+            <td>{{ l.status }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="5" class="text-center text-muted">
+                No landlords found
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- 📄 Pagination -->
+<nav>
+    <ul class="pagination">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a href="#" class="page-link page-btn"
+               data-page="{{ page_obj.previous_page_number }}">Previous</a>
+        </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+        <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+            <a href="#" class="page-link page-btn" data-page="{{ num }}">
+                {{ num }}
+            </a>
+        </li>
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a href="#" class="page-link page-btn"
+               data-page="{{ page_obj.next_page_number }}">Next</a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>

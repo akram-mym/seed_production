@@ -1,0 +1,85 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include 'product/product_header.html' %}
+
+<div class="container mt-4">
+
+    <h4 class="mb-3">Product Delivery</h4>
+
+    {# Django messages #}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {# Non-field errors (stock error etc.) #}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label class="form-label">Delivery Date</label>
+                {{ form.delivery_date }}
+                {% for error in form.delivery_date.errors %}
+                    <small class="text-danger">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Delivery Invoice</label>
+                {{ form.invoice }}
+                {% for error in form.invoice.errors %}
+                    <small class="text-danger">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Product</label>
+                {{ form.product }}
+                {% for error in form.product.errors %}
+                    <small class="text-danger">{{ error }}</small>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label class="form-label">Delivery Quantity</label>
+                {{ form.product_quantity }}
+                {% for error in form.product_quantity.errors %}
+                    <small class="text-danger">{{ error }}</small>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-8">
+                <label class="form-label">Note</label>
+                {{ form.note }}
+                {% for error in form.note.errors %}
+                    <small class="text-danger">{{ error }}</small>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">
+                🚚 Deliver Product
+            </button>
+            <a href="{% url 'product:delivery_list' %}" class="btn btn-secondary">
+                Cancel
+            </a>
+        </div>
+    </form>
+
+</div>
+{% endblock %}

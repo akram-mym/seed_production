@@ -1,0 +1,181 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block content %}
+
+{% include "seed_growers/about/csg_info.html" %}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<div class="container mt-4">
+    <h3>Growers List</h3>
+
+    <table class="table table-striped table-bordered" id="growersTable">
+        <thead class="table-dark">
+            <tr>
+                <th>LLordID</th>
+                <th>Last Name</th>
+                <th>First Name</th>
+                <th>Address</th>
+                <th>Mobile</th>
+                <th>Category</th>
+                <th colspan=2>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for grower in growers %}
+        <tr id="row-{{ grower.LLordID|escapejs }}">
+            <td>{{ grower.LLordID|slice:"-7:" }}</td>
+            <td class="LName">{{ grower.LName }}</td>
+            <td class="FName">{{ grower.FName }}</td>
+            <td class="Address">{{ grower.Address }}</td>
+            <td class="LMobile">{{ grower.LMobile }}</td>
+
+            <td class="Category"
+                data-category-id="{{ grower.category.id|default:'' }}">
+                {{ grower.category|default:"-" }}
+            </td>
+
+            <td>
+                <button type="button"
+                        class="btn btn-sm btn-primary edit-btn"
+                        data-llordid="{{ grower.LLordID }}"
+                        data-lname="{{ grower.LName }}"
+                        data-fname="{{ grower.FName }}"
+                        data-address="{{ grower.Address }}"
+                        data-lmobile="{{ grower.LMobile }}"
+                        data-category="{{ grower.category.id|default:'' }}">
+                    Edit
+                </button>
+            </td>
+            <td>
+                <button type="button"
+                        class="btn btn-sm btn-info model-btn"
+                        data-llordid="{{ grower.LLordID }}"
+                        data-lname="{{ grower.LName }}"
+                        data-fname="{{ grower.FName }}"
+                        data-address="{{ grower.Address }}"
+                        data-lmobile="{{ grower.LMobile }}"
+                        data-category="{{ grower.category|default:'-' }}"
+                        data-photo="{% if grower.photo %}{{ grower.photo.url }}{% else %}{% static 'img/no-photo.png' %}{% endif %}">
+                    <span class="d-block"><i class="bi bi-eye"></i> Model</span>
+                    <span class="d-block small">View</span>
+                </button>
+
+
+            </td>
+
+
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% include "seed_growers/about/grower_edit_modal.html" %}
+    {% include "seed_growers/about/grower_view_modal.html" %}
+
+</div>
+
+<!-- Bootstrap JS (REQUIRED for modal) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const modalEl = document.getElementById('growerEditModal');
+    const modal = new bootstrap.Modal(modalEl);
+
+    // Edit button click
+    document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            openGrowerModal({
+                LLordID: btn.dataset.llordid,
+                LName: btn.dataset.lname,
+                FName: btn.dataset.fname,
+                Address: btn.dataset.address,
+                LMobile: btn.dataset.lmobile,
+                category_id: btn.dataset.category
+            });
+        });
+    });
+
+    // AJAX submit
+    document.getElementById('growerEditForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+
+        fetch("{% url 'seed_growers:grower_edit_ajax' %}", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                const row = document.getElementById(`row-${data.updated_grower.LLordID}`);
+
+                row.querySelector('.LName').textContent = data.updated_grower.LName;
+                row.querySelector('.FName').textContent = data.updated_grower.FName;
+                row.querySelector('.Address').textContent = data.updated_grower.Address;
+                row.querySelector('.LMobile').textContent = data.updated_grower.LMobile;
+
+                const catCell = row.querySelector('.Category');
+                catCell.dataset.categoryId = data.updated_grower.category_id || '';
+                catCell.textContent = data.updated_grower.category_name || '-';
+
+                modal.hide();
+            } else {
+                showModalError(data.error || "Update failed");
+            }
+        })
+        .catch(() => showModalError("Server error"));
+    });
+
+    function openGrowerModal(grower) {
+        document.getElementById('modal_LLordID').value = grower.LLordID;
+        document.getElementById('modal_LName').value = grower.LName;
+        document.getElementById('modal_FName').value = grower.FName;
+        document.getElementById('modal_Address').value = grower.Address;
+        document.getElementById('modal_LMobile').value = grower.LMobile;
+        document.getElementById('modal_category').value = grower.category_id || '';
+        hideModalError();
+        modal.show();
+    }
+
+    function showModalError(msg) {
+        const alertDiv = document.getElementById('modalAlert');
+        alertDiv.textContent = msg;
+        alertDiv.classList.remove('d-none');
+    }
+
+    function hideModalError() {
+        document.getElementById('modalAlert').classList.add('d-none');
+    }
+
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const viewModal = new bootstrap.Modal(
+        document.getElementById('growerViewModal')
+    );
+
+    document.querySelectorAll('.model-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.getElementById('viewPhoto').src = this.dataset.photo;
+            document.getElementById('viewLLordID').textContent = this.dataset.llordid;
+            document.getElementById('viewLName').textContent = this.dataset.lname;
+            document.getElementById('viewFName').textContent = this.dataset.fname;
+            document.getElementById('viewAddress').textContent = this.dataset.address;
+            document.getElementById('viewMobile').textContent = this.dataset.lmobile;
+            document.getElementById('viewCategory').textContent = this.dataset.category;
+
+            viewModal.show();
+        });
+    });
+
+});
+</script>
+
+
+{% endblock %}

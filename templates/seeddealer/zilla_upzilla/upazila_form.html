@@ -1,0 +1,65 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include 'seeddealer/zilla_upzilla/zilla_upazila_header.html' %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">
+                        {% if form.instance.pk %}
+                            <i class="bi bi-pencil-square"></i> Edit Upazila
+                        {% else %}
+                            <i class="bi bi-plus-circle"></i> Create New Upazila
+                        {% endif %}
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        {% if form.errors %}
+                            <div class="alert alert-danger">Please correct the errors below.</div>
+                        {% endif %}
+
+                        {% if form.instance.pk %}
+                            <div class="mb-3">
+                                <label class="form-label">Upazila Code</label>
+                                <input type="text" class="form-control" value="{{ form.instance.upa_code }}" readonly disabled>
+                                <div class="form-text">Upazila code cannot be changed.</div>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info">
+                                New upazila will be assigned code: <strong>{{ next_code }}</strong>
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+                            {{ form.name }}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.zilla.id_for_label }}" class="form-label">{{ form.zilla.label }}</label>
+                            {{ form.zilla }}
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'seeddealer:upazila_list' %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Back to List
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                {% if form.instance.pk %}
+                                    <i class="bi bi-check-circle"></i> Update
+                                {% else %}
+                                    <i class="bi bi-save"></i> Save Upazila
+                                {% endif %}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

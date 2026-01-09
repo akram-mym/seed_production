@@ -1,0 +1,39 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <h2>Landlords</h2>
+    <a href="{% url 'account:add_landlord' %}" class="btn btn-success mb-3">Add Landlord</a>
+
+    <table class="table table-bordered table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>Photo</th>
+                <th>LLordID</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for landlord in landlords %}
+            <tr>
+                <td>
+                    {% if landlord.photo %}
+                        <img src="{{ landlord.photo.url }}" style="max-height:60px;">
+                    {% endif %}
+                </td>
+                <td>{{ landlord.LLordID }}</td>
+                <td>{{ landlord.LName }}</td>
+                <td>{{ landlord.category|default:"-" }}</td>
+                <td>
+                    <a href="{% url 'account:edit_landlord' landlord.LLordID %}" class="btn btn-sm btn-primary">Edit</a>
+                    <a href="{% url 'account:landlord_detail' landlord.LLordID %}" class="btn btn-sm btn-info">Detail</a>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+{% block title %}Delete {{ company.name }}{% endblock %}
+{% block content %}
+    {% include 'product/product_header.html' %}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card border-danger">
+            <div class="card-header bg-danger text-white">
+                <h2 class="mb-0">
+                    <i class="bi bi-exclamation-triangle"></i> Confirm Deletion
+                </h2>
+            </div>
+            <div class="card-body">
+                <p class="lead">Are you sure you want to delete the following company?</p>
+                
+                <div class="alert alert-warning">
+                    <h5><i class="bi bi-building"></i> {{ company.name }}</h5>
+                    {% if company.contract_person %}
+                    <p class="mb-1"><strong>Contact Person:</strong> {{ company.contract_person }}</p>
+                    {% endif %}
+                    {% if company.email %}
+                    <p class="mb-0"><strong>Email:</strong> {{ company.email }}</p>
+                    {% endif %}
+                </div>
+                
+                <p class="text-danger">
+                    <i class="bi bi-exclamation-circle"></i> 
+                    <strong>Warning:</strong> This action cannot be undone!
+                </p>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'product:product_company_detail' company.pk %}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-trash"></i> Yes, Delete Company
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

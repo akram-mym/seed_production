@@ -1,0 +1,18 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Delete Product{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h3>Delete Product</h3>
+    </div>
+    <div class="card-body">
+        <p>Are you sure you want to delete <strong>{{ product.product_name }}</strong> ({{ product.product_code }})?</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Delete</button>
+            <a href="{% url 'Product:product_list' %}" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}User Company & Block Info{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-3">User Company & Block Information</h2>
+
+    <!-- USER INFO CARD -->
+    <div class="card shadow-sm mb-4" style="max-width: 500px;">
+        <div class="card-body">
+            <h4>User Details</h4>
+            <hr>
+            <p><strong>Username:</strong> {{ request.user.username }}</p>
+            <p><strong>Email:</strong> {{ request.user.email }}</p>
+            <p><strong>Employee ID:</strong> {{ profile.login_emp_id }}</p>
+            <p><strong>Phone:</strong> {{ profile.phone|default:"N/A" }}</p>
+            <p><strong>Address:</strong> {{ profile.address|default:"N/A" }}</p>
+
+            {% if profile.profile_image %}
+                <img src="{{ profile.profile_image.url }}" class="img-thumbnail mt-3" width="150">
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- BLOCK INFO -->
+    <h4>Assigned Block Information</h4>
+
+    {% if blocks %}
+        {% for b in blocks %}
+            <div class="card mb-3 shadow-sm">
+                <div class="card-body">
+                    <p><strong>Block Name:</strong> {{ b.block.b_name }}</p>
+                    <p><strong>Company ID:</strong> {{ b.com_id }}</p>
+                    <p><strong>Block Year:</strong> {{ b.byear.byear }}</p>
+                    <p><strong>Employee Name:</strong> {{ b.block_emp.em_Name }}</p>
+                    <p><strong>Employee ID:</strong> {{ b.block_emp.em_Id }}</p>
+                    <p><strong>Assigned On:</strong> {{ b.created_at|date:"Y-m-d H:i" }}</p>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted">No block assignments found.</p>
+    {% endif %}
+
+</div>
+{% endblock %}

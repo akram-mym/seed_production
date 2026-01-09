@@ -1,0 +1,48 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Upazila List{% endblock %}
+{% block content %}
+{% include 'seeddealer/zilla_upzilla/zilla_upazila_header.html' %}
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Search Upazila</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; }
+        input { padding: 8px; width: 300px; }
+        button { padding: 8px 15px; }
+        ul { margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<h2>Search Upazila</h2>
+
+<form method="get">
+    <input type="text" name="q" placeholder="Enter upazila name"
+           value="{{ query }}">
+    <button type="submit">Search</button>
+</form>
+
+{% if query %}
+    <h3>Results for "{{ query }}"</h3>
+
+    {% if upazilas %}
+        <ul>
+            {% for upazila in upazilas %}
+                <li>
+                    {{ upazila.name }}  
+                    (<strong>{{ upazila.zilla.name }}</strong>)  
+                    — Code: {{ upazila.upa_code }}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No upazila found.</p>
+    {% endif %}
+{% endif %}
+
+</body>
+</html>
+{% endblock %}

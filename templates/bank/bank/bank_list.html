@@ -1,0 +1,38 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+<h2>Bank List</h2>
+<a href="{% url 'bank:bank_add' %}" class="btn btn-primary mb-2">Add Bank</a>
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Branch</th>
+            <th>Bank Mobile</th>
+            <th>Router</th>
+            <th>Account Title</th>
+            <th>Account No</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for bank in banks %}
+        <tr>
+            <td>{{ bank.bank_name }}</td>
+            <td>{{ bank.branch }}</td>
+            <td>{{ bank.bank_mobile }}</td>
+            <td>{{ bank.router_no }}</td>
+            <td>{{ bank.ac_title }}</td>
+            <td>{{ bank.account_no }}</td>
+            <td>
+                <a href="{% url 'bank:bank_edit' bank.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                <a href="{% url 'bank:bank_delete' bank.pk %}" class="btn btn-sm btn-danger">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">No banks found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

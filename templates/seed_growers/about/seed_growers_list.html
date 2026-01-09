@@ -1,0 +1,40 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+
+
+<form method="get" class="mb-3">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search by name">
+    <button type="submit">Search</button>
+</form>
+
+<table>
+    <tr> 
+        add here related th 
+    </tr>
+    {% for grower in seed_growers %}
+        <tr>
+            <td>{{ grower.LLordID|slice:"-7:" }}</td>
+            <td>{{ grower.LName }}</td>
+            <td>{{ grower.LMobile }}</td>
+            <td>{{ grower.category }}</td>
+            <td>{{ grower.com_id }}</td>
+
+        </tr>
+    {% empty %}
+        <tr><td colspan="2">No growers found.</td></tr>
+    {% endfor %}
+</table>
+
+<!-- Pagination controls -->
+<div class="mt-3">
+    {% if seed_growers.has_previous %}
+        <a href="?page={{ seed_growers.previous_page_number }}&q={{ search }}">Previous</a>
+    {% endif %}
+    <span>Page {{ seed_growers.number }} of {{ seed_growers.paginator.num_pages }}</span>
+    {% if seed_growers.has_next %}
+        <a href="?page={{ seed_growers.next_page_number }}&q={{ search }}">Next</a>
+    {% endif %}
+</div>
+
+{% endblock %}

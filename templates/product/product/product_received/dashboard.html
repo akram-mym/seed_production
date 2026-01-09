@@ -1,0 +1,240 @@
+{% extends 'product/product/pr_base.html' %}
+{% load humanize %}
+
+{% block title %}Dashboard - Product Management{% endblock %}
+
+{% block extra_css %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-speedometer2"></i> Product Receipts Dashboard</h2>
+        <p class="text-muted">Overview of product receipts and stock information</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'product:company_received_invoice_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Company Invoice
+        </a>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'product:product_received_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Receipt
+        </a>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card total">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ total_receipts|intcomma }}</h3>
+                    <p>Total Receipts</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-receipt"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card recent">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ total_quantity|floatformat:2|intcomma }}</h3>
+                    <p>Total Quantity</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-box"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card pending">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ monthly_receipts|intcomma }}</h3>
+                    <p>This Month</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-calendar-month"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" style="background: linear-gradient(135deg, #96e6a1 0%, #d4fc79 100%);">
+            <div class="row">
+                <div class="col-8">
+                    <h3>{{ monthly_quantity|floatformat:2|intcomma }}</h3>
+                    <p>Monthly Quantity</p>
+                </div>
+                <div class="col-4 text-end">
+                    <i class="bi bi-graph-up"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Monthly Chart -->
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Monthly Receipts (Last 6 Months)</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Top Products -->
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-star"></i> Top Products by Quantity</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    {% for product in top_products %}
+                    <div class="list-group-item border-0">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ product.product__product_name|truncatechars:30 }}</h6>
+                            <span class="badge bg-primary rounded-pill">{{ product.total_quantity|floatformat:2 }}</span>
+                        </div>
+                        <small class="text-muted">{{ product.count }} receipt{{ product.count|pluralize }}</small>
+                        <div class="progress mt-2" style="height: 5px;">
+                            <div class="progress-bar bg-success" 
+                                 style="width: {% widthratio product.total_quantity top_products.0.total_quantity 100 %}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Receipts -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Recent Receipts</h5>
+                <a href="{% url 'product:product_received_list' %}" class="btn btn-sm btn-outline-primary">
+                    View All <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_receipts %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Invoice</th>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Company</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for receipt in recent_receipts %}
+                            <tr>
+                                <td>{{ receipt.receive_date|date:"d M Y" }}</td>
+                                <td>
+                                    <span class="badge bg-info">{{ receipt.invoice.invoice_no }}</span>
+                                </td>
+                                <td>{{ receipt.product.product_name }}</td>
+                                <td>
+                                    <span class="badge bg-success">{{ receipt.product_quantity|floatformat:2 }}</span>
+                                </td>
+                                <td>{{ receipt.com_id.name }}</td>
+                                <td>
+                                    <span class="badge bg-success">Received</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-inbox text-muted" style="font-size: 48px;"></i>
+                    <p class="mt-3 text-muted">No recent receipts found</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Monthly Chart
+        var ctx = document.getElementById('monthlyChart').getContext('2d');
+        var monthlyChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: {{ monthly_data|safe }},
+                datasets: [{
+                    label: 'Quantity Received',
+                    data: {{ monthly_data|safe }},
+                    backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                    borderColor: 'rgba(52, 152, 219, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Quantity: ' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return value.toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Update chart data with actual values
+        var labels = [];
+        var data = [];
+        
+        {% for item in monthly_data %}
+            labels.push("{{ item.month }}");
+            data.push({{ item.quantity }});
+        {% endfor %}
+        
+        monthlyChart.data.labels = labels;
+        monthlyChart.data.datasets[0].data = data;
+        monthlyChart.update();
+    });
+</script>
+{% endblock %}

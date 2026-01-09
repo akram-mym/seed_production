@@ -1,0 +1,47 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}Upazila List{% endblock %}
+{% block content %}
+{% include 'seeddealer/zilla_upzilla/zilla_upazila_header.html' %}
+<div class="container mt-4">
+    <h2>Upazila List</h2>
+    <a href="{% url 'seeddealer:upazila_create' %}" class="btn btn-success mb-3">
+        <i class="bi bi-plus-circle"></i> Add New Upazila
+    </a>
+    <table class="table table-bordered table-striped">
+        <thead>
+            <tr>
+                <th>ZillaCode</th>
+                <th>ZillaName</th>
+                <th>UpazilaCode</th>
+                <th>Name</th>                
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for upazila in upazilas %}
+            <tr>
+                <td>{{ upazila.zilla_id }}</td>
+                <td>{{ upazila.zilla.name }}</td>
+                <td>{{ upazila.upa_code }}</td>
+                <td>{{ upazila.name }}</td>                
+                <td>
+                     <a href="{% url 'seeddealer:search_list_upazila' upazila.zilla_id %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-list-ul"></i> List Upazilas
+                     </a> 
+                    <a href="{% url 'seeddealer:upazila_update' upazila.upa_code %}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-pencil-square"></i> Edit
+                    </a>
+                    <a href="{% url 'seeddealer:upazila_delete' upazila.upa_code %}" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash"></i> Delete
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No upazilas found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

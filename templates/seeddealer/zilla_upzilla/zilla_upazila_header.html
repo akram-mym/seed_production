@@ -1,0 +1,9 @@
+{% block content %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'seeddealer:zilla_list' %}" class="btn btn-outline-primary me-2 mb-2">Zilla List</a>    
+    <a href="{% url 'seeddealer:upazila_list' %}" class="btn btn-outline-primary me-2 mb-2">UpaZila List</a>
+    <a href="{% url 'seeddealer:search_zila' %}" class="btn btn-outline-primary me-2 mb-2">Search Zilla </a>    
+    <a href="{% url 'seeddealer:search_upazila' %}" class="btn btn-outline-primary me-2 mb-2">Search UpaZila</a>
+        
+</div>
+{% endblock %}

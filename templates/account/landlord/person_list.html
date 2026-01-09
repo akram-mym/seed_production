@@ -1,0 +1,71 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+
+{% load static %}
+
+<h4 class="mb-3">Person List</h4>
+
+<form id="searchForm" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="text"
+               id="searchInput"
+               name="q"
+               value="{{ query }}"
+               class="form-control"
+               placeholder="Search by ID, Name, Mobile, Category">
+    </div>
+
+    <div class="col-md-3">
+        <select id="categoryFilter"
+                name="category"
+                class="form-select">
+            <option value="">-- All Categories --</option>
+            {% for cat in categories %}
+                <option value="{{ cat.catagory_id }}"
+                    {% if selected_category == cat.catagory_id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.catagory }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+<div id="resultContainer">
+    {% include 'account/landlord/person_table.html' %}
+</div>
+
+<!-- ⚡ AJAX Script -->
+<script>
+function fetchResults(page = 1) {
+    const q = document.getElementById('searchInput').value;
+    const category = document.getElementById('categoryFilter').value;
+
+    fetch(`?q=${q}&category=${category}&page=${page}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('resultContainer').innerHTML = data.html;
+    });
+}
+
+// 🔎 Live search
+document.getElementById('searchInput').addEventListener('keyup', () => {
+    fetchResults();
+});
+
+// 🔽 Category change
+document.getElementById('categoryFilter').addEventListener('change', () => {
+    fetchResults();
+});
+
+// 📄 Pagination
+document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('page-btn')) {
+        e.preventDefault();
+        fetchResults(e.target.dataset.page);
+    }
+});
+</script>
+{% endblock %}

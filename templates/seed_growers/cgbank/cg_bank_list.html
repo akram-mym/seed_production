@@ -1,0 +1,82 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<!-- Include csg_info.html as header -->
+{% include "seed_growers/about/csg_info.html" %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Bank Accounts</h2>
+        <a href="{% url 'seed_growers:cg_bank_add' %}" class="btn btn-success">+ Add Bank Info</a>
+    </div>
+
+    <form method="get" class="mb-3 d-flex">
+        <input type="text" name="q" value="{{ search }}" placeholder="Search by Person or Bank" class="form-control me-2" style="max-width:300px;">
+        <button type="submit" class="btn btn-primary">Search</button>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Person</th>
+                    <th>Bank Name</th>
+                    <th>Account Title</th>
+                    <th>Account No</th>
+                    <th>Branch</th>
+                    <th>Router No</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bank in banks %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ bank.LLid }}</td>
+                    <td>{{ bank.BankName }}</td>
+                    <td>{{ bank.AcTitle }}</td>
+                    <td>{{ bank.AcNo }}</td>
+                    <td>{{ bank.RouterNo|default:"-" }}</td>
+                    <td>{{ bank.Branch|default:"-" }}</td>
+                    <td>
+                        <a href="{% url 'seed_growers:cg_bank_edit' bank.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                        <form action="{% url 'seed_growers:cg_bank_delete' bank.pk %}" method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this bank info?');">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted">No bank info found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if banks.has_other_pages %}
+    <nav aria-label="Bank pagination">
+        <ul class="pagination justify-content-center">
+            {% if banks.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page=1{% if search %}&q={{ search }}{% endif %}">First</a></li>
+            <li class="page-item"><a class="page-link" href="?page={{ banks.previous_page_number }}{% if search %}&q={{ search }}{% endif %}">Previous</a></li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">First</span></li>
+            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ banks.number }} of {{ banks.paginator.num_pages }}</span></li>
+            {% if banks.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ banks.next_page_number }}{% if search %}&q={{ search }}{% endif %}">Next</a></li>
+            <li class="page-item"><a class="page-link" href="?page={{ banks.paginator.num_pages }}{% if search %}&q={{ search }}{% endif %}">Last</a></li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">Next</span></li>
+            <li class="page-item disabled"><span class="page-link">Last</span></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+{% endblock %}

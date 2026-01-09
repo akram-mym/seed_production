@@ -1,0 +1,1 @@
+[{"model": "account.employee_info", "pk": "E0001", "fields": {"em_Name": "Liza", "em_Mobile": "01740575442", "em_Salary": "10000", "em_Email": "Liza@gmail.com", "em_Birth_Date": null, "em_Join_Date": "2022-10-30T00:00:00Z", "em_Desin": "Supervisor", "em_Dept": "PM", "com_Id": ""}}]
