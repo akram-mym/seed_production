@@ -1,0 +1,40 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<h2>Variety List</h2>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for variety in varieties %}
+            <tr>
+                <td>{{ variety.variety_id }}</td>
+                <td>{{ variety.variety_name }}</td>
+                <td>
+
+                    {% if variety.variety_id %}
+                        <a href="{% url 'account:edit_hvariety' variety.variety_id %}" 
+                           class="btn btn-primary">
+                            Edit
+                        </a>
+                        <a href="{% url 'account:delete_hvariety' variety.variety_id %}" 
+                           class="btn btn-danger">
+                            Delete
+                        </a>
+                    {% endif %}
+
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+
+</table>
+<a  href="{% url 'account:add_hvariety' %}">Back to Create/ Add Variety </a>
+{% endblock %}

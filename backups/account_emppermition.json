@@ -1,0 +1,1 @@
+[{"model": "account.emppermition", "pk": 1, "fields": {"employee_id": 1, "byear": "2022-23", "start_time": "2026-02-28T16:36:00Z", "end_time": "2026-02-28T18:36:00Z", "time_duration": "02:00:00"}}]

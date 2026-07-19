@@ -1,0 +1,528 @@
+{% include "account/common.html" %}
+{% block content %}
+{% include "bank/bank_header.html" %}
+
+<style>
+    .cheque-container {
+        max-width: 800px;
+        margin: 2rem auto;
+        padding: 2rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 30px;
+        box-shadow: 0 20px 60px rgba(102, 126, 234, 0.4);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .cheque-container::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+        animation: rotate 20s linear infinite;
+    }
+
+    @keyframes rotate {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    .cheque-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 24px;
+        padding: 2.5rem;
+        position: relative;
+        z-index: 1;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .cheque-header {
+        text-align: center;
+        margin-bottom: 2.5rem;
+    }
+
+    .cheque-header h2 {
+        font-size: 2.2rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .cheque-header h2 i {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-size: 2rem;
+    }
+
+    .cheque-header p {
+        color: #666;
+        font-size: 1rem;
+        letter-spacing: 1px;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .form-group {
+        margin-bottom: 1rem;
+        position: relative;
+    }
+
+    .form-group.full-width {
+        grid-column: 1 / -1;
+    }
+
+    .form-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        color: #444;
+        margin-bottom: 8px;
+        font-size: 0.95rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .form-label i {
+        color: #667eea;
+        font-size: 1.1rem;
+        width: 20px;
+    }
+
+    .form-control {
+        width: 100%;
+        padding: 14px 18px;
+        border: 2px solid #e0e0e0;
+        border-radius: 16px;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+        background: white;
+        color: #333;
+        font-weight: 500;
+    }
+
+    .form-control:hover {
+        border-color: #667eea;
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+    }
+
+    .form-control:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3);
+        transform: translateY(-2px);
+    }
+
+    select.form-control {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23667eea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 15px center;
+        background-size: 15px;
+    }
+
+    .number-inputs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+    }
+
+    .input-hint {
+        font-size: 0.8rem;
+        color: #999;
+        margin-top: 5px;
+        margin-left: 5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .input-hint i {
+        color: #667eea;
+        font-size: 0.7rem;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin-top: 2.5rem;
+    }
+
+    .btn {
+        padding: 16px 40px;
+        border: none;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 1.1rem;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-decoration: none;
+        min-width: 200px;
+    }
+
+    .btn-generate {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-generate:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 15px 30px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-generate:active {
+        transform: translateY(0);
+    }
+
+    .btn-reset {
+        background: linear-gradient(135deg, #757f9a 0%, #d7dde8 100%);
+        color: white;
+        box-shadow: 0 10px 20px rgba(117, 127, 154, 0.3);
+    }
+
+    .btn-reset:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 15px 30px rgba(117, 127, 154, 0.4);
+    }
+
+    .cheque-preview {
+        margin-top: 2rem;
+        padding: 1.5rem;
+        background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
+        border-radius: 16px;
+        border: 2px dashed #667eea;
+        display: none;
+    }
+
+    .cheque-preview.active {
+        display: block;
+        animation: slideUp 0.5s ease;
+    }
+
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .preview-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #444;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .preview-title i {
+        color: #667eea;
+    }
+
+    .preview-content {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+        justify-content: center;
+    }
+
+    .preview-item {
+        background: white;
+        padding: 1rem 2rem;
+        border-radius: 12px;
+        font-weight: 600;
+        color: #333;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        border-left: 4px solid #667eea;
+    }
+
+    .error-message {
+        color: #dc3545;
+        font-size: 0.9rem;
+        margin-top: 5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .cheque-container {
+            margin: 1rem;
+            padding: 1rem;
+        }
+        
+        .cheque-card {
+            padding: 1.5rem;
+        }
+        
+        .form-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .number-inputs {
+            grid-template-columns: 1fr;
+        }
+        
+        .action-buttons {
+            flex-direction: column;
+        }
+        
+        .btn {
+            width: 100%;
+        }
+        
+        .cheque-header h2 {
+            font-size: 1.8rem;
+        }
+    }
+
+    /* Floating animation for decorative elements */
+    .decorative-circle {
+        position: absolute;
+        width: 300px;
+        height: 300px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+        top: -150px;
+        right: -150px;
+        z-index: 0;
+        animation: float 8s ease-in-out infinite;
+    }
+
+    @keyframes float {
+        0%, 100% { transform: translate(0, 0) rotate(0deg); }
+        33% { transform: translate(20px, 20px) rotate(5deg); }
+        66% { transform: translate(-10px, 10px) rotate(-5deg); }
+    }
+</style>
+
+<div class="cheque-container">
+    <div class="decorative-circle"></div>
+    
+    <div class="cheque-card">
+        <div class="cheque-header">
+            <h2>
+                <i class="fas fa-money-check-alt"></i>
+                Generate Cheques
+            </h2>
+            <p>Fill in the details below to generate cheque leaves</p>
+        </div>
+
+        <form method="POST" id="chequeForm">
+            {% csrf_token %}
+            
+            <div class="form-grid">
+                <!-- Bank Selection -->
+                <div class="form-group full-width">
+                    <label class="form-label">
+                        <i class="fas fa-university"></i>
+                        Select Bank
+                    </label>
+                    <select name="bank_id" class="form-control" required>
+                        <option value="" disabled selected>-- Choose a bank --</option>
+                        {% for bank in banks %}
+                        <option value="{{ bank.id }}">{{ bank.bank_name }} - {{ bank.branch|default:'' }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="input-hint">
+                        <i class="fas fa-info-circle"></i>
+                        Select the bank account for cheque generation
+                    </div>
+                </div>
+
+                <!-- Prefix -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-tag"></i>
+                        Cheque Prefix
+                    </label>
+                    <input type="text" name="prefix" class="form-control" 
+                           placeholder="e.g., CHQ-2024" 
+                           pattern="[A-Za-z0-9\-_]+"
+                           title="Only letters, numbers, hyphens and underscores allowed">
+                    <div class="input-hint">
+                        <i class="fas fa-lightbulb"></i>
+                        Optional: Add a prefix to cheque numbers
+                    </div>
+                </div>
+
+                <!-- Number Range -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <i class="fas fa-sort-numeric-up-alt"></i>
+                        Number Range
+                    </label>
+                    <div class="number-inputs">
+                        <div style="flex: 1;">
+                            <input type="number" name="start_number" class="form-control" 
+                                   placeholder="Start from" min="1" required>
+                        </div>
+                        <div style="flex: 1;">
+                            <input type="number" name="end_number" class="form-control" 
+                                   placeholder="End at" min="1" required>
+                        </div>
+                    </div>
+                    <div class="input-hint">
+                        <i class="fas fa-calculator"></i>
+                        Total cheques: <span id="totalCheques">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button type="submit" class="btn btn-generate">
+                    <i class="fas fa-file-invoice"></i>
+                    Generate Cheques
+                </button>
+                <button type="reset" class="btn btn-reset" onclick="resetPreview()">
+                    <i class="fas fa-undo-alt"></i>
+                    Reset Form
+                </button>
+            </div>
+        </form>
+
+        <!-- Preview Section (Optional - shows when form is filled) -->
+        <div class="cheque-preview" id="previewSection">
+            <div class="preview-title">
+                <i class="fas fa-eye"></i>
+                Generation Summary
+            </div>
+            <div class="preview-content" id="previewContent">
+                <!-- Preview will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<script>
+    // Calculate total cheques in real-time
+    const startInput = document.querySelector('input[name="start_number"]');
+    const endInput = document.querySelector('input[name="end_number"]');
+    const totalSpan = document.getElementById('totalCheques');
+    const previewSection = document.getElementById('previewSection');
+    const previewContent = document.getElementById('previewContent');
+    const bankSelect = document.querySelector('select[name="bank_id"]');
+    const prefixInput = document.querySelector('input[name="prefix"]');
+
+    function updateTotal() {
+        const start = parseInt(startInput.value) || 0;
+        const end = parseInt(endInput.value) || 0;
+        
+        if (start > 0 && end > 0 && end >= start) {
+            const total = end - start + 1;
+            totalSpan.textContent = total;
+            totalSpan.style.color = '#667eea';
+            totalSpan.style.fontWeight = 'bold';
+            
+            // Show preview
+            updatePreview(start, end, total);
+        } else {
+            totalSpan.textContent = '0';
+            totalSpan.style.color = '#999';
+            previewSection.classList.remove('active');
+        }
+    }
+
+    function updatePreview(start, end, total) {
+        const bank = bankSelect.options[bankSelect.selectedIndex]?.text.split(' - ')[0] || 'Not selected';
+        const prefix = prefixInput.value || 'No prefix';
+        
+        previewContent.innerHTML = `
+            <div class="preview-item"><i class="fas fa-university"></i> ${bank}</div>
+            <div class="preview-item"><i class="fas fa-tag"></i> ${prefix}</div>
+            <div class="preview-item"><i class="fas fa-sort-numeric-up"></i> ${start} → ${end}</div>
+            <div class="preview-item"><i class="fas fa-calculator"></i> Total: ${total}</div>
+        `;
+        
+        previewSection.classList.add('active');
+    }
+
+    function resetPreview() {
+        setTimeout(() => {
+            previewSection.classList.remove('active');
+            totalSpan.textContent = '0';
+        }, 100);
+    }
+
+    // Add event listeners
+    startInput.addEventListener('input', updateTotal);
+    endInput.addEventListener('input', updateTotal);
+    bankSelect.addEventListener('change', () => {
+        if (startInput.value && endInput.value) updateTotal();
+    });
+    prefixInput.addEventListener('input', () => {
+        if (startInput.value && endInput.value) updateTotal();
+    });
+
+    // Form validation
+    document.getElementById('chequeForm').addEventListener('submit', function(e) {
+        const start = parseInt(startInput.value);
+        const end = parseInt(endInput.value);
+        
+        if (end < start) {
+            e.preventDefault();
+            alert('End number must be greater than or equal to start number!');
+        } else if (end - start > 1000) {
+            if (!confirm('You are about to generate more than 1000 cheques. Continue?')) {
+                e.preventDefault();
+            }
+        }
+    });
+</script>
+
+<style>
+    /* Additional custom styles */
+    .btn-reset {
+        background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+    }
+    
+    .preview-item i {
+        margin-right: 8px;
+        color: #667eea;
+    }
+    
+    /* Style for number input spinners */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+        opacity: 0.5;
+    }
+    
+    input[type=number]:hover::-webkit-inner-spin-button,
+    input[type=number]:hover::-webkit-outer-spin-button {
+        opacity: 1;
+    }
+</style>
+{% endblock %}

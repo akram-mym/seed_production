@@ -15,7 +15,7 @@ Invoice #{{ invoice.invoice_number }} | Date: {{ invoice.issue_date|date:"d/m/Y"
         <div class="col-6">
             <h4>Bill From:</h4>
             <p><strong>{{ invoice.company.name }}</strong><br>
-            {{ invoice.company.address }}<br>
+                   {{ invoice.company.address }}<br>
             Phone: {{ invoice.company.phone }}<br>
             Email: {{ invoice.company.email }}</p>
         </div>

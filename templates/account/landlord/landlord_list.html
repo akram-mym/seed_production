@@ -29,6 +29,7 @@
                 <td>
                     <a href="{% url 'account:edit_landlord' landlord.LLordID %}" class="btn btn-sm btn-primary">Edit</a>
                     <a href="{% url 'account:landlord_detail' landlord.LLordID %}" class="btn btn-sm btn-info">Detail</a>
+                    <a href="{% url 'account:delete_landlord' landlord.LLordID %}" class="btn btn-sm btn-danger">Delete</a>
                 </td>
             </tr>
         {% endfor %}

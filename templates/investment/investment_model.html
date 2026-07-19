@@ -1,0 +1,70 @@
+{% extends "common_code/account_base.html" %}
+{% load humanize %}
+{% block content %}
+
+<div class="container mt-4">
+
+    <h4>Investment Model: {{ investment.invest_code }}</h4>
+
+    <!-- Basic Details -->
+    <ul class="list-group mt-3 mb-4">
+        <li class="list-group-item"><strong>Amount:</strong> {{ investment.amount|floatformat:2|intcomma }}</li>
+        <li class="list-group-item"><strong>Date:</strong> {{ investment.investment_date|date:"M. d, Y" }}</li>
+        <li class="list-group-item"><strong>Note:</strong> {{ investment.note|default:"N/A" }}</li>
+        <li class="list-group-item">
+            <strong>Receipt:</strong>
+            {% if investment.invest_receipt %}
+                <a href="{{ investment.invest_receipt.url }}" target="_blank">View</a>
+            {% else %}
+                N/A
+            {% endif %}
+        </li>
+    </ul>
+
+    <!-- Monthly Investment Chart -->
+    <div class="card shadow-sm mb-4 p-3">
+        <h5>Monthly Investment Summary (Last 12 Months)</h5>
+        <canvas id="investmentChart" height="150"></canvas>
+    </div>
+
+    <a href="{% url 'investment:investment_list' %}" class="btn btn-secondary">Back</a>
+
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('investmentChart').getContext('2d');
+    const investmentChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ months|safe }},
+            datasets: [{
+                label: 'Monthly Investment (Amount)',
+                data: {{ monthly_data|safe }},
+                backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: true, position: 'top' },
+                title: { display: true, text: 'Investment Distribution over Last 12 Months' }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return value.toLocaleString();  // show thousands separator
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+{% endblock %}

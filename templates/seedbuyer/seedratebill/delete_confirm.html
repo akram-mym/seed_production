@@ -1,0 +1,48 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0">Confirm Delete</h5>
+        </div>
+
+        <div class="card-body">
+            <p>Are you sure you want to delete this Seed Bill?</p>
+
+            <ul class="list-group mb-3">
+                <li class="list-group-item"><strong>Bill No:</strong> {{ bill.bill_no }}</li>
+                <li class="list-group-item"><strong>Farmer / Landlord:</strong> {{ bill.cc_ID }}</li>
+                <li class="list-group-item"><strong>Seed Type:</strong> 
+                    {% if bill.seed_production %}
+                        {{ bill.seed_production.seed_type }}
+                    {% else %}
+                        {{ bill.seed_type }}
+                    {% endif %}
+                </li>
+                <li class="list-group-item"><strong>Total Bill:</strong> {{ bill.seed_bill }}</li>
+                <li class="list-group-item">
+                    <strong>Bill Image:</strong>
+                    {% if bill.image %}
+                        <div class="mt-2">
+                            <img src="{{ bill.image.url }}" alt="Bill Image" class="img-fluid rounded" style="max-height:200px;">
+                        </div>
+                    {% else %}
+                        <span class="text-muted">No image uploaded.</span>
+                    {% endif %}
+                </li>
+            </ul>
+
+            <form method="post">
+                {% csrf_token %}
+                <a href="{% url 'seedbuyer:sbc_seed_rate_bill_list' %}" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

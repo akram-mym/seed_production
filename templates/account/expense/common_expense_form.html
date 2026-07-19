@@ -1,0 +1,167 @@
+{% include "account/expense/common_expense_header.html" %}
+
+{% block content %}
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+<div class="container mt-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+
+```
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-primary text-white">
+      <h5 class="mb-0">
+        {% if expense %}
+          Update Common Expense
+        {% else %}
+          Add Common Expense
+        {% endif %}
+      </h5>
+    </div>
+
+    <div class="card-body">
+
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        <!-- FORM FIELDS -->
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">
+              {{ field.label }}
+            </label>
+
+            {{ field }}
+
+            {% if field.errors %}
+              <div class="text-danger small mt-1">
+                {{ field.errors|striptags }}
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        <!-- FILE UPLOAD SECTION -->
+        <div id="specialFileSection" class="mt-3" style="display:none;">
+
+          <label class="form-label fw-semibold">
+            Upload Deed / Voucher / Receipt
+          </label>
+
+          <input
+            type="file"
+            name="invoice_img"
+            id="invoiceInput"
+            accept="image/*"
+            class="form-control"
+          >
+
+          <!-- EXISTING IMAGE (EDIT PAGE) -->
+          {% if expense and expense.invoice_img %}
+          <div class="mt-3">
+            <p class="text-muted small mb-1">Current Image</p>
+            <img
+              src="{{ expense.invoice_img.url }}"
+              class="img-thumbnail"
+              style="max-width:200px"
+            >
+          </div>
+          {% endif %}
+
+          <!-- PREVIEW IMAGE -->
+          <div class="mt-3">
+            <img
+              id="previewImage"
+              style="display:none; max-width:200px;"
+              class="img-thumbnail"
+            >
+          </div>
+
+        </div>
+
+        <!-- BUTTONS -->
+        <div class="d-flex justify-content-between mt-4">
+          <a
+            href="{% url 'account:common_expense_list' %}"
+            class="btn btn-outline-secondary"
+          >
+            Cancel
+          </a>
+
+          <button type="submit" class="btn btn-primary">
+            Save Changes
+          </button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+
+</div>
+```
+
+  </div>
+</div>
+
+<script>
+
+/* TrackNo Condition */
+function checkSelection() {
+
+  const trackField = document.getElementById("id_TrackNo");
+  const fileSection = document.getElementById("specialFileSection");
+
+  if (!trackField || !fileSection) return;
+
+  const selected = trackField.value;
+
+  const allowed = ["10101","10102","10103"];
+
+  fileSection.style.display =
+    allowed.includes(selected) ? "block" : "none";
+}
+
+
+/* Image Preview */
+function previewImage(event){
+
+  const preview = document.getElementById("previewImage");
+
+  if(event.target.files.length > 0){
+
+    preview.src = URL.createObjectURL(event.target.files[0]);
+    preview.style.display = "block";
+
+  }
+}
+
+
+/* Page Load */
+document.addEventListener("DOMContentLoaded", function(){
+
+  const trackField = document.getElementById("id_TrackNo");
+  const invoiceInput = document.getElementById("invoiceInput");
+
+  if(trackField){
+    trackField.addEventListener("change", checkSelection);
+    checkSelection();
+  }
+
+  if(invoiceInput){
+    invoiceInput.addEventListener("change", previewImage);
+  }
+
+});
+
+</script>
+
+{% endblock %}
+

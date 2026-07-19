@@ -9,7 +9,7 @@
     <div class="col-md-8">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{% url 'product_received_list' %}">Receipts</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'product:product_received_list' %}">Receipts</a></li>
                 <li class="breadcrumb-item active">Details</li>
             </ol>
         </nav>
@@ -18,13 +18,13 @@
     </div>
     <div class="col-md-4 text-end">
         <div class="btn-group">
-            <a href="{% url 'product_received_list' %}" class="btn btn-outline-secondary">
+            <a href="{% url 'product:product_received_list' %}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> Back
             </a>
-            <a href="{% url 'product_received_update' receipt.id %}" class="btn btn-primary">
+            <a href="{% url 'product:product_received_update' receipt.id %}" class="btn btn-primary">
                 <i class="bi bi-pencil"></i> Edit
             </a>
-            <a href="{% url 'product_received_delete' receipt.id %}" class="btn btn-danger">
+            <a href="{% url 'product:product_received_delete' receipt.id %}" class="btn btn-danger">
                 <i class="bi bi-trash"></i> Delete
             </a>
         </div>
@@ -87,8 +87,16 @@
                                 </td>
                             </tr>
                             <tr>
+                                <th width="40%">Total Price:</th>
+                                <td>
+                                    <span class="badge bg-primary" style="font-size: 1.1em;">
+                                        {{ receipt.total_price|floatformat:2|intcomma }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
                                 <th>Company:</th>
-                                <td>{{ receipt.com_id.name }}</td>
+                                <td>{{ receipt.com_id.cname }}</td>
                             </tr>
                             <tr>
                                 <th>Product Company:</th>
@@ -182,7 +190,7 @@
             <div class="card-body">
                 <div class="d-grid gap-2">
                     {% if previous_receipt %}
-                    <a href="{% url 'product_received_detail' previous_receipt.id %}" class="btn btn-outline-primary">
+                    <a href="{% url 'product:product_received_detail' previous_receipt.id %}" class="btn btn-outline-primary">
                         <i class="bi bi-arrow-up"></i> Previous Receipt
                         <br>
                         <small class="text-muted">{{ previous_receipt.receive_date|date:"d M Y" }}</small>
@@ -190,7 +198,7 @@
                     {% endif %}
                     
                     {% if next_receipt %}
-                    <a href="{% url 'product_received_detail' next_receipt.id %}" class="btn btn-outline-primary">
+                    <a href="{% url 'product:product_received_detail' next_receipt.id %}" class="btn btn-outline-primary">
                         <i class="bi bi-arrow-down"></i> Next Receipt
                         <br>
                         <small class="text-muted">{{ next_receipt.receive_date|date:"d M Y" }}</small>
@@ -245,13 +253,13 @@
                             </tr>
                             <tr>
                                 <th>Unit:</th>
-                                <td>{{ receipt.product.unit|default:"N/A" }}</td>
+                                <td>{{ receipt.product_unit_price|default:"N/A" }}</td>
                             </tr>
                             <tr>
                                 <th>Price:</th>
                                 <td>
-                                    {% if receipt.product.price %}
-                                        ${{ receipt.product.price|floatformat:2|intcomma }}
+                                    {% if receipt.total_price %}
+                                        ${{ receipt.total_price|floatformat:2|intcomma }}
                                     {% else %}
                                         N/A
                                     {% endif %}

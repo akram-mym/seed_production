@@ -1,0 +1,1305 @@
+{% include "account/common.html" %}
+{% load static %}
+
+{% block content %}
+{% include "bank/bank_header.html" %}
+
+<style>
+    /* Main Container */
+    .edit-wrapper {
+        max-width: 1000px;
+        margin: 2rem auto;
+        padding: 0 1.5rem;
+    }
+
+    /* Back Navigation */
+    .back-nav {
+        margin-bottom: 1.5rem;
+    }
+
+    .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 500;
+        padding: 10px 20px;
+        background: white;
+        border-radius: 50px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s;
+    }
+
+    .back-link:hover {
+        transform: translateX(-5px);
+        box-shadow: 0 6px 15px rgba(102, 126, 234, 0.2);
+        color: #764ba2;
+    }
+
+    /* Main Card */
+    .edit-card {
+        background: white;
+        border-radius: 30px;
+        box-shadow: 0 20px 60px rgba(102, 126, 234, 0.25);
+        overflow: hidden;
+        animation: slideIn 0.5s ease-out;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Header Section */
+    .edit-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 2rem 2.5rem;
+        color: white;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .edit-header::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+        animation: rotate 20s linear infinite;
+    }
+
+    @keyframes rotate {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    .header-content {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .header-icon {
+        width: 70px;
+        height: 70px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.3);
+        animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-5px); }
+    }
+
+    .header-title h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 0.3rem;
+    }
+
+    .header-title p {
+        opacity: 0.9;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .header-title p i {
+        font-size: 0.9rem;
+    }
+
+    /* Form Body */
+    .form-body {
+        padding: 2.5rem;
+        background: #f8faff;
+    }
+
+    /* Info Banner */
+    .info-banner {
+        background: linear-gradient(135deg, #ebf4ff 0%, #e6fffa 100%);
+        border-radius: 16px;
+        padding: 1rem 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        color: #2c5282;
+        border: 2px solid #90cdf4;
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.8; }
+    }
+
+    .info-banner i {
+        font-size: 1.5rem;
+        color: #4299e1;
+    }
+
+    /* Form Grid */
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+    }
+
+    .full-width {
+        grid-column: 1 / -1;
+    }
+
+    /* Form Groups */
+    .form-group {
+        margin-bottom: 0.5rem;
+        position: relative;
+        animation: fadeInUp 0.5s ease forwards;
+        opacity: 0;
+    }
+
+    .form-group:nth-child(1) { animation-delay: 0.1s; }
+    .form-group:nth-child(2) { animation-delay: 0.15s; }
+    .form-group:nth-child(3) { animation-delay: 0.2s; }
+    .form-group:nth-child(4) { animation-delay: 0.25s; }
+    .form-group:nth-child(5) { animation-delay: 0.3s; }
+    .form-group:nth-child(6) { animation-delay: 0.35s; }
+    .form-group:nth-child(7) { animation-delay: 0.4s; }
+    .form-group:nth-child(8) { animation-delay: 0.45s; }
+
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Labels */
+    .form-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        color: #2d3748;
+        margin-bottom: 8px;
+        font-size: 0.95rem;
+        letter-spacing: 0.3px;
+    }
+
+    .form-label i {
+        width: 20px;
+        color: #667eea;
+        font-size: 1rem;
+    }
+
+    .required-star {
+        color: #e53e3e;
+        margin-left: 4px;
+        font-size: 1.1rem;
+    }
+
+    /* Input Fields */
+    .form-control {
+        width: 100%;
+        padding: 14px 18px;
+        border: 2px solid #e2e8f0;
+        border-radius: 16px;
+        font-size: 1rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: white;
+        color: #1a202c;
+    }
+
+    .form-control-lg {
+        padding: 16px 20px;
+        font-size: 1.05rem;
+    }
+
+    .form-control:hover {
+        border-color: #cbd5e0;
+        transform: translateY(-1px);
+    }
+
+    .form-control:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.3);
+        transform: translateY(-2px);
+    }
+
+    .form-control:disabled {
+        background: #f7fafc;
+        cursor: not-allowed;
+        opacity: 0.7;
+    }
+
+    /* Select Field Styling */
+    select.form-control {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23667eea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 18px center;
+        background-size: 18px;
+        padding-right: 50px;
+    }
+
+    /* Textarea */
+    textarea.form-control {
+        resize: vertical;
+        min-height: 100px;
+    }
+
+    /* Help Text */
+    .help-text {
+        margin-top: 6px;
+        font-size: 0.85rem;
+        color: #718096;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .help-text i {
+        color: #667eea;
+        font-size: 0.8rem;
+        width: 16px;
+    }
+
+    /* Error States */
+    .is-invalid {
+        border-color: #fc8181 !important;
+        background-color: #fff5f5;
+    }
+
+    .is-invalid:focus {
+        box-shadow: 0 10px 25px -5px rgba(252, 129, 129, 0.3);
+    }
+
+    .error-message {
+        margin-top: 6px;
+        color: #e53e3e;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        animation: shake 0.5s ease-in-out;
+    }
+
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+        20%, 40%, 60%, 80% { transform: translateX(2px); }
+    }
+
+    .error-message i {
+        font-size: 0.8rem;
+    }
+
+    /* Non-field Errors */
+    .non-field-errors {
+        background: #fff5f5;
+        border: 2px solid #fc8181;
+        border-radius: 16px;
+        padding: 1rem 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #c53030;
+        animation: slideDown 0.3s ease-out;
+    }
+
+    @keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .non-field-errors i {
+        font-size: 1.2rem;
+    }
+
+    .non-field-errors ul {
+        margin: 0;
+        padding-left: 1.5rem;
+    }
+
+    /* Status Preview */
+    .status-preview {
+        margin-top: 10px;
+        padding: 12px;
+        background: #f7fafc;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 2px dashed #e2e8f0;
+    }
+
+    .status-badge {
+        padding: 6px 12px;
+        border-radius: 50px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .status-available {
+        background: #c6f6d5;
+        color: #22543d;
+    }
+
+    .status-used {
+        background: #fed7d7;
+        color: #742a2a;
+    }
+
+    .status-cancelled {
+        background: #e2e8f0;
+        color: #2d3748;
+    }
+
+    .status-pending {
+        background: #feebc8;
+        color: #7b341e;
+    }
+
+    /* Action Buttons */
+    .form-actions {
+        display: flex;
+        gap: 1.5rem;
+        justify-content: center;
+        margin-top: 2.5rem;
+        padding-top: 2rem;
+        border-top: 3px dashed #e2e8f0;
+    }
+
+    .btn {
+        padding: 16px 40px;
+        border: none;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-decoration: none;
+        min-width: 200px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .btn::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.3);
+        transform: translate(-50%, -50%);
+        transition: width 0.6s, height 0.6s;
+    }
+
+    .btn:hover::before {
+        width: 300px;
+        height: 300px;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.5);
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 20px 35px -5px rgba(102, 126, 234, 0.6);
+    }
+
+    .btn-primary:active {
+        transform: translateY(0);
+    }
+
+    .btn-secondary {
+        background: linear-gradient(135deg, #8e9aaf 0%, #a8b5c9 100%);
+        color: white;
+        box-shadow: 0 10px 25px -5px rgba(142, 154, 175, 0.4);
+    }
+
+    .btn-secondary:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 20px 35px -5px rgba(142, 154, 175, 0.5);
+    }
+
+    .btn-danger {
+        background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+        color: white;
+        box-shadow: 0 10px 25px -5px rgba(245, 101, 101, 0.4);
+    }
+
+    .btn-danger:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 20px 35px -5px rgba(245, 101, 101, 0.5);
+    }
+
+    .btn i {
+        font-size: 1.1rem;
+        transition: transform 0.3s;
+    }
+
+    .btn:hover i {
+        transform: scale(1.1);
+    }
+
+    /* Bank Info Card */
+    .bank-info-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1rem 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        border: 2px solid #e2e8f0;
+        transition: all 0.3s;
+    }
+
+    .bank-info-card:hover {
+        border-color: #667eea;
+        box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.2);
+    }
+
+    .bank-icon {
+        width: 50px;
+        height: 50px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.5rem;
+    }
+
+    .bank-details {
+        flex: 1;
+    }
+
+    .bank-name {
+        font-weight: 700;
+        color: #2d3748;
+        margin-bottom: 4px;
+    }
+
+    .bank-meta {
+        font-size: 0.9rem;
+        color: #718096;
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .bank-meta span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .bank-meta i {
+        color: #667eea;
+        font-size: 0.8rem;
+    }
+
+    /* Loading State */
+    .btn-loading {
+        position: relative;
+        pointer-events: none;
+        opacity: 0.7;
+    }
+
+    .btn-loading i {
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .edit-wrapper {
+            margin: 1rem;
+            padding: 0;
+        }
+
+        .header-content {
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .header-title h1 {
+            font-size: 1.5rem;
+        }
+
+        .form-body {
+            padding: 1.5rem;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        .form-actions {
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .btn {
+            width: 100%;
+            min-width: auto;
+        }
+
+        .bank-info-card {
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .bank-meta {
+            justify-content: center;
+        }
+    }
+
+    /* Auto-save indicator */
+    .auto-save-indicator {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: white;
+        padding: 10px 20px;
+        border-radius: 50px;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        display: none;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.9rem;
+        color: #48bb78;
+        border: 2px solid #48bb78;
+        z-index: 1000;
+    }
+
+    .auto-save-indicator i {
+        animation: spin 1s linear infinite;
+    }
+
+    /* Form divider */
+    .form-divider {
+        position: relative;
+        text-align: center;
+        margin: 2rem 0;
+    }
+
+    .form-divider::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #e2e8f0;
+        z-index: 1;
+    }
+
+    .divider-text {
+        position: relative;
+        z-index: 2;
+        background: #f8faff;
+        padding: 0 1rem;
+        color: #718096;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+</style>
+
+<div class="edit-wrapper">
+    <!-- Back Navigation -->
+    <div class="back-nav">
+        <a href="{% url 'bank:cheque_detail' cheque.pk %}" class="back-link">
+            <i class="fas fa-arrow-left"></i>
+            Back to Cheque Details
+        </a>
+    </div>
+
+    <!-- Auto-save Indicator -->
+    <div class="auto-save-indicator" id="autoSaveIndicator">
+        <i class="fas fa-spinner"></i>
+        <span>Saving changes...</span>
+    </div>
+
+    <!-- Main Card -->
+    <div class="edit-card">
+        <!-- Header -->
+        <div class="edit-header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <i class="fas fa-money-check-alt"></i>
+                </div>
+                <div class="header-title">
+                    <h1>
+                        <i class="fas fa-edit"></i>
+                        Edit Cheque #{{ cheque.cheque_number }}
+                    </h1>
+                    <p>
+                        <i class="fas fa-info-circle"></i>
+                        Update the cheque details below
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Body -->
+        <div class="form-body">
+            <!-- Bank Information Card -->
+            <div class="bank-info-card">
+                <div class="bank-icon">
+                    <i class="fas fa-university"></i>
+                </div>
+                <div class="bank-details">
+                    <div class="bank-name">{{ cheque.bank.bank_name }}</div>
+                    <div class="bank-meta">
+                        <span><i class="fas fa-code-branch"></i> {{ cheque.bank.branch|default:"Main Branch" }}</span>
+                        {% if cheque.bank.account_no %}
+                        <span><i class="fas fa-credit-card"></i> A/C: {{ cheque.bank.account_no }}</span>
+                        {% endif %}
+                        {% if cheque.bank.br_email %}
+                        <span><i class="fas fa-envelope"></i> {{ cheque.bank.br_email }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Info Banner -->
+            <div class="info-banner">
+                <i class="fas fa-lightbulb"></i>
+                <div>
+                    <strong>Editing Mode:</strong> Make your changes below. Click "Update Cheque" to save changes or "Cancel" to discard.
+                </div>
+            </div>
+
+            <!-- Non-field Errors -->
+            {% if form.non_field_errors %}
+            <div class="non-field-errors">
+                <i class="fas fa-exclamation-triangle"></i>
+                <ul>
+                    {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Edit Form -->
+            <form method="POST" id="editForm" novalidate>
+                {% csrf_token %}
+
+                <div class="form-grid">
+                    <!-- Cheque Number -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.cheque_number.id_for_label }}">
+                            <i class="fas fa-hashtag"></i>
+                            {{ form.cheque_number.label }}
+                            <span class="required-star">*</span>
+                        </label>
+                        <input type="text" 
+                               name="{{ form.cheque_number.name }}" 
+                               id="{{ form.cheque_number.id_for_label }}"
+                               value="{{ form.cheque_number.value|default:'' }}"
+                               class="form-control form-control-lg {% if form.cheque_number.errors %}is-invalid{% endif %}"
+                               placeholder="Enter cheque number"
+                               {% if form.cheque_number.field.required %}required{% endif %}>
+                        {% if form.cheque_number.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.cheque_number.errors.0 }}
+                        </div>
+                        {% endif %}
+                        <div class="help-text">
+                            <i class="fas fa-info-circle"></i>
+                            {{ form.cheque_number.help_text }}
+                        </div>
+                    </div>
+
+                    <!-- Bank (Read-only in edit mode) -->
+                    <div class="form-group">
+                        <label class="form-label" for="bank_display">
+                            <i class="fas fa-university"></i>
+                            Bank Account
+                            <span class="required-star">*</span>
+                        </label>
+                        <input type="text" 
+                               id="bank_display"
+                               value="{{ cheque.bank.bank_name }} - {{ cheque.bank.branch|default:'Main Branch' }}"
+                               class="form-control form-control-lg"
+                               readonly
+                               disabled>
+                        <input type="hidden" name="bank" value="{{ cheque.bank.id }}">
+                        <div class="help-text">
+                            <i class="fas fa-lock"></i>
+                            Bank cannot be changed after creation
+                        </div>
+                    </div>
+
+                    <!-- Issue Date -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.issue_date.id_for_label }}">
+                            <i class="fas fa-calendar-alt"></i>
+                            {{ form.issue_date.label }}
+                        </label>
+                        <input type="date" 
+                               name="{{ form.issue_date.name }}" 
+                               id="{{ form.issue_date.id_for_label }}"
+                               value="{{ form.issue_date.value|date:'Y-m-d'|default:'' }}"
+                               class="form-control form-control-lg {% if form.issue_date.errors %}is-invalid{% endif %}">
+                        {% if form.issue_date.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.issue_date.errors.0 }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Status -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.status.id_for_label }}">
+                            <i class="fas fa-circle"></i>
+                            {{ form.status.label }}
+                        </label>
+                        <select name="{{ form.status.name }}" 
+                                id="{{ form.status.id_for_label }}"
+                                class="form-control form-control-lg {% if form.status.errors %}is-invalid{% endif %}">
+                            {% for value, label in form.fields.status.choices %}
+                            <option value="{{ value }}" {% if form.status.value == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        {% if form.status.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.status.errors.0 }}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Status Preview -->
+                        <div class="status-preview" id="statusPreview">
+                            <span>Preview:</span>
+                            <span class="status-badge" id="statusBadge">
+                                <i class="fas fa-check-circle"></i>
+                                {{ cheque.get_status_display }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Issued To -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.issued_to.id_for_label }}">
+                            <i class="fas fa-user"></i>
+                            {{ form.issued_to.label }}
+                        </label>
+                        <input type="text" 
+                               name="{{ form.issued_to.name }}" 
+                               id="{{ form.issued_to.id_for_label }}"
+                               value="{{ form.issued_to.value|default:'' }}"
+                               class="form-control form-control-lg {% if form.issued_to.errors %}is-invalid{% endif %}"
+                               placeholder="Enter payee name">
+                        {% if form.issued_to.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.issued_to.errors.0 }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.amount.id_for_label }}">
+                            <i class="fas fa-rupee-sign"></i>
+                            {{ form.amount.label }}
+                        </label>
+                        <input type="number" 
+                               name="{{ form.amount.name }}" 
+                               id="{{ form.amount.id_for_label }}"
+                               value="{{ form.amount.value|default:'' }}"
+                               step="0.01"
+                               min="0"
+                               class="form-control form-control-lg {% if form.amount.errors %}is-invalid{% endif %}"
+                               placeholder="0.00">
+                        {% if form.amount.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.amount.errors.0 }}
+                        </div>
+                        {% endif %}
+                        <div class="help-text">
+                            <i class="fas fa-info-circle"></i>
+                            {{ form.amount.help_text }}
+                        </div>
+                    </div>
+
+                    <!-- Used Date -->
+                    <div class="form-group">
+                        <label class="form-label" for="{{ form.used_date.id_for_label }}">
+                            <i class="fas fa-calendar-check"></i>
+                            {{ form.used_date.label }}
+                        </label>
+                        <input type="date" 
+                               name="{{ form.used_date.name }}" 
+                               id="{{ form.used_date.id_for_label }}"
+                               value="{{ form.used_date.value|date:'Y-m-d'|default:'' }}"
+                               class="form-control form-control-lg {% if form.used_date.errors %}is-invalid{% endif %}"
+                               {% if form.used_date.field.disabled %}disabled{% endif %}>
+                        {% if form.used_date.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.used_date.errors.0 }}
+                        </div>
+                        {% endif %}
+                        <div class="help-text" id="usedDateHelp">
+                            <i class="fas fa-info-circle"></i>
+                            {{ form.used_date.help_text }}
+                        </div>
+                    </div>
+
+                    <!-- Notes (Full Width) -->
+                    <div class="form-group full-width">
+                        <label class="form-label" for="{{ form.notes.id_for_label }}">
+                            <i class="fas fa-sticky-note"></i>
+                            {{ form.notes.label }}
+                        </label>
+                        <textarea name="{{ form.notes.name }}" 
+                                  id="{{ form.notes.id_for_label }}"
+                                  class="form-control form-control-lg {% if form.notes.errors %}is-invalid{% endif %}"
+                                  rows="3"
+                                  placeholder="Additional notes...">{{ form.notes.value|default:'' }}</textarea>
+                        {% if form.notes.errors %}
+                        <div class="error-message">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ form.notes.errors.0 }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Form Divider -->
+                <div class="form-divider">
+                    <span class="divider-text">Review Changes</span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <i class="fas fa-save"></i>
+                        Update Cheque
+                    </button>
+                    <a href="{% url 'bank:cheque_detail' cheque.pk %}" class="btn btn-secondary" id="cancelBtn">
+                        <i class="fas fa-times"></i>
+                        Cancel
+                    </a>
+                    <button type="button" class="btn btn-danger" onclick="confirmReset()">
+                        <i class="fas fa-undo-alt"></i>
+                        Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Confirmation Modal -->
+<div class="modal" id="resetModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 1000; align-items: center; justify-content: center;">
+    <div class="modal-content" style="background: white; border-radius: 30px; padding: 2rem; max-width: 400px; width: 90%; animation: slideUp 0.3s;">
+        <div class="modal-header" style="display: flex; align-items: center; gap: 15px; margin-bottom: 1.5rem;">
+            <div class="modal-icon" style="width: 50px; height: 50px; background: #f8fafc; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #f56565;">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="modal-title" style="font-size: 1.3rem; font-weight: 600; color: #2d3748;">Reset Changes</div>
+        </div>
+        <div class="modal-body" style="margin-bottom: 2rem;">
+            <p style="color: #4a5568;">Are you sure you want to reset all changes? This will revert to the original values.</p>
+        </div>
+        <div class="modal-actions" style="display: flex; gap: 1rem; justify-content: flex-end;">
+            <button class="modal-btn modal-btn-secondary" onclick="hideResetModal()" style="padding: 12px 30px; border-radius: 50px; border: none; background: #e2e8f0; color: #4a5568; cursor: pointer;">Cancel</button>
+            <button class="modal-btn modal-btn-danger" onclick="resetForm()" style="padding: 12px 30px; border-radius: 50px; border: none; background: #f56565; color: white; cursor: pointer;">Reset Changes</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<style>
+    /* Modal Styles */
+    .modal {
+        display: none;
+    }
+    
+    .modal.active {
+        display: flex !important;
+    }
+    
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .modal-btn {
+        transition: all 0.3s;
+    }
+    
+    .modal-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+</style>
+
+<script>
+    // Status Badge Preview
+    const statusSelect = document.getElementById('{{ form.status.id_for_label }}');
+    const statusBadge = document.getElementById('statusBadge');
+    
+    function updateStatusPreview() {
+        const status = statusSelect.value;
+        const statusMap = {
+            'available': { class: 'status-available', icon: 'fa-check-circle', text: 'Available' },
+            'used': { class: 'status-used', icon: 'fa-check-double', text: 'Used' },
+            'cancelled': { class: 'status-cancelled', icon: 'fa-ban', text: 'Cancelled' },
+            'pending': { class: 'status-pending', icon: 'fa-clock', text: 'Pending' }
+        };
+        
+        const config = statusMap[status] || statusMap['available'];
+        
+        statusBadge.className = `status-badge ${config.class}`;
+        statusBadge.innerHTML = `<i class="fas ${config.icon}"></i> ${config.text}`;
+    }
+    
+    if (statusSelect) {
+        statusSelect.addEventListener('change', updateStatusPreview);
+        updateStatusPreview(); // Initial update
+    }
+
+    // Dynamic Help Text for Used Date
+    const usedDateHelp = document.getElementById('usedDateHelp');
+    
+    function updateUsedDateHelp() {
+        if (statusSelect && statusSelect.value === 'used') {
+            usedDateHelp.innerHTML = '<i class="fas fa-info-circle"></i> Auto-set to today if left blank';
+        } else {
+            usedDateHelp.innerHTML = '<i class="fas fa-info-circle"></i> Leave blank to auto-set when marked as used';
+        }
+    }
+    
+    if (statusSelect && usedDateHelp) {
+        statusSelect.addEventListener('change', updateUsedDateHelp);
+        updateUsedDateHelp();
+    }
+
+    // Form Submission Animation
+    const form = document.getElementById('editForm');
+    const submitBtn = document.getElementById('submitBtn');
+    
+    form.addEventListener('submit', function(e) {
+        if (!form.checkValidity()) {
+            e.preventDefault();
+            return;
+        }
+        
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+        submitBtn.classList.add('btn-loading');
+    });
+
+    // Cancel Confirmation
+    const cancelBtn = document.getElementById('cancelBtn');
+    cancelBtn.addEventListener('click', function(e) {
+        if (!confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) {
+            e.preventDefault();
+        }
+    });
+
+    // Reset Functionality
+    function confirmReset() {
+        document.getElementById('resetModal').classList.add('active');
+    }
+
+    function hideResetModal() {
+        document.getElementById('resetModal').classList.remove('active');
+    }
+
+    function resetForm() {
+        // Reset all form fields to their original values
+        const form = document.getElementById('editForm');
+        
+        // Cheque Number
+        document.getElementById('{{ form.cheque_number.id_for_label }}').value = "{{ form.cheque_number.value|default:'' }}";
+        
+        // Issue Date
+        document.getElementById('{{ form.issue_date.id_for_label }}').value = "{{ form.issue_date.value|date:'Y-m-d'|default:'' }}";
+        
+        // Status
+        document.getElementById('{{ form.status.id_for_label }}').value = "{{ form.status.value|default:'available' }}";
+        
+        // Issued To
+        document.getElementById('{{ form.issued_to.id_for_label }}').value = "{{ form.issued_to.value|default:''|escapejs }}";
+        
+        // Amount
+        document.getElementById('{{ form.amount.id_for_label }}').value = "{{ form.amount.value|default:'' }}";
+        
+        // Used Date
+        document.getElementById('{{ form.used_date.id_for_label }}').value = "{{ form.used_date.value|date:'Y-m-d'|default:'' }}";
+        
+        // Notes
+        document.getElementById('{{ form.notes.id_for_label }}').value = "{{ form.notes.value|default:''|escapejs }}";
+        
+        // Update status preview
+        updateStatusPreview();
+        updateUsedDateHelp();
+        
+        hideResetModal();
+        
+        // Show success message
+        alert('Form has been reset to original values.');
+    }
+
+    // Auto-save functionality (optional)
+    let autoSaveTimer;
+    const autoSaveIndicator = document.getElementById('autoSaveIndicator');
+    
+    function autoSave() {
+        autoSaveIndicator.style.display = 'flex';
+        autoSaveIndicator.style.background = '#48bb78';
+        autoSaveIndicator.style.color = 'white';
+        
+        setTimeout(() => {
+            autoSaveIndicator.style.display = 'none';
+        }, 2000);
+    }
+
+    // Debounced auto-save on input changes
+    const inputs = document.querySelectorAll('input, select, textarea');
+    inputs.forEach(input => {
+        input.addEventListener('input', function() {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(autoSave, 3000);
+        });
+    });
+
+    // Amount formatting
+    const amountInput = document.getElementById('{{ form.amount.id_for_label }}');
+    if (amountInput) {
+        amountInput.addEventListener('blur', function() {
+            let value = this.value;
+            if (value && !isNaN(value)) {
+                this.value = parseFloat(value).toFixed(2);
+            }
+        });
+    }
+
+    // Auto-capitalize first letter in Issued To field
+    const issuedToInput = document.getElementById('{{ form.issued_to.id_for_label }}');
+    if (issuedToInput) {
+        issuedToInput.addEventListener('blur', function() {
+            if (this.value) {
+                this.value = this.value.replace(/\b\w/g, l => l.toUpperCase());
+            }
+        });
+    }
+
+    // Warn before leaving if form is dirty
+    let formDirty = false;
+    
+    form.addEventListener('input', function() {
+        formDirty = true;
+    });
+    
+    window.addEventListener('beforeunload', function(e) {
+        if (formDirty) {
+            e.preventDefault();
+            e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+        }
+    });
+    
+    form.addEventListener('submit', function() {
+        formDirty = false;
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+S to save
+        if (e.ctrlKey && e.key === 's') {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+        // Escape to cancel
+        if (e.key === 'Escape') {
+            if (confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) {
+                window.location.href = "{% url 'bank:cheque_detail' cheque.pk %}";
+            }
+        }
+    });
+
+    // Character counter for notes
+    const notesField = document.getElementById('{{ form.notes.id_for_label }}');
+    if (notesField) {
+        const counter = document.createElement('div');
+        counter.className = 'help-text';
+        counter.style.justifyContent = 'flex-end';
+        notesField.parentNode.appendChild(counter);
+        
+        function updateCounter() {
+            const count = notesField.value.length;
+            counter.innerHTML = `<i class="fas fa-text-width"></i> ${count} characters`;
+        }
+        
+        notesField.addEventListener('input', updateCounter);
+        updateCounter();
+    }
+</script>
+
+<!-- Additional Styles -->
+<style>
+    /* Field-specific styling */
+    #{{ form.cheque_number.id_for_label }} {
+        font-family: 'Courier New', monospace;
+        font-weight: 600;
+        letter-spacing: 1px;
+    }
+
+    #{{ form.amount.id_for_label }} {
+        font-family: 'Courier New', monospace;
+        font-weight: 600;
+        color: #2d3748;
+    }
+
+    /* Success animation */
+    @keyframes successPulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.02); }
+        100% { transform: scale(1); }
+    }
+
+    .edit-card.success {
+        animation: successPulse 0.5s ease;
+        border: 2px solid #48bb78;
+    }
+
+    /* Tooltip for read-only fields */
+    [data-tooltip] {
+        position: relative;
+        cursor: help;
+    }
+
+    [data-tooltip]:before {
+        content: attr(data-tooltip);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 5px 10px;
+        background: #2d3748;
+        color: white;
+        font-size: 0.8rem;
+        border-radius: 6px;
+        white-space: nowrap;
+        display: none;
+        z-index: 10;
+    }
+
+    [data-tooltip]:hover:before {
+        display: block;
+    }
+
+    /* Loading overlay */
+    .loading-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(3px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .loading-overlay.active {
+        display: flex;
+    }
+
+    .loading-spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #e2e8f0;
+        border-top-color: #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+</style>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <div style="color: #4a5568; font-weight: 500;">Saving changes...</div>
+</div>
+
+<script>
+    // Show loading overlay on form submit
+    form.addEventListener('submit', function() {
+        document.getElementById('loadingOverlay').classList.add('active');
+    });
+</script>
+{% endblock %}

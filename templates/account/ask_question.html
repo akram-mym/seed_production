@@ -1,0 +1,36 @@
+{% extends "common_code/base.html" %}
+{% load static %}
+{% block title %}{{title}}{% endblock %}
+{% block content %}
+<h2>প্রশ্ন করুন</h2>
+<form method="get">
+    <input 
+        type="text"
+        name="q"
+        placeholder="প্রশ্ন লিখুন..."
+        value="{{ question|default:'' }}"
+        required
+        style="width: 100%; padding: 8px;"
+    >
+    <br><br>
+    <button type="submit">Ask</button>
+</form>
+
+{% if answer %}
+<hr>
+<h3>উত্তর:</h3>
+
+<p style="white-space: pre-line;">
+    {{ answer }}
+</p>
+
+    {% if source == "Gemini AI" %}
+        <small style="color: green;">🤖 AI Generated</small>
+    {% else %}
+        <small style="color: blue;">📚 Database</small>
+    {% endif %}
+
+{% endif %}
+
+{% endblock %}
+

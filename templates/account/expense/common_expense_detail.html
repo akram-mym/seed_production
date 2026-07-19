@@ -1,0 +1,62 @@
+{% include "account/expense/common_expense_header.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header">
+            <h4>Expense Details (ID: {{ expense.id }})</h4>
+        </div>
+
+        <div class="card-body">
+            <table class="table table-bordered">
+                <tr>
+                    <th>Head</th>
+                    <td>{{ expense.head }}</td>
+                </tr>
+                <tr>
+                    <th>Sub Head</th>
+                    <td>{{ expense.subhead }}</td>
+                </tr>
+                <tr>
+                    <th>Block</th>
+                    <td>{{ expense.b_id.b_name }}</td>
+                </tr>
+                <tr>
+                    <th>Date</th>
+                    <td>{{ expense.expense_date|date:"Y-m-d" }}</td>
+                </tr>
+                <tr>
+                    <th>Amount</th>
+                    <td>{{ expense.amount }}</td>
+                </tr>
+                <tr>
+                    <th>Remarks</th>
+                    <td>{{ expense.remarks }}</td>
+                </tr>
+
+                <!-- 📎 Invoice Image -->
+                <tr>
+                    <th>Invoice Img</th>
+                    <td>
+                        {% if expense.invoice_img %}
+                            {% if expense.invoice_img.url|lower|slice:"-4:" == ".pdf" %}
+                                <a href="{{ expense.invoice_img.url }}" target="_blank" class="btn btn-primary">
+                                    View PDF
+                                </a>
+                            {% else %}
+                                <img src="{{ expense.invoice_img.url }}" class="img-fluid" style="max-height:300px;">
+                            {% endif %}
+                        {% else %}
+                            <span class="text-muted">No file uploaded</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            </table>
+
+            <a href="{% url 'account:common_expense_list' %}" class="btn btn-secondary">
+                Back to List
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

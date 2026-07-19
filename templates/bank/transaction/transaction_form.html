@@ -1,0 +1,165 @@
+{% include "account/common.html" %}
+{% load static %}
+{% load bank_number_to_words %}
+{% block content %}
+{% include "bank/bank_header.html" %}
+
+<div class="container mt-4">
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0">{{ title }}</h5>
+        </div>
+
+        <div class="card-body">
+
+            <form method="post">
+                {% csrf_token %}
+
+                <!-- TYPE -->
+                <div class="mb-3">
+                    <label>Transaction Type</label>
+                    {{ form.type }}
+                </div>
+
+                <!-- BANK -->
+                <div class="mb-3">
+                    <label>Bank</label>
+                    {{ form.bank }}
+                </div>
+
+                <!-- CHEQUE -->
+                <div class="mb-3">
+                    <label>Cheque Number</label>
+                    {{ form.cheque_number }}
+                </div>                
+
+                <!-- AMOUNT -->
+                <div class="mb-3">
+                    <label>Amount</label>
+                    {{ form.amount }}
+                    <small class="form-text text-muted">
+                        In words: {{ form.amount.value|floatformat:2|currency_to_words }}
+                    </small>
+                </div>
+
+                <!-- DESCRIPTION -->
+                <div class="mb-3">
+                    <label>Description</label>
+                    {{ form.description }}
+                </div>
+
+                <!-- REFERENCE -->
+                <div class="mb-3">
+                    <label>Reference No</label>
+                    {{ form.reference_no }}
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Save Transaction
+                </button>
+
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+$(document).ready(function(){
+
+    function resetCheque(disable=true) {
+        $("#id_cheque_number").html('<option value="">Select Cheque</option>');
+        $("#id_cheque_number").prop('disabled', disable);
+    }
+
+    resetCheque(true);
+
+    // 🧠 Transaction Type change
+    $("#id_type").change(function(){
+
+        var type = $(this).val();
+
+        // ❌ no type selected
+        if (!type) {
+            resetCheque(true);
+            return;
+        }
+
+        // 🔴 WITHDRAW MODE
+        if (type === 'withdraw') {
+            resetCheque(true); // wait for bank selection
+        }
+
+        // 🟢 OTHER TYPES (credit etc.)
+        else {
+            $("#id_cheque_number")
+                .prop('disabled', false)
+                .html('<option value="">Optional - Select Cheque</option>');
+        }
+    });
+
+    // 🏦 Bank change
+    $("#id_bank").change(function(){
+
+        var bankId = $(this).val();
+        var type = $("#id_type").val();
+
+        // ❌ if no bank OR not withdraw → skip AJAX
+        if (!bankId || type !== 'withdraw') {
+            return;
+        }
+
+        resetCheque(true);
+
+        $.ajax({
+            url: "{% url 'bank:ajax_load_cheques' %}",
+            data: {
+                bank_id: bankId,
+                type: type
+            },
+
+            success: function(data){
+
+                let options = '<option value="">Select Cheque</option>';
+
+                if (data.length === 0) {
+                    options = '<option value="">No Cheques Available</option>';
+                }
+
+                data.forEach(function(item){
+
+                    let amount = item.amount
+                        ? parseFloat(item.amount).toFixed(2)
+                        : '';
+
+                    options += `
+                        <option value="${item.id}">
+                            ${item.cheque_number}
+                            ${item.issued_to ? ' | ' + item.issued_to : ''}
+                            ${amount ? ' | ' + amount : ''}
+                        </option>
+                    `;
+                });
+
+                $("#id_cheque_number")
+                    .html(options)
+                    .prop('disabled', false);
+            },
+
+            error: function(){
+                resetCheque(true);
+                alert("Failed to load cheques!");
+            }
+        });
+
+    });
+
+});
+</script>
+
+{% endblock %}

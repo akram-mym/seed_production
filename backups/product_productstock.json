@@ -1,1 +1,1 @@
-[]
+[{"model": "product.productstock", "pk": 0, "fields": {"product": 23, "opening_stock": "0.00", "received_stock": "240.00", "deliver_stock": "0.00", "closing_stock": "240.00", "byear": null, "com_id": "C01"}}, {"model": "product.productstock", "pk": 2, "fields": {"product": 6, "opening_stock": "0.00", "received_stock": "260.00", "deliver_stock": "0.00", "closing_stock": "260.00", "byear": "2025-26", "com_id": "C01"}}]

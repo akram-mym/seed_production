@@ -1,0 +1,145 @@
+{% extends 'common_code/account_base.html' %} 
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/seeddealer/seeddealer_header.html' %} 
+{% load static %}
+{% load humanize %}
+
+<div class="container mt-4">
+
+    <div class="card shadow">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Seed Dealer Documents</h5>
+            <a href="{% url 'seeddealer:upload_document' %}" class="btn btn-sm btn-light">Upload Document</a>
+        </div>
+
+        <div class="card-body">
+            <table class="table table-bordered table-hover align-middle" id="documentsTable">
+                <thead class="table-light">
+                    <tr class="text-center">
+                        <th>#</th>
+                        <th>Seed Dealer</th>
+                        <th>Document Type</th>
+                        <th>File</th>
+                        <th>Uploaded By</th>
+                        <th>Uploaded At</th>
+                        <th width="100">Action</th>
+                    </tr>
+
+                    <!-- Dropdown filters -->
+                    <tr class="text-center">
+                        <th></th>
+                        <th>
+                            <select id="dealerFilter" class="form-select form-select-sm">
+                                <option value="">All Dealers</option>
+                                {% for dealer in seed_dealers %}
+                                    <option value="{{ dealer.seeddealer_code|slice:"-6:" }} - {{ dealer.proprietor }}">
+                                        {{ dealer.seeddealer_code|slice:"-6:" }} - {{ dealer.proprietor }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </th>
+                        <th>
+                            <select id="docTypeFilter" class="form-select form-select-sm">
+                                    <option value="">All Types</option>
+                                    {% for value, label in doc_types_list %}
+                                        <option value="{{ label }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+
+                        </th>
+                        <th></th>
+                        <th></th>
+                        <th></th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for doc in documents %}
+                    <tr id="row-{{ doc.id }}">
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td>{{ doc.seed_dealer|slice:"-6:" }} - {{ doc.seed_dealer.proprietor }}</td> 
+                        <td>{{ doc.get_doc_type_display }}</td>
+                        <td class="text-center">
+                            <a href="{{ doc.document_file.url }}" target="_self" class="btn btn-sm btn-outline-primary">
+                                View
+                            </a>
+                        </td>
+                        <td>{{ doc.uploaded_by.em_Name|default:"—" }} ({{ doc.uploaded_by }})</td>
+                        <td class="text-center">{{ doc.uploaded_at|date:"d M Y, h:i A" }}</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-danger delete-btn" data-id="{{ doc.id }}">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">No documents found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<!-- DataTables JS & CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+<script>
+$(document).ready(function() {
+
+    // Initialize DataTable
+    var table = $('#documentsTable').DataTable({
+        "order": [[5, "desc"]],
+        "pageLength": 5,
+        "lengthMenu": [5,10,25,50],
+        "columnDefs": [
+            { "orderable": false, "targets": [3,6] } // File and Action columns not sortable
+        ]
+    });
+
+    // Dealer dropdown filter
+    $('#dealerFilter').on('change', function(){
+        table.column(1).search(this.value).draw();
+    });
+
+    // Document Type dropdown filter
+    $('#docTypeFilter').on('change', function(){
+        table.column(2).search(this.value).draw();
+    });
+
+    // AJAX Delete
+    $(document).on('click', '.delete-btn', function () {
+        if (!confirm('Are you sure you want to delete this document?')) return;
+
+        let docId = $(this).data('id');
+
+        $.ajax({
+            url: `/sd/document/delete/${docId}/`,
+            type: 'POST',
+            data: { csrfmiddlewaretoken: '{{ csrf_token }}' },
+            success: function (res) {
+                if (res.status === 'success') {
+                    table.row($('#row-' + docId)).remove().draw(false);
+                } else {
+                    alert('Failed to delete document.');
+                }
+            },
+            error: function() {
+                alert('Error while deleting document.');
+            }
+        });
+    });
+
+});
+</script>
+
+{% endblock %}

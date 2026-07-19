@@ -1,0 +1,76 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>Basic Office Expenses</h4>
+        <a href="{% url 'account:basic_expense_office_add' %}" class="btn btn-primary">
+            + Add Expense
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <table class="table table-bordered table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Sub Head</th>
+                        <th>Amount</th>
+                        <th>Remarks</th>
+                        <th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for expense in basic_expenses_qs %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ expense.subhead }}</td>
+                            <td class="text-end">{{ expense.amount }}</td>
+                            <td>{{ expense.remarks|default:"—" }}</td>
+                            <td class="text-center">
+                                <a href="{% url 'account:basic_expanse_office_edit' expense.id %}"
+                                   class="btn btn-sm btn-warning">
+                                    Edit
+                                </a>
+                                <a href="{% url 'account:basic_expanse_office_delete' expense.id %}"
+                                   class="btn btn-sm btn-danger"
+                                   onclick="return confirm('Are you sure?');">
+                                    Delete
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">
+                                No expenses found
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tr>
+                    <td colspan="2" class="text-end"><strong>Total Tk.:</strong></td>
+                    <td class="text-end"><strong>{{ total_amount|floatformat:"2" }}</strong></td>
+                    <td colspan="2"></td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="text-end"><strong>Total Interest Tk.:</strong></td>
+                    <td class="text-end"><strong>{{ total_interest|floatformat:"2" }}</strong></td>
+                    <td colspan="2"></td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="text-end"><strong>Total Seed Quantity in kg:</strong></td>
+                    <td class="text-end"><strong>{{ total_quantity|floatformat:"2" }}</strong></td>
+                    <td colspan="2"></td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="text-end"><strong>Per Kg Expense Tk.:</strong></td>
+                    <td class="text-end"><strong>{{ perkg_expense|floatformat:"2" }}</strong></td>
+                    <td colspan="2"></td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

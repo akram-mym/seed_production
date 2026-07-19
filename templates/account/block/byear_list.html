@@ -11,7 +11,8 @@
         <thead class="table-dark">
             <tr>
                 <th>Business Year</th>
-                <th>Company ID</th>
+                <th>Current Status</th>
+                <th>Company Name</th>
                 <th style="width:150px;">Actions</th>
             </tr>
         </thead>
@@ -19,10 +20,11 @@
             {% for y in years %}
             <tr>
                 <td>{{ y.byear }}</td>
-                <td>{{ y.com_id }}</td>
+                <td>{{ y.current_status }}</td>
+                <td>{{ y.com_id.cname }}</td>
                 <td>
-                    <a href="{% url 'account:byear_edit' y.pk %}" class="btn btn-sm btn-warning">Edit</a>
-                    <a href="{% url 'account:byear_delete' y.pk %}" class="btn btn-sm btn-danger">Delete</a>
+                    <a href="{% url 'account:byear_edit' y.byear %}" class="btn btn-sm btn-warning">Edit</a>
+                    <a href="{% url 'account:byear_delete' y.byear %}" class="btn btn-sm btn-danger">Delete</a>
                 </td>
             </tr>
             {% empty %}

@@ -4,7 +4,15 @@
 {% block title %}
     {% if form.instance.pk %}Edit Head{% else %}Add New Head{% endif %}
 {% endblock %}
-
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
 {% block content %}
 <div class="container py-4">
     <!-- Page Header -->

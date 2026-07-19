@@ -1,0 +1,17 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block title %}{{title}}{% endblock %}
+
+{% block content %}
+<a href="{% url 'account:com_product_delivery_list' %}" class="btn btn-primary mb-3">
+    Delivery List
+</a>
+<a href="{% url 'account:com_product_delivery_create' %}" class="btn btn-primary mb-3">
+    + Add Delivery
+</a>  
+<a href="{% url 'account:com_product_delivery_total_bill' %}" class="btn btn-primary mb-3">
+    Total Bill
+</a>     
+
+{% endblock %}
+

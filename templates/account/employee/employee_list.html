@@ -16,7 +16,7 @@
 
     <!-- Add Employee Button -->
     <div class="mb-3">
-        <a href="{% url 'account:employee_add' %}" class="btn btn-primary">Add New Employee</a>
+        <a href="{% url 'account:add_employee_form' %}" class="btn btn-primary">Add New Employee</a>
     </div>
 
     <!-- Employee Table -->
@@ -30,6 +30,7 @@
                 <th>Department</th>
                 <th>Designation</th>
                 <th>Company</th>
+                <th>Photo</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -42,9 +43,14 @@
                 <td>{{ emp.em_Email }}</td>
                 <td>{{ emp.em_Dept }}</td>
                 <td>{{ emp.em_Desin }}</td>
-                <td>{{ emp.com_id|default:"-" }}</td>
+                <td>{{ emp.com_id.cname|default:"-" }}</td>
+                {% if emp.em_photo %}
+                <td><img src="{{ emp.em_photo.url }}" alt="Employee Photo" width="50" height="50" class="rounded-circle"></td>
+                {% else %}  
+                <td><img src="{% static 'profiles/123.jpg' %}" alt="Default Photo" width="50" height="50" class="rounded-circle"></td>
+                {% endif %}
                 <td>
-                    <a href="{% url 'account:employee_edit' emp.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                    <a href="{% url 'account:add_employee_form' emp.pk %}" class="btn btn-sm btn-warning">Edit</a>
                     <form action="{% url 'account:employee_delete' emp.pk %}" method="post" style="display:inline;">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-danger"
@@ -79,7 +85,7 @@
 document.getElementById('employeeFilter').addEventListener('change', function() {
     var pk = this.value;
     if(pk){
-        window.location.href = "{% url 'account:employee_edit' 'TEMP' %}".replace('TEMP', pk);
+        window.location.href = "{% url 'account:add_employee_form' 'TEMP' %}".replace('TEMP', pk);
     }
 });
 </script>

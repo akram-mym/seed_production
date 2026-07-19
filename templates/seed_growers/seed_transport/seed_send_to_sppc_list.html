@@ -1,0 +1,238 @@
+{% block content %}
+
+{% include "seed_growers/about/csg_info.html" %}
+
+<style>
+
+    .page-container{
+        width: 95%;
+        max-width: 1200px;
+        margin: 30px auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .page-title{
+        text-align: center;
+        font-size: 28px;
+        font-weight: bold;
+        margin-bottom: 20px;
+        color: #1b5e20;
+    }
+
+    .top-bar{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .btn-add{
+        background: #28a745;
+        color: white;
+        padding: 10px 18px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: bold;
+    }
+
+    .btn-add:hover{
+        background: #1e7e34;
+    }
+
+    table{
+        width: 100%;
+        border-collapse: collapse;
+        overflow: hidden;
+        border-radius: 10px;
+    }
+
+    table thead{
+        background: #1b5e20;
+        color: white;
+    }
+
+    table th, table td{
+        padding: 10px;
+        text-align: center;
+        border: 1px solid #ddd;
+        font-size: 14px;
+    }
+
+    table tbody tr:nth-child(even){
+        background: #f9f9f9;
+    }
+
+    .img-thumb{
+        width: 60px;
+        height: 50px;
+        object-fit: cover;
+        border-radius: 5px;
+    }
+
+    .action-btn{
+        padding: 5px 10px;
+        border-radius: 5px;
+        text-decoration: none;
+        font-size: 13px;
+        color: white;
+        margin: 2px;
+        display: inline-block;
+    }
+
+    .edit-btn{ background: #007bff; }
+    .edit-btn:hover{ background: #0056b3; }
+
+    .delete-btn{ background: #dc3545; }
+    .delete-btn:hover{ background: #b52a37; }
+
+</style>
+
+<div class="page-container">
+
+    <div class="page-title">
+        List of Seed Sent in SPPC
+    </div>
+    <div class="top-bar">
+        <div>
+            {% for message in messages %}
+                <p style="color:green;font-weight:bold;">{{ message }}</p>
+            {% endfor %}
+        </div>
+        <a href="{% url 'seed_growers:seed_send_to_sppc' %}" class="btn-add">
+            + Add New
+        </a>
+<div class="btn-group">   
+    
+         {% if i.cg_id_id %}
+    <a href="{% url 'seed_growers:export_cg_word' i.cg_id_id %}"
+       class="btn btn-success btn-sm">
+        Selected CG Export Word
+    </a>
+{% endif %}
+        
+    <!-- ALL -->
+    <a href="{% url 'seed_growers:seed_export_excel' %}?mode=all"
+       class="btn btn-success btn-sm">
+        Export All Excel
+    </a>
+
+    <a href="{% url 'seed_growers:seed_export_pdf' %}?mode=all"
+       class="btn btn-danger btn-sm">
+        Export All PDF
+    </a>
+
+    <!-- FILTERED -->
+    <a href="{% url 'seed_growers:seed_export_excel' %}?mode=filtered&search={{ search }}"
+       class="btn btn-outline-success btn-sm">
+        Export Filtered
+    </a>
+
+    <!-- PAGE -->
+    <a href="{% url 'seed_growers:seed_export_excel' %}?mode=page&page={{ data.number }}"
+       class="btn btn-outline-primary btn-sm">
+        Export Page
+    </a>
+
+</div>
+    </div>
+            <form method="GET" style="margin-bottom:15px;">
+            <input type="text" name="search" placeholder="Search challan..." value="{{ search }}">
+            <button type="submit">Search</button>
+            <button><a href="{% url 'seed_growers:seed_send_to_sppc_list' %}">Reset</a></button>
+        </form>
+    <table>
+
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>CG</th>
+                <th>Challan no.</th>
+                <th>Block</th>
+                <th>Date</th>
+                <th>Variety</th>
+                <th>Weight</th>
+                <th>Moisture</th>
+                <th>Truck</th>
+                <th>Receiver</th>
+                <th>Destination</th>
+                <th>Photo</th>
+                <th>Note</th>
+                <th>Year</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+
+            {% for i in data %}
+
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ i.cg_id.LName }}({{ i.cg_id.LLordID|slice:"-7:" }})</td>
+                <td>{{ i.voucher_no }}</td>
+                <td>{{ i.block }}</td>
+                <td>{{ i.send_date }}</td>
+                <td>{{ i.variety_name }}</td>
+                <td>{{ i.seed_weight }}</td>
+                <td>{{ i.seed_moisture }}</td>
+                <td>{{ i.truck_no }}</td>
+                <td>{{ i.receiver_company }}</td>
+                <td>{{ i.destination }}</td>
+                <td>
+                    {% if i.picture_file %}
+                    {{ i.combined_code }}<br>
+                        <img src="{{ i.picture_file.url }}" class="img-thumb">
+                    {% else %}
+                        No Image
+                    {% endif %}
+                </td>
+                <td>{{ i.note }}</td>
+                <td>{{ i.byear }}</td>
+                <td>
+                    <a href="{% url 'seed_growers:seed_send_to_sppc_edit' i.id %}" class="action-btn edit-btn">Edit</a>
+
+                    <a href="{% url 'seed_growers:seed_send_to_sppc_delete' i.id %}"
+                    class="action-btn delete-btn"
+                    onclick="return confirm('Are you sure?')">
+                    Delete
+                    </a>
+                </td>
+            </tr>
+
+            {% empty %}
+            <tr>
+                <td colspan="12">No records found</td>
+            </tr>
+
+            {% endfor %}
+
+            <!-- TOTAL ROW (OUTSIDE LOOP) -->
+            <tr>
+                <td colspan="5"><strong>Total Weight:</strong></td>
+                <td colspan="8"><strong>{{ total_weight }} Kg</strong></td>
+            </tr>
+
+        </tbody>
+        
+    </table>
+
+</div>
+<div style="margin-top:15px; text-align:center;">
+
+    {% if data.has_previous %}
+        <a href="?page={{ data.previous_page_number }}">Prev</a>
+    {% endif %}
+
+    Page {{ data.number }} of {{ data.paginator.num_pages }}
+
+    {% if data.has_next %}
+        <a href="?page={{ data.next_page_number }}">Next</a>
+    {% endif %}
+
+</div>
+
+{% endblock %}

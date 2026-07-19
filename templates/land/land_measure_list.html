@@ -27,6 +27,8 @@
                     <th class="text-end">Width 2 (m)</th>
                     <th class="text-end">Area (Deci)</th>
                     <th class="text-end">Area (Acres)</th>
+                    <th colspan="4" class="text-center">Action</th>
+
                 </tr>
             </thead>
 
@@ -42,8 +44,17 @@
                     <td class="text-end">{{ m.length_2_m|floatformat:2 }}</td>
                     <td class="text-end">{{ m.wedth_1_m|floatformat:2 }}</td>
                     <td class="text-end">{{ m.wedth_2_m|floatformat:2 }}</td>
+                    <td class="text-end fw-bold">
+                        {% widthratio m.area_acres 1 100 %} 
+                        <small class="text-muted">
+                            ({{ m.area_acres|floatformat:4 }} acres)
+                        </small>
+                    </td>
                     <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
-                    <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
+                    <td><a href="{% url 'land:landmeasure_detail' m.id %}" class="btn btn-sm btn-info">View</a></td>
+                    <td><a href="{% url 'land:landmeasure_update' m.id %}" class="btn btn-sm btn-warning">Edit</a></td>
+                    <td><a href="{% url 'land:add_landmeasure_bill' m.landlord.LLordID %}" class="btn btn-sm btn-danger" >add Bill</a></td>
+                    <td><a href="{% url 'land:landmeasure_delete' m.plot_no %}" class="btn btn-sm btn-danger">Delete</a></td>
                 </tr>
                 {% endfor %}
             </tbody>

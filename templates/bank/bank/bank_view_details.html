@@ -1,0 +1,268 @@
+{% include "account/common.html" %}
+{% block content %}
+{% include "bank/bank_header.html" %}
+
+<style>
+    .details-container {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 2rem;
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .details-header {
+        text-align: center;
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 3px solid #f0f0f0;
+    }
+
+    .details-header h2 {
+        color: #333;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+
+    .details-header p {
+        color: #666;
+        font-size: 0.95rem;
+    }
+
+    .details-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .detail-item {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 1.2rem;
+        transition: all 0.3s ease;
+        border-left: 5px solid;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .detail-item:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Different border colors for each detail type */
+    .detail-item.bank-name { border-left-color: #667eea; }
+    .detail-item.branch { border-left-color: #f093fb; }
+    .detail-item.address { border-left-color: #4facfe; }
+    .detail-item.router { border-left-color: #43e97b; }
+    .detail-item.email { border-left-color: #fa709a; }
+    .detail-item.mobile { border-left-color: #30cfd0; }
+    .detail-item.account-title { border-left-color: #a18cd1; }
+    .detail-item.account-no { border-left-color: #ff9a9e; }
+    .detail-item.company { border-left-color: #757f9a; }
+
+    .detail-label {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #666;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .detail-label i {
+        font-size: 1rem;
+        width: 20px;
+        color: #555;
+    }
+
+    .detail-value {
+        font-size: 1.1rem;
+        font-weight: 500;
+        color: #333;
+        word-break: break-word;
+    }
+
+    .detail-value.empty {
+        color: #999;
+        font-style: italic;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 2px dashed #e0e0e0;
+    }
+
+    .btn {
+        padding: 0.75rem 2rem;
+        border-radius: 10px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        border: none;
+        cursor: pointer;
+    }
+
+    .btn-edit {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-edit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        color: white;
+    }
+
+    .btn-back {
+        background: linear-gradient(135deg, #757f9a 0%, #d7dde8 100%);
+        color: white;
+        box-shadow: 0 4px 15px rgba(117, 127, 154, 0.3);
+    }
+
+    .btn-back:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(117, 127, 154, 0.4);
+        color: white;
+    }
+
+    .full-width {
+        grid-column: 1 / -1;
+    }
+
+    @media (max-width: 768px) {
+        .details-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .details-container {
+            margin: 1rem;
+            padding: 1rem;
+        }
+    }
+</style>
+
+<div class="details-container">
+    <div class="details-header">
+        <h2><i class="fas fa-university"></i> Bank Details</h2>
+        <p>View complete information for {{ bank.bank_name }}</p>
+    </div>
+
+    <div class="details-grid">
+        <!-- Bank Name -->
+        <div class="detail-item bank-name">
+            <div class="detail-label">
+                <i class="fas fa-university"></i> Bank Name
+            </div>
+            <div class="detail-value">{{ bank.bank_name|default:"Not specified" }}</div>
+        </div>
+
+        <!-- Branch -->
+        <div class="detail-item branch">
+            <div class="detail-label">
+                <i class="fas fa-code-branch"></i> Branch
+            </div>
+            <div class="detail-value {% if not bank.branch %}empty{% endif %}">
+                {{ bank.branch|default:"Not specified" }}
+            </div>
+        </div>
+
+        <!-- Address (Full Width) -->
+        <div class="detail-item address full-width">
+            <div class="detail-label">
+                <i class="fas fa-map-marker-alt"></i> Address
+            </div>
+            <div class="detail-value {% if not bank.address %}empty{% endif %}">
+                {{ bank.address|default:"Not specified"|linebreaks }}
+            </div>
+        </div>
+
+        <!-- Router No -->
+        <div class="detail-item router">
+            <div class="detail-label">
+                <i class="fas fa-network-wired"></i> Router Number
+            </div>
+            <div class="detail-value {% if not bank.router_no %}empty{% endif %}">
+                {{ bank.router_no|default:"Not specified" }}
+            </div>
+        </div>
+
+        <!-- Bank Mobile -->
+        <div class="detail-item mobile">
+            <div class="detail-label">
+                <i class="fas fa-phone-alt"></i> Mobile Number
+            </div>
+            <div class="detail-value {% if not bank.bank_mobile %}empty{% endif %}">
+                {{ bank.bank_mobile|default:"Not specified" }}
+            </div>
+        </div>
+
+        <!-- Branch Email -->
+        <div class="detail-item email">
+            <div class="detail-label">
+                <i class="fas fa-envelope"></i> Branch Email
+            </div>
+            <div class="detail-value {% if not bank.br_email %}empty{% endif %}">
+                {% if bank.br_email %}
+                    <a href="mailto:{{ bank.br_email }}">{{ bank.br_email }}</a>
+                {% else %}
+                    Not specified
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Account Title -->
+        <div class="detail-item account-title">
+            <div class="detail-label">
+                <i class="fas fa-user-tag"></i> Account Title
+            </div>
+            <div class="detail-value {% if not bank.ac_title %}empty{% endif %}">
+                {{ bank.ac_title|default:"Not specified" }}
+            </div>
+        </div>
+
+        <!-- Account Number -->
+        <div class="detail-item account-no">
+            <div class="detail-label">
+                <i class="fas fa-credit-card"></i> Account Number
+            </div>
+            <div class="detail-value {% if not bank.account_no %}empty{% endif %}">
+                {{ bank.account_no|default:"Not specified" }}
+            </div>
+        </div>
+
+        <!-- Company (if you want to display it) -->
+        {% comment %} <div class="detail-item company full-width">
+            <div class="detail-label">
+                <i class="fas fa-building"></i> Company
+            </div>
+            <div class="detail-value">
+                {{ bank.com_id.cname|default:bank.com_id }} <!-- Adjust based on your Company model fields -->
+            </div>
+        </div> {% endcomment %}
+    </div>
+
+    <div class="action-buttons">
+        <a href="{% url 'bank:bank_edit' bank.pk %}" class="btn btn-edit">
+            <i class="fas fa-edit"></i> Edit Bank
+        </a>
+        <a href="{% url 'bank:bank_list' %}" class="btn btn-back">
+            <i class="fas fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+</div>
+
+<!-- Add Font Awesome if not already in base template -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}

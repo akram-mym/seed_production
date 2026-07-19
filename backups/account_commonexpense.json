@@ -1,0 +1,1 @@
+[{"model": "account.commonexpense", "pk": 1, "fields": {"head": 34, "subhead": 11, "b_id": "B0001", "expense_date": "2025-03-07", "amount": "720000.00", "remarks": "Test", "invoice_img": "", "status": "ON", "examine_status": "Pending", "emp_id": "E0001", "byear": "2024-25", "com_id": "C01", "invoice_no": null}}]

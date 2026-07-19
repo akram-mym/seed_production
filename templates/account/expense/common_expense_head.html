@@ -1,0 +1,80 @@
+{% include "account/expense/common_expense_header.html" %}
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12"> 
+            <div class="card">
+                <div class="card-header">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h3 class="card-title">Common Expense Head List</h3>
+                        </div>
+                        <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <form method="get" class="d-flex">
+                                        <input type="text" name="search" class="form-control me-2" placeholder="Search by head" value="{{ search }}">
+                                        <button type="submit" class="btn btn-primary">Search</button>
+                                    </form>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    {% if search %}
+                                        Search: <strong>{{ search }}</strong>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        <div class="col-md-6 text-right">
+                            <!-- ❌ for loop সরানো হয়েছে -->
+                            <a href="{% url 'account:common_expense_list' %}" class="btn btn-primary">
+                                Add Common Expense
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body">                 
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>SL</th>
+                                    <th>Expense Head</th>
+                                    <th class="text-end">Total Head Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in common_expense_head %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td>{{ row.head__h_code }} - {{ row.head__h_name }}</td>
+                                    <td class="text-end">{{ row.total_amount|floatformat:"2" }}</td>
+                                </tr>                                
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center">
+                                        No data found
+                                    </td>
+                                </tr>                                
+                                {% endfor %}
+
+                               {% if common_expense_head %}
+                                <tr class="table-secondary fw-bold">
+                                    <td colspan="2" class="text-end">Total:</td>
+                                    <td class="text-end">{{ total_amount_all|floatformat:"2" }}</td>
+                                </tr>
+                                {% endif %}
+
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+
+
+                             

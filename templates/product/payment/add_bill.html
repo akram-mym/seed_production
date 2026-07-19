@@ -1,0 +1,221 @@
+{% extends 'common_code/account_base.html' %}
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+{% block title %}{{ company.name }}{% endblock %}
+{% block content %}
+    {% include 'product/product_header.html' %}
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+<!-- Form -->
+<div class="container mt-4">
+    <div class="card shadow-sm p-4">
+        <h4 class="mb-4">{{ form.instance.pk|yesno:"Edit Product Bill,Add Product Bill" }}</h4>
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="row g-3">
+
+                <!-- SF Date -->
+                <div class="col-md-4">
+                    <label for="sfdate" class="form-label">Date</label>
+                    <input type="date" name="sfdate" id="sfdate"
+                           value="{{ form.sfdate.value|date:'Y-m-d' }}"
+                           class="form-control {% if form.sfdate.errors %}is-invalid{% endif %}">
+                    {% if form.sfdate.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.sfdate.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- ProductCompany Dropdown --> 
+                <div class="col-md-4">
+                    <label for="{{ form.pc_code.id_for_label }}" class="form-label">
+                        ProductCompany ID
+                        {% if form.pc_code.field.required %}<span class="text-danger">*</span>{% endif %}
+                    </label>
+
+                    <select name="{{ form.pc_code.name }}" id="{{ form.pc_code.id_for_label }}" 
+                            class="form-select {% if form.pc_code.errors %}is-invalid{% endif %}">
+                        <option value="">-- Select ProductCompany --</option>
+                        {% for company in form.fields.pc_code.queryset %}
+                            <option value="{{ company.pk }}"
+                                {% if form.pc_code.value|stringformat:"s" == company.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ company.name }} ({{ company.prod_com_code }})
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    {% if form.pc_code.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.pc_code.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>             
+
+
+                <!-- Invoice Dropdown -->
+                <div class="col-md-4">
+                    <label for="{{ form.invoice.id_for_label }}" class="form-label">
+                        Invoice
+                        {% if form.invoice.field.required %}<span class="text-danger">*</span>{% endif %}
+                    </label>
+
+                    <select name="{{ form.invoice.name }}" id="{{ form.invoice.id_for_label }}"
+                            class="form-select {% if form.invoice.errors %}is-invalid{% endif %}">
+                        <option value="">-- Select Invoice --</option>
+
+                        {% for invoice in form.fields.invoice.queryset %}
+                            <option value="{{ invoice.pk }}"
+                                    data-company="{{ invoice.product_company_id }}"
+                                    {% if form.invoice.value|stringformat:"s" == invoice.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ invoice.invoice_no }} ({{invoice.bill_type}},{{ invoice.product_company.name }})
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    {% if form.invoice.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.invoice.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+                    
+
+                
+
+                <!-- Credit Bill -->
+                <div class="col-md-4">
+                    <label for="credit_bill" class="form-label">Credit Bill(Paid Bill to Company)</label>
+                    <input type="number" name="credit_bill" id="credit_bill" step="0.01"
+                           value="{{ form.credit_bill.value|default_if_none:'0' }}"
+                           class="form-control {% if form.credit_bill.errors %}is-invalid{% endif %}">
+                    {% if form.credit_bill.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.credit_bill.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Debt Bill -->
+                <div class="col-md-4">
+                    <label for="debt_bill" class="form-label">Debt Bill(Invoice/Product Price)</label>
+                    <input type="number" name="debt_bill" id="debt_bill" step="0.01"
+                           value="{{ form.debt_bill.value|default_if_none:'0' }}"
+                           class="form-control {% if form.debt_bill.errors %}is-invalid{% endif %}">
+                    {% if form.debt_bill.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.debt_bill.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Description -->
+                <div class="col-md-8">
+                    <label for="Descr" class="form-label">Description</label>
+                    <textarea name="Descr" id="Descr" rows="2" class="form-control {% if form.Descr.errors %}is-invalid{% endif %}"
+                              placeholder="Enter description...">{{ form.Descr.value|default_if_none:'' }}</textarea>
+                    {% if form.Descr.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.Descr.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Image -->
+                <div class="col-md-4">
+                    <label for="image" class="form-label">Image</label>
+
+                    {% if form.instance.image %}
+                        <img id="imagePreview" src="{{ form.instance.image.url }}"
+                             alt="Current Image" class="img-fluid mb-2" style="max-height:150px; display:block;">
+                    {% else %}
+                        <img id="imagePreview" src="" alt="Image Preview" class="img-fluid mb-2" style="max-height:150px; display:none;">
+                    {% endif %}
+
+                    <input type="file" name="image" id="image" class="form-control {% if form.image.errors %}is-invalid{% endif %}">
+                    {% if form.image.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.image.errors|striptags }}
+                        </div>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <!-- Submit & Cancel -->
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary">
+                    {{ form.instance.pk|yesno:"Update,Create" }}
+                </button>
+                {% comment %} <a href="{% url 'product:product_bill_list' %}" class="btn btn-secondary">Cancel</a> {% endcomment %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const companySelect = document.getElementById('{{ form.pc_code.id_for_label }}');
+    const invoiceSelect = document.getElementById('{{ form.invoice.id_for_label }}');
+
+    const invoiceOptions = Array.from(invoiceSelect.options);
+
+    function filterInvoices() {
+        const selectedCompany = companySelect.value;
+
+        invoiceOptions.forEach(option => {
+
+            // Keep first option
+            if (option.value === '') {
+                option.hidden = false;
+                return;
+            }
+
+            const companyId = option.dataset.company;
+
+            if (!selectedCompany || companyId === selectedCompany) {
+                option.hidden = false;
+            } else {
+                option.hidden = true;
+
+                // Clear selected invoice if hidden
+                if (option.selected) {
+                    invoiceSelect.value = '';
+                }
+            }
+        });
+    }
+
+    companySelect.addEventListener('change', filterInvoices);
+
+    // Run on page load (important for edit form)
+    filterInvoices();
+});
+</script>
+
+<script>
+    const imageInput = document.getElementById("image");
+    const preview = document.getElementById("imagePreview");
+
+    imageInput.addEventListener("change", function (event) {
+        const file = event.target.files[0];
+        if (file) {
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = "block";
+        } else {
+            preview.src = "";
+            preview.style.display = "none";
+        }
+    });
+</script>
+{% endblock %}

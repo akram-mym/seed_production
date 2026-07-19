@@ -32,12 +32,13 @@ class ComIDModelForm(forms.ModelForm):
 
 from decimal import Decimal, InvalidOperation
 from django import forms
-from .models import CgBill, Landlord
+from .models import CgBill, Landlord, SeedProductionInfo
 
 class CgBillForm(ComIDModelForm):
     sfdate = forms.DateField(
-        widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'})
-    )
+    input_formats=['%Y-%m-%d'],
+    widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
+)
 
     cc_ID = forms.ModelChoiceField(
         queryset=Landlord.objects.none(),
@@ -139,3 +140,18 @@ class CGBankForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Filter LLid choices to Person objects with category=3
         self.fields['LLid'].queryset = Landlord.objects.filter(category=3)
+
+
+class SeedProductionInfoForm(ComIDModelForm):
+    class Meta:
+        model = SeedProductionInfo
+        fields = ['person','seed_type','land_acreage', 'quantity','seed_rate','total_price', 'remarks']
+        widgets = {
+            'person': forms.Select(attrs={'class': 'form-select'}),
+            'land_acreage': forms.NumberInput(attrs={'step': '0.01'}),
+            'seed_type': forms.Select(attrs={'class': 'form-select'}),            
+            'quantity': forms.NumberInput(attrs={'step': '0.01'}),
+            'seed_rate': forms.NumberInput(attrs={'step': '0.01'}),
+            'total_price': forms.NumberInput(attrs={'step': '0.01','readonly': 'readonly','class': 'form-control'}),
+            'remarks': forms.Textarea(attrs={'rows': 3}),
+        }   

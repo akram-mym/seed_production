@@ -1,0 +1,304 @@
+{% block content %}
+
+{% include "seed_growers/about/csg_info.html" %}
+
+<!-- Messages -->
+{% if messages %}
+<div class="container mt-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-lg border-0 rounded-3" role="alert">
+        <div class="d-flex align-items-center">
+            {% if message.tags == 'success' %}
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {% elif message.tags == 'error' %}
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            {% elif message.tags == 'warning' %}
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+            {% else %}
+            <i class="bi bi-info-circle-fill me-2"></i>
+            {% endif %}
+            {{ message }}
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="container mt-4">
+    <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+        
+        <!-- Gradient Header -->
+        <div class="card-header bg-gradient text-white border-0 py-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="d-flex align-items-center">
+                <div class="me-3">
+                    {% if seed %}
+                    <i class="bi bi-pencil-square fs-3"></i>
+                    {% else %}
+                    <i class="bi bi-plus-circle fs-3"></i>
+                    {% endif %}
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold">
+                        {% if seed %}
+                        Edit Seed Production Information
+                        {% else %}
+                        Add New Seed Production Information
+                        {% endif %}
+                    </h4>
+                    <p class="mb-0 small opacity-75">Fill in the details below to {% if seed %}update{% else %}create{% endif %} seed production record</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card-body p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                
+                <div class="row g-4">
+                    <!-- Landlord -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-person-badge me-2"></i>Landlord (Category 3)
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-person text-primary"></i>
+                            </span>
+                            {{ form.person }}
+                        </div>
+                        {% if form.person.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.person.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Seed Type -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-tree me-2"></i>Seed Type
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-seedling text-success"></i>
+                            </span>
+                            {{ form.seed_type }}
+                        </div>
+                        {% if form.seed_type.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.seed_type.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Land Acreage -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-map me-2"></i>Land Acreage
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-grid-3x3-gap-fill text-info"></i>
+                            </span>
+                            {{ form.land_acreage }}
+                            <span class="input-group-text bg-light">acres</span>
+                        </div>
+                        {% if form.land_acreage.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.land_acreage.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Quantity -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-box-seam me-2"></i>Quantity
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-calculator text-warning"></i>
+                            </span>
+                            {{ form.quantity }}
+                            <span class="input-group-text bg-light">kg</span>
+                        </div>
+                        {% if form.quantity.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.quantity.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Seed Rate -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-speedometer2 me-2"></i>Seed Rate
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-arrow-right-circle text-danger"></i>
+                            </span>
+                            {{ form.seed_rate }}
+                            <span class="input-group-text bg-light">kg/tk.</span>
+                        </div>
+                        {% if form.seed_rate.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.seed_rate.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <!-- Total Price -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-currency-dollar me-2"></i>Total Price
+                        </label>
+
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-cash-stack text-success"></i>
+                            </span>
+
+                            {{ form.total_price }}
+
+                            <span class="input-group-text bg-light">tk.</span>
+                        </div>
+
+                        {% if form.total_price.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>
+                            {{ form.total_price.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <!-- Remarks -->
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-chat-dots me-2"></i>Remarks
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-pencil text-secondary"></i>
+                            </span>
+                            {{ form.remarks }}
+                        </div>
+                        {% if form.remarks.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.remarks.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Buttons -->
+                <div class="d-flex justify-content-between align-items-center mt-5 pt-3 border-top">
+                    <a href="{% url 'seed_growers:seed_production_info_list' %}" class="btn btn-outline-secondary rounded-pill px-4">
+                        <i class="bi bi-arrow-left me-2"></i>Back to List
+                    </a>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="reset" class="btn btn-outline-warning rounded-pill px-4">
+                            <i class="bi bi-arrow-counterclockwise me-2"></i>Reset
+                        </button>
+                        <button type="submit" class="btn btn-success rounded-pill px-5 shadow-sm" 
+                                style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border: none;">
+                            <i class="bi {% if seed %}bi-check-circle{% else %}bi-save{% endif %} me-2"></i>
+                            {% if seed %}
+                            Update Record
+                            {% else %}
+                            Save Record
+                            {% endif %}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add this in your base template or head section if not already included -->
+<style>
+    /* Custom styling for form inputs */
+    .form-control, .form-select {
+        border-left: none;
+        padding: 0.6rem 0.75rem;
+        transition: all 0.3s ease;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.15);
+    }
+    
+    .input-group-text {
+        border-right: none;
+        background-color: #f8f9fa;
+    }
+    
+    .card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 1rem 3rem rgba(0,0,0,.175)!important;
+    }
+    
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0,0,0,.15);
+    }
+    
+    /* Animation for alerts */
+    .alert {
+        animation: slideDown 0.5s ease;
+    }
+    
+    @keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<!-- Add Bootstrap Icons if not already included -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<!-- ✅ LIVE CALCULATION SCRIPT -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // Get fields
+    const quantityField = document.getElementById("id_quantity");
+    const rateField = document.getElementById("id_seed_rate");
+    const totalField = document.getElementById("id_total_price");
+
+    function calculateTotal() {
+
+        let quantity = parseFloat(quantityField.value) || 0;
+        let rate = parseFloat(rateField.value) || 0;
+
+        let total = quantity * rate;
+
+        totalField.value = total.toFixed(2);
+    }
+
+    // Live update
+    quantityField.addEventListener("input", calculateTotal);
+    rateField.addEventListener("input", calculateTotal);
+
+    // Initial load
+    calculateTotal();
+});
+</script>
+
+{% endblock %}

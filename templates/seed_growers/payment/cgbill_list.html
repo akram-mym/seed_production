@@ -1,207 +1,254 @@
-{% extends "common_code/account_base.html" %}
-{% load static %}
+
 {% block content %}
-<!-- Include header info -->
 {% include "seed_growers/about/csg_info.html" %}
-
-<h2 style="display: flex; justify-content: space-between; align-items: center;">
-    Bill List,
-    <button class="btn btn-outline-secondary" onclick="window.print()">🖨️ Print</button>
-    <a href="{% url 'seed_growers:cg_bill_create' %}" class="btn btn-success">+ Add New Bill</a>
-</h2>
-
-<!-- Search Form -->
-<form method="get" class="mb-3">
-    <input type="text" name="search" value="{{ search }}" placeholder="Search bills..." class="form-control" style="max-width:300px; display:inline-block;">
-    <button class="btn btn-primary">Search</button>
-</form>
-
-<!-- Bill Table -->
-<table class="table table-bordered">
-    <thead>
-        <tr>
-            <th>Bill No</th>
-            <th>Date</th>
-            <th>CG ID</th>            
-            <th>Debt</th>
-            <th>Credit</th>
-            <th>Description</th>                    
-            <th>DateTime</th>    
-            <th>Edit</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for b in bills %}
-        <tr>
-            <!-- Bill No modal -->             
-            <td>
-                <a href="#" data-bs-toggle="modal" data-bs-target="#billModal{{ b.bill_no }}">
-                    {{ b.bill_no|slice:"-4:" }}
-                </a>
-
-                <div class="modal fade" id="billModal{{ b.bill_no }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog modal-lg">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title">Bill Details: {{ b.bill_no }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="row">
-                                    <!-- Left: Bill Details Table -->
-                                    <div class="col-md-6">
-                                        <table class="table table-borderless">
-                                            <tr><th>Bill No:</th><td>{{ b.bill_no|slice:"-4:" }}</td></tr>
-                                            <tr><th>Date:</th><td>{{ b.sfdate }}</td></tr>
-                                            <tr><th>CG ID:</th><td>{{ b.cc_ID}}</td></tr>                                    
-                                            <tr><th>Debt:</th><td>{{ b.debt_bill }}</td></tr>
-                                            <tr><th>Credit:</th><td>{{ b.credit_bill }}</td></tr>
-                                            <tr><th>Description:</th><td>{{ b.Descr }}</td></tr>
-                                            <tr><th>Entry Person:</th><td>{{ b.entryperson }}</td></tr>
-                                            <tr><th>Time:</th><td>{{ b.rtime }}</td></tr>
-                                        </table>
-                                    </div>
-
-                                    <!-- Right: Bill Image -->
-                                    <div class="col-md-6 text-center">
-                                        {% if b.image %}
-                                            <img src="{{ b.image.url }}" alt="Bill Image" class="img-fluid img-thumbnail" style="max-height:400px;">
-                                        {% else %}
-                                            <p class="text-muted mt-3">No Image Available</p>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </td>
-
-
-            <!-- Date -->
-            <td>{{ b.sfdate }}</td>
-
-            <!-- CG ID modal showing all bills for this CG ID -->
-            <td>
-                <a href="#" data-bs-toggle="modal" data-bs-target="#cgIDModal{{ b.cc_ID|slugify }}">
-                    {{ b.cc_ID}}
-                </a>
-                <div class="modal fade" id="cgIDModal{{ b.cc_ID|slugify }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog modal-xl">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title">Bills for CG ID: {{ b.cc_ID }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                <button class="btn btn-outline-secondary" onclick="window.print()">🖨️ Print</button>
-                            </div>
-                            <div class="modal-body">
-                                <table class="table table-bordered table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th>Bill No</th>
-                                            <th>Date</th>                                            
-                                            <th>Debt</th>
-                                            <th>Credit</th>
-                                            <th>Description</th>
-                                            <th>Entry Person</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for row in bills %}
-                                            {% if row.cc_ID == b.cc_ID %}
-                                                <tr>
-                                                    <td>{{ row.bill_no|slice:"-4:" }}</td>
-                                                    <td>{{ row.sfdate }}</td>
-                                                    <td>{{ row.credit_bill }}</td>
-                                                    <td>{{ row.debt_bill }}</td>
-                                                    <td>{{ row.Descr }}</td>  
-                                                    <td>{{ row.entryperson }}</td>                                                  
-                                                </tr>
-                                            {% endif %}
-                                        {% endfor %}
-                                        <!-- Totals Row per CG ID inside modal -->
-                                        <tr>
-                                            <td colspan="2" class="text-end"><strong>Totals:</strong></td>                                            
-                                            <td>{{ cg_totals.b.cc_ID.debt }}</td>
-                                            <td>{{ cg_totals.b.cc_ID.credit}}</td>
-                                            <td colspan="2"></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </td>
-
-            <!-- Remaining columns -->            
-            <td style="text-align: right;">{{ b.debt_bill }}</td>
-            <td style="text-align: right;">{{ b.credit_bill }}</td>
-            <td>{{ b.Descr }}</td>            
-
-            
-
-            <td>{{ b.rtime }}</td>
-            <td>
-                <a href="{% url 'seed_growers:cg_bill_edit' b.bill_no %}" class="btn btn-sm btn-warning">Edit</a>
-                <a href="{% url 'seed_growers:cg_bill_delete' b.bill_no %}" class="btn btn-sm btn-danger">Delete</a>
-            </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="9" class="text-center">No bills found</td></tr>
-        {% endfor %}
-
-        <!-- Totals Row for main table -->
-        <tr>
-            <td colspan="3" class="text-end"><strong>Totals:</strong></td>            
-            <td style="text-align: right;">{{ totals.total_debt|default:0|floatformat:2 }}</td>
-            <td style="text-align: right;">{{ totals.total_credit|default:0|floatformat:2 }}</td>
-            <td colspan="4"></td>
-        </tr>
-        <tr>
-            <td colspan="4" class="text-end"><strong>Total Due:</strong></td>
-            <td class="text-end">{{ total_due|default:0|floatformat:2  }}</td>
-            <td colspan="4"></td>
-        </tr>
-    </tbody>
-</table>
-
-<!-- Pagination -->
-<div class="pagination">
-    <span class="step-links">
-        {% if bills.has_previous %}
-            <a href="?page=1{% if search %}&search={{ search }}{% endif %}">First</a>
-            <a href="?page={{ bills.previous_page_number }}{% if search %}&search={{ search }}{% endif %}">Previous</a>
-        {% endif %}
-        <span>Page {{ bills.number }} of {{ bills.paginator.num_pages }}</span>
-        {% if bills.has_next %}
-            <a href="?page={{ bills.next_page_number }}{% if search %}&search={{ search }}{% endif %}">Next</a>
-            <a href="?page={{ bills.paginator.num_pages }}{% if search %}&search={{ search }}{% endif %}">Last</a>
-        {% endif %}
-    </span>
+<div class="container">
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Bill List</h3>
+    <div>
+        <button class="btn btn-outline-secondary" onclick="window.print()">🖨️ Print</button>
+        <a href="{% url 'seed_growers:cg_bill_create' %}" class="btn btn-success">+ Add New Bill</a>
+    </div>
 </div>
 
-<script>
-function printModal(modalId) {
-    const modalContent = document.querySelector('#cgIDModal' + modalId + ' .modal-body').innerHTML;
-    const newWin = window.open('', '', 'width=900,height=600');
-    newWin.document.write('<html><head><title>Print</title>');
-    newWin.document.write('<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">');
-    newWin.document.write('</head><body>');
-    newWin.document.write(modalContent);
-    newWin.document.write('</body></html>');
-    newWin.document.close();
-    newWin.print();
-}
-</script>
+<!-- Search -->
+<form method="get" class="mb-3 d-flex gap-2">
+    <input type="text" name="search" value="{{ search }}" placeholder="Search bills..." class="form-control" style="max-width:300px;">
+    <button class="btn btn-primary">Search</button>
+    <div class="col-md-2 d-grid">
+            <a href="?" class="btn btn-outline-secondary">Reset</a>
+    </div>
+</form>
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Table Responsive -->
+<div class="table-responsive">
 
+<table class="table table-bordered table-striped table-hover">
+
+<thead class="table-dark">
+<tr>
+<th>Bill No</th>
+<th>Date</th>
+<th>CG ID</th>
+<th class="text-end">Debt</th>
+<th class="text-end">Credit</th>
+<th>Description</th>
+<th>DateTime</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for b in bills %}
+<tr>
+
+<!-- Bill Number Modal -->
+<td>
+
+<a href="#" data-bs-toggle="modal" data-bs-target="#billModal{{ b.bill_no }}">
+{{ b.bill_no|slice:"-4:" }}
+</a>
+
+<div class="modal fade" id="billModal{{ b.bill_no }}">
+<div class="modal-dialog modal-lg">
+<div class="modal-content">
+
+<div class="modal-header">
+<h5 class="modal-title">Bill Details: {{ b.bill_no }}</h5>
+<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+
+<div class="modal-body">
+
+<div class="row">
+
+<div class="col-md-6">
+
+<table class="table table-sm">
+
+<tr><th>Bill No</th><td>{{ b.bill_no }}</td></tr>
+<tr><th>Date</th><td>{{ b.sfdate|date:"Y-m-d" }}</td></tr>
+<tr><th>CG ID</th><td>{{ b.cc_ID }}</td></tr>
+<tr><th>Debt</th><td>{{ b.debt_bill }}</td></tr>
+<tr><th>Credit</th><td>{{ b.credit_bill }}</td></tr>
+<tr><th>Description</th><td>{{ b.Descr }}</td></tr>
+<tr><th>Entry</th><td>{{ b.entryperson }}</td></tr>
+<tr><th>Time</th><td>{{ b.rtime }}</td></tr>
+
+</table>
+
+</div>
+
+<div class="col-md-6 text-center">
+
+{% if b.image %}
+<img src="{{ b.image.url }}" class="img-fluid img-thumbnail">
+{% else %}
+<p class="text-muted mt-3">No Image</p>
+{% endif %}
+
+</div>
+
+</div>
+</div>
+
+</div>
+</div>
+</div>
+
+</td>
+
+
+<td>{{ b.sfdate }}</td>
+
+
+<!-- CG ID Modal -->
+<td>
+
+<a href="#" data-bs-toggle="modal" data-bs-target="#cgModal{{ b.cc_ID|slugify }}">
+{{ b.cc_ID }}
+</a>
+
+<div class="modal fade" id="cgModal{{ b.cc_ID|slugify }}">
+<div class="modal-dialog modal-xl">
+<div class="modal-content">
+
+<div class="modal-header">
+<h5 class="modal-title">Bills for {{ b.cc_ID }}</h5>
+<button class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+
+<div class="modal-body">
+
+<div class="table-responsive">
+
+<table class="table table-bordered table-sm">
+
+<thead>
+<tr>
+<th>Bill</th>
+<th>Date</th>
+<th>Debt</th>
+<th>Credit</th>
+<th>Description</th>
+<th>Entry</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for row in bills %}
+{% if row.cc_ID == b.cc_ID %}
+
+<tr>
+<td>{{ row.bill_no|slice:"-4:" }}</td>
+<td>{{ row.sfdate }}</td>
+<td class="text-end">{{ row.debt_bill }}</td>
+<td class="text-end">{{ row.credit_bill }}</td>
+<td>{{ row.Descr }}</td>
+<td>{{ row.entryperson }}</td>
+</tr>
+
+{% endif %}
+{% endfor %}
+
+</tbody>
+</table>
+
+</div>
+
+</div>
+
+</div>
+</div>
+</div>
+
+</td>
+
+
+<td class="text-end">{{ b.debt_bill }}</td>
+<td class="text-end">{{ b.credit_bill }}</td>
+<td>{{ b.Descr }}</td>
+<td>{{ b.rtime }}</td>
+
+<td>
+
+<a href="{% url 'seed_growers:cg_bill_edit' b.bill_no %}" class="btn btn-sm btn-warning">Edit</a>
+
+<a href="{% url 'seed_growers:cg_bill_delete' b.bill_no %}" class="btn btn-sm btn-danger">Delete</a>
+
+</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+<td colspan="8" class="text-center">No bills found</td>
+</tr>
+
+{% endfor %}
+
+
+<!-- Totals -->
+<tr class="table-light">
+
+<td colspan="3" class="text-end"><strong>Totals</strong></td>
+
+<td class="text-end">
+{{ totals.total_debt|default:0|floatformat:2 }}
+</td>
+
+<td class="text-end">
+{{ totals.total_credit|default:0|floatformat:2 }}
+</td>
+
+<td colspan="3"></td>
+
+</tr>
+
+
+<tr class="table-warning">
+
+<td colspan="4" class="text-end"><strong>Total Due</strong></td>
+
+<td class="text-end">
+{{ total_due|floatformat:2 }}
+</td>
+
+<td colspan="3"></td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+</div>
+
+
+<!-- Pagination -->
+<div class="mt-3">
+
+{% if bills.has_previous %}
+<a class="btn btn-sm btn-outline-primary"
+href="?page={{ bills.previous_page_number }}&search={{ search }}">
+Previous
+</a>
+{% endif %}
+
+<span class="mx-2">
+Page {{ bills.number }} of {{ bills.paginator.num_pages }}
+</span>
+
+{% if bills.has_next %}
+<a class="btn btn-sm btn-outline-primary"
+href="?page={{ bills.next_page_number }}&search={{ search }}">
+Next
+</a>
+{% endif %}
+
+</div>
+
+</div>
 {% endblock %}

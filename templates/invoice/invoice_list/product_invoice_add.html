@@ -1,0 +1,36 @@
+{% block content %}
+{% include 'invoice/invoice_header.html' %}
+
+<form method="post">
+    {% csrf_token %}
+    <h5>Invoice Info</h5>
+    {{ form.as_p }}
+
+    <h5>Products</h5>
+    {{ formset.management_form }}
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Unit Price</th>
+                <th>Total Price</th>
+                <th>Delete</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for form in formset %}
+            <tr>
+                <td>{{ form.product }}</td>
+                <td>{{ form.quantity }}</td>
+                <td>{{ form.unit_price }}</td>
+                <td>{{ form.total_price }}</td>
+                <td>{{ form.DELETE }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <button type="submit" class="btn btn-success">Save Invoice</button>
+</form>
+{% endblock%}

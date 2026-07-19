@@ -3,64 +3,115 @@
 
 {% block content %}
 {% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+
 <div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title mb-0">
-                        {% if form.instance.pk %}
-                            <i class="bi bi-pencil-square"></i> Edit Farmer
-                        {% else %}
-                            <i class="bi bi-plus-circle"></i> Add New Farmer
-                        {% endif %}
-                    </h3>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-                        {% if form.errors %}
-                            <div class="alert alert-danger">Please correct the errors below.</div>
-                        {% endif %}
+    <h2>{{ title }}</h2>
 
-                        {% if form.instance.pk %}
-                            <div class="mb-3">
-                                <label class="form-label">Farmer Code</label>
-                                <input type="text" class="form-control" value="{{ form.instance.farmer_code }}" readonly disabled>
-                                <div class="form-text">Farmer code cannot be changed.</div>
-                            </div>
-                        {% endif %}
+    <form method="post" id="farmer-form">
+        {% csrf_token %}
 
-                        {% for field in form %}
-                            <div class="mb-3">
-                                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-                                {{ field }}
-                                {% if field.errors %}
-                                    <div class="text-danger">
-                                        {% for error in field.errors %}
-                                            <small>{{ error }}</small>
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-                            </div>
-                        {% endfor %}
+        <!-- Zilla & Upazila -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="id_zilla" class="form-label">Zilla</label>
+                <select name="zilla" id="id_zilla" class="form-select">
+                    <option value="">Select Zilla</option>
+                    {% for z in zillas %}
+                        <option value="{{ z.zilla_code }}"
+                            {% if form.instance.upazila and form.instance.upazila.zilla == z %}
+                                selected
+                            {% endif %}>
+                            {{ z.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
 
-                        <div class="d-flex justify-content-between">
-                            <a href="{% url 'seeddealer:farmer_list' %}" class="btn btn-secondary">
-                                <i class="bi bi-arrow-left"></i> Back to List
-                            </a>
-                            <button type="submit" class="btn btn-primary">
-                                {% if form.instance.pk %}
-                                    <i class="bi bi-check-circle"></i> Update
-                                {% else %}
-                                    <i class="bi bi-save"></i> Save Farmer
-                                {% endif %}
-                            </button>
-                        </div>
-                    </form>
-                </div>
+            <div class="col-md-6 mb-3">
+                <label for="id_upazila" class="form-label">Upazila</label>
+                {{ form.upazila }}
             </div>
         </div>
-    </div>
+
+        <!-- Name & Father -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="id_name" class="form-label">Farmer Name</label>
+                {{ form.name }}
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="id_father_name" class="form-label">Father Name</label>
+                {{ form.father_name }}
+            </div>
+        </div>
+
+        <!-- Mobile & Village -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="id_mobile" class="form-label">Mobile</label>
+                {{ form.mobile }}
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="id_village" class="form-label">Village</label>
+                {{ form.village }}
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-success">Save</button>
+        <a href="{% url 'seeddealer:farmer_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
 </div>
+
+<!-- jQuery for AJAX -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+const zillaSelect = $('#id_zilla');
+const upazilaSelect = $('#id_upazila');
+const selectedUpazila = "{{ selected_upazila_id|default:'' }}";
+
+// Load Upazilas dynamically
+function loadUpazilas(zillaId, selectedUpazilaId=null) {
+    upazilaSelect.html('<option value="">Select Upazila</option>');
+    if (!zillaId) return;
+
+    fetch(`/seeddealer/ajax/load-upazilas/?zilla_id=${zillaId}`)
+        .then(res => res.json())
+        .then(data => {
+            data.forEach(item => {
+                const option = $('<option></option>').val(item.id).text(item.name);
+                if (selectedUpazilaId && item.id == selectedUpazilaId) {
+                    option.prop('selected', true);
+                }
+                upazilaSelect.append(option);
+            });
+        });
+}
+
+// Pre-load Upazilas on page load (for edit form)
+if (zillaSelect.val()) {
+    loadUpazilas(zillaSelect.val(), selectedUpazila);
+}
+
+// Update Upazilas when Zilla changes
+zillaSelect.change(function () {
+    loadUpazilas($(this).val());
+});
+</script>
+
+<script>
+$(document).ready(function () {
+    // Capitalize input fields
+    function capitalizeWords(text) {
+        return text
+            .toLowerCase()
+            .replace(/\b\w/g, function (char) { return char.toUpperCase(); });
+    }
+
+    $('#id_name, #id_father_name, #id_village').on('input', function () {
+        this.value = capitalizeWords(this.value);
+    });
+});
+</script>
+
 {% endblock %}

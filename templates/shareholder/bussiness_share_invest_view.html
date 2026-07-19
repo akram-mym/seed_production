@@ -1,0 +1,39 @@
+{% block content %}
+{% include 'shareholder/header_shareholder.html' %}
+
+<div class="container mt-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Business Share Investment Details</h3>
+        <a href="{% url 'shareholder:list_business_share_invest' %}" class="btn btn-secondary">
+            &larr; Back to List
+        </a>
+    </div>
+
+    <div class="card shadow-sm p-4">
+        <dl class="row">
+
+            <dt class="col-sm-3">Landlord</dt>
+            <dd class="col-sm-9">{{ investment.landlord }}</dd>
+
+            <dt class="col-sm-3">Amount</dt>
+            <dd class="col-sm-9">{{ investment.amount|floatformat:2 }}</dd>
+
+            <dt class="col-sm-3">Received Date</dt>
+            <dd class="col-sm-9">
+                {% if investment.received_date %}
+                    {{ investment.received_date|date:"d-m-Y" }}
+                {% else %}
+                    —
+                {% endif %}
+            </dd>
+
+            <dt class="col-sm-3">Description / Notes</dt>
+            <dd class="col-sm-9">{{ investment.note|default:"—" }}</dd>
+
+        </dl>
+    </div>
+
+</div>
+
+{% endblock %}

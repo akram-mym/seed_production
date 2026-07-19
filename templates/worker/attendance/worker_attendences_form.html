@@ -1,0 +1,127 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}Add Worker Attendance{% endblock %}
+
+{% block extra_css %}
+<style>
+    .locked-message {
+        color: red;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Display messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} mt-3">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<h2>Class Attendance ({{ today|default:"Today" }})</h2>
+<a href="{% url 'worker:worker_attendance_list' %}" class="btn btn-primary mb-3">
+     Attendance List
+</a>
+<a href="{% url 'worker:add_worker' %}" class="btn btn-success mb-3">   
+         + Add Worker
+</a>
+
+{% if is_locked %}
+    <p class="locked-message">🔒 Attendance is locked for today</p>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}      
+    <table class="table table-bordered table-striped mt-3">
+        <thead class="table-light">
+            <tr>
+                <th>Worker Photo</th>
+                <th>Worker Name</th>  
+                <th>Present</th>
+                <th>Salary</th>
+                <th>Father's Name</th>
+                <th>Mobile No.</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for worker in workers %}
+            <tr>
+                <!-- Worker Photo -->
+                <td>
+                    {% if worker.photo %}
+                        <img src="{{ worker.photo.url }}" alt="Photo"
+                             width="50" height="50"
+                             style="object-fit: cover; border-radius: 4px;">
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+
+                <!-- Worker Name -->
+                <td>{{ worker.LName }} ({{ worker.LLordID|slice:'-4:' }})</td>                
+
+                <!-- Present Checkbox -->
+                <td>
+                    <input type="checkbox"
+                           class="present-checkbox"
+                           name="present"
+                           value="{{ worker.LLordID }}"
+                           {% if worker.is_present or not attendance_map %}checked{% endif %}
+                           {% if is_locked %}disabled{% endif %}>
+                </td>
+
+                <!-- Salary Input -->
+                <td>
+                    <input type="number"
+                           name="salary_{{ worker.LLordID }}"
+                           class="form-control salary-input"
+                           value="{{ worker.daily_salary|default:400.00 }}"
+                           step="25" min="0" max="1000"
+                           {% if is_locked %}disabled{% endif %}
+                           {% if not worker.is_present and not is_locked %}disabled{% endif %}>
+                </td>
+
+                <!-- Father's Name -->
+                <td>{{ worker.FName }}</td>
+
+                <!-- Mobile No -->
+                <td>{{ worker.LMobile }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if not is_locked %}
+        <button type="submit" class="btn btn-success">Submit Attendance</button>
+    {% else %}
+        <button class="btn btn-secondary" disabled>Locked</button>
+    {% endif %}
+</form>
+
+<!-- JS: Toggle salary input based on checkbox -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const checkboxes = document.querySelectorAll('.present-checkbox');
+
+    checkboxes.forEach(function(checkbox) {
+        const workerId = checkbox.value;
+        const salaryInput = document.querySelector(`input[name="salary_${workerId}"]`);
+
+        if (salaryInput) {
+            // Set initial state
+            salaryInput.disabled = !checkbox.checked;
+
+            // Listen for checkbox changes
+            checkbox.addEventListener('change', function() {
+                salaryInput.disabled = !this.checked;
+            });
+        }
+    });
+});
+</script>
+
+{% endblock %}

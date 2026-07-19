@@ -1,0 +1,49 @@
+{% include "account/expense/common_expense_header.html" %}
+{% load widget_tweaks %}
+{% block content %}
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+<div class="container mt-4">
+    <h4>Add Common Expense</h4>
+
+    <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="row g-3">
+        <div class="col-md-4">{{ form.head.label_tag }} {{ form.head }}</div>
+        <div class="col-md-4">{{ form.subhead.label_tag }} {{ form.subhead }}</div>
+        <div class="col-md-4">{{ form.b_id.label_tag }} {{ form.b_id }}</div>
+        <div class="col-md-4">{{ form.expense_date.label_tag }} {{ form.expense_date }}</div>
+        <div class="col-md-4">{{ form.amount.label_tag }} {{ form.amount }}</div>
+        <div class="col-md-4">{{ form.remarks.label_tag }} {{ form.remarks }}</div>
+        <div class="col-md-4">{{ form.invoice_img.label_tag }} {{ form.invoice_img }}</div>
+        <div class="col-12"><button class="btn btn-primary">Save</button></div>
+    </div>
+</form>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$('#head').change(function(){
+    var headID = $(this).val();
+    if(headID){
+        $.get("{% url 'account:ajax_load_subheads' %}", {head_id: headID}, function(data){
+            $('#subhead').html('<option value="">Select SubHead</option>');
+            data.forEach(function(item){
+                $('#subhead').append(`<option value="${item.id}">${item.sub_code} - ${item.sub_name}</option>`);
+            });
+        });
+    } else {
+        $('#subhead').html('<option value="">Select SubHead</option>');
+    }
+});
+</script>
+
+{% endblock %}

@@ -12,52 +12,219 @@
             </h4>
         </div>
         <div class="card-body">
-            <form method="POST">
+            <form method="POST" enctype="multipart/form-data">
                 {% csrf_token %}
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-primary">
+                            <i class="bi bi-person-fill me-1"></i>Employee Name
+                        </label>
+                        {{ form.em_Name }}
+                    </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Employee Name</label>
-                    {{ form.em_Name }}
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-success">
+                            <i class="bi bi-phone-fill me-1"></i>Mobile
+                        </label>
+                        {{ form.em_Mobile }}
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-danger">
+                            <i class="bi bi-cash-stack me-1"></i>Salary
+                        </label>
+                        {{ form.em_Salary }}
+                    </div>
+                </div>               
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold text-warning">
+                            <i class="bi bi-calendar-date me-1"></i>Birth Date
+                        </label>
+                        {{ form.em_Birth_Date }}
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold text-info">
+                            <i class="bi bi-calendar-check me-1"></i>Join Date
+                        </label>
+                        {{ form.em_Join_Date }}
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-purple">
+                            <i class="bi bi-envelope-fill me-1"></i>Email
+                        </label>
+                        {{ form.em_Email }}
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-secondary">
+                            <i class="bi bi-briefcase-fill me-1"></i>Designation
+                        </label>
+                        <select class="form-select" name="em_Desin" id="id_em_Desin">
+                            {% for value, display in form.fields.em_Desin.choices %}
+                                <option value="{{ value }}" {% if form.em_Desin.value == value %}selected{% endif %}>{{ display }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if form.em_Desin.errors %}
+                            <div class="text-danger small mt-1">{{ form.em_Desin.errors }}</div>
+                        {% endif %}                        
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold text-success">
+                            <i class="bi bi-building-fill me-1"></i>Department
+                        </label>
+                        <select class="form-select" name="em_Dept" id="id_em_Dept">
+                            {% for value, display in form.fields.em_Dept.choices %}
+                                <option value="{{ value }}" {% if form.em_Dept.value == value %}selected{% endif %}>{{ display }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if form.em_Desin.errors %}
+                            <div class="text-danger small mt-1">{{ form.em_Dept.errors }}</div>
+                        {% endif %}                        
+                    </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Mobile</label>
-                    {{ form.em_Mobile }}
+                    <label class="form-label fw-bold text-danger">
+                        <i class="bi bi-camera-fill me-1"></i>Employee Photo
+                    </label>
+                    <!-- Preview -->
+                    <div class="mb-2">
+                        {% if form.instance.em_photo %}
+                            <img id="photoPreview"
+                                src="{{ form.instance.em_photo.url }}"
+                                alt="Employee Photo"
+                                class="img-thumbnail"
+                                style="max-width:150px; border:2px solid #ddd;">
+                        {% else %}
+                            <img id="photoPreview"
+                                class="img-thumbnail"
+                                style="display:none; max-width:150px; border:2px solid #ddd;">
+                        {% endif %}
+                    </div>
+                    <div class="input-group">
+                        <input type="file" 
+                            class="form-control" 
+                            name="em_photo" 
+                            id="id_em_photo"
+                            accept="image/*"
+                            onchange="previewImage(this)">
+                        <button type="button" 
+                                class="btn btn-outline-secondary" 
+                                onclick="clearImage()">
+                            <i class="bi bi-x-circle"></i> Clear
+                        </button>
+                    </div>
+                    <div class="form-text text-muted">Upload JPG, PNG, or GIF files (Max 5MB)</div>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Salary</label>
-                    {{ form.em_Salary }}
+                
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>Save Employee
+                    </button>
+                    <button type="reset" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Reset
+                    </button>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    {{ form.em_Email }}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Birth Date</label>
-                    {{ form.em_Birth_Date }}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Join Date</label>
-                    {{ form.em_Join_Date }}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Designation</label>
-                    {{ form.em_Desin }}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Department</label>
-                    {{ form.em_Dept }}
-                </div>
-
-                <button type="submit" class="btn btn-primary mt-2">Save</button>
             </form>
+
+<!-- Add this CSS for custom colors -->
+<style>
+    .text-purple {
+        color: #6f42c1 !important;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+    .form-label {
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    .img-thumbnail {
+        padding: 0.25rem;
+        background-color: #fff;
+        border-radius: 0.375rem;
+        transition: all 0.3s ease;
+    }
+    .img-thumbnail:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+</style>
+
+<!-- JavaScript for image preview -->
+<script>
+function previewImage(input) {
+    const preview = document.getElementById('photoPreview');
+    const clearBtn = document.querySelector('.btn-outline-secondary');
+    
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            preview.src = e.target.result;
+            preview.style.display = 'block';
+            preview.alt = 'Selected Photo Preview';
+            clearBtn.disabled = false;
+        }
+        
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function clearImage() {
+    const input = document.getElementById('id_em_photo');
+    const preview = document.getElementById('photoPreview');
+    const clearBtn = document.querySelector('.btn-outline-secondary');
+    
+    input.value = '';
+    preview.style.display = 'none';
+    preview.src = '';
+    clearBtn.disabled = true;
+}
+
+// Initialize clear button state on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('id_em_photo');
+    const clearBtn = document.querySelector('.btn-outline-secondary');
+    const preview = document.getElementById('photoPreview');
+    
+    if (!input.value && !preview.src.includes('http')) {
+        clearBtn.disabled = true;
+    }
+});
+</script>
+
+<!-- Include Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
         </div>
     </div>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const input = document.querySelector('input[type="file"]');
+    const preview = document.getElementById("photoPreview");
+
+    if (input) {
+        input.addEventListener("change", function () {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    preview.src = e.target.result;
+                    preview.style.display = "block";
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+});
+</script>
+
 {% endblock %}

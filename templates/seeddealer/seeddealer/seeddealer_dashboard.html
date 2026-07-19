@@ -1,0 +1,65 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/seeddealer/seeddealer_header.html' %} 
+<div class="container mt-4">
+    <h2>{{ title }}</h2>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="row">
+    <div class="col-md-6">
+        <canvas id="zillaChart"></canvas>
+    </div>
+    <div class="col-md-6">
+        <canvas id="upazilaChart"></canvas>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <canvas id="monthlyChart"></canvas>
+    </div>
+</div>
+
+<script>
+/* Zilla Chart */
+new Chart(document.getElementById('zillaChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ zilla_labels|safe }},
+        datasets: [{
+            label: 'Seed Dealers by Zilla',
+            data: {{ zilla_counts|safe }},
+        }]
+    }
+});
+
+/* Upazila Chart */
+new Chart(document.getElementById('upazilaChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ upazila_labels|safe }},
+        datasets: [{
+            label: 'Seed Dealers by Upazila',
+            data: {{ upazila_counts|safe }},
+        }]
+    }
+});
+
+/* Monthly Chart */
+new Chart(document.getElementById('monthlyChart'), {
+    type: 'line',
+    data: {
+        labels: {{ month_labels|safe }},
+        datasets: [{
+            label: 'Monthly SeedDealer Registration',
+            data: {{ month_counts|safe }},
+            tension: 0.3,
+        }]
+    }
+});
+</script>
+</div>
+{% endblock %}

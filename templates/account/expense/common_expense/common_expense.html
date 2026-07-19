@@ -1,0 +1,89 @@
+{% include 'account/expense/common_expense_header.html' %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Common Expense</title>
+</head>
+<body>
+
+<h2>Common Expense List</h2>
+
+<div>
+    <input type="text" id="search_block" placeholder="Search block">
+
+    <select id="block_select">
+        <option value="">All Blocks</option>
+        {% for b in block %}
+            <option value="{{ b }}">{{ b }}</option>
+        {% endfor %}
+    </select>
+
+    <select id="per_page">
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+    </select>
+</div>
+
+<hr>
+
+<div id="expense-container">
+    {% include 'account/expense/common_expense/common_expense_list.html' %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+    function loadData(page = 1) {
+        const search = document.getElementById('search_block').value;
+        const perPage = document.getElementById('per_page').value;
+        const block = document.getElementById('block_select').value;
+
+        const url = "{% url 'account:common_expense_ajax' %}";
+
+        fetch(`${url}?page=${page}&search_block=${encodeURIComponent(search)}&block=${encodeURIComponent(block)}&per_page=${perPage}`, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('expense-container').innerHTML = data.html;
+        })
+        .catch(error => {
+            console.error('AJAX ERROR:', error);
+        });
+    }
+
+    // 🔥 Pagination (FIXED)
+    document.addEventListener('click', function(e) {
+        const target = e.target.closest('.page-link');
+        if (target) {
+            e.preventDefault();
+            const page = target.getAttribute('data-page');
+            loadData(page);
+        }
+    });
+
+    // 🔍 Search
+    let timer;
+    document.getElementById('search_block').addEventListener('keyup', function() {
+        clearTimeout(timer);
+        timer = setTimeout(() => loadData(1), 400);
+    });
+
+    // 🧱 Block filter
+    document.getElementById('block_select').addEventListener('change', function() {
+        loadData(1);
+    });
+
+    // 📄 Per page
+    document.getElementById('per_page').addEventListener('change', function() {
+        loadData(1);
+    });
+
+});
+</script>
+
+</body>
+</html>

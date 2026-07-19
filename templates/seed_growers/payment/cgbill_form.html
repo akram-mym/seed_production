@@ -1,9 +1,7 @@
-{% extends "common_code/account_base.html" %}
-{% load static %}
+
 {% block content %}
 <!-- Include header info -->
 {% include "seed_growers/about/csg_info.html" %}
-
 
 <div class="container mt-4">
     <div class="card shadow-sm p-4">
@@ -16,7 +14,7 @@
                 <div class="col-md-4">
                     <label for="sfdate" class="form-label">Date</label>
                     <input type="date" name="sfdate" id="sfdate"
-                           value="{{ form.sfdate.value|default_if_none:'' }}"
+                           value="{{ form.sfdate.value|date:'Y-m-d' }}"
                            class="form-control">
                     {% if form.sfdate.errors %}
                         <div class="invalid-feedback d-block">
@@ -53,7 +51,7 @@
 
                 <!-- Credit Bill -->
                 <div class="col-md-4">
-                    <label for="credit_bill" class="form-label">Credit Bill</label>
+                    <label for="credit_bill" class="form-label">Credit Bill(CG)</label>
                     <input type="number" name="credit_bill" id="credit_bill" step="0.01"
                            value="{{ form.credit_bill.value|default_if_none:'0' }}"
                            class="form-control">
@@ -66,7 +64,7 @@
 
                 <!-- Debt Bill -->
                 <div class="col-md-4">
-                    <label for="debt_bill" class="form-label">Debt Bill</label>
+                    <label for="debt_bill" class="form-label">Debt Bill(Seed)</label>
                     <input type="number" name="debt_bill" id="debt_bill" step="0.01"
                            value="{{ form.debt_bill.value|default_if_none:'0' }}"
                            class="form-control">

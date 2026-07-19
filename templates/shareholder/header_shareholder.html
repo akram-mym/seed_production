@@ -1,0 +1,23 @@
+
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% load widget_tweaks %}
+
+{% block content %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'shareholder:shareholder_list' %}"
+       class="btn btn-outline-primary me-2 mb-2">Shareholder List</a>
+       
+    <a href="{% url 'shareholder:primary_share_invest_list' %}"
+       class="btn btn-outline-primary me-2 mb-2">
+        Primary Share Investment List
+    </a>
+
+    <a href="{% url 'shareholder:list_business_share_invest' %}"
+       class="btn btn-outline-primary me-2 mb-2">
+        Business Share Investment List
+    </a>
+</div>
+{% endblock %}
+
+

@@ -1,5 +1,4 @@
-{% extends "common_code/account_base.html" %}
-{% load static %}
+
 {% block content %}
 <!-- Include header info -->
 {% include "seed_growers/about/csg_info.html" %}
@@ -9,29 +8,38 @@
 
     <h4 class="mb-3">Bill List (Date Range Search)</h4>
 
-    <form method="get" class="row g-2 mb-4">
+    <form method="get" class="row g-3 mb-4 align-items-end">
+
         <div class="col-md-3">
-            <label>From Date:</label>
+            <label class="form-label">From Date</label>
             <input type="date" name="from_date" class="form-control"
-                   value="{{ from_date }}" placeholder="From Date">
+                value="{{ request.GET.from_date }}">
         </div>
 
         <div class="col-md-3">
-            <label>To Date:</label>
+            <label class="form-label">To Date</label>
             <input type="date" name="to_date" class="form-control"
-                   value="{{ to_date }}" placeholder="To Date">
+                value="{{ request.GET.to_date }}">
         </div>
 
-        <div class="col-md-3">
-            <label>Search(Bill No/ CG Name/ID):</label>
+        <div class="col-md-4">
+            <label class="form-label">Search (Bill No / CG Name / ID)</label>
             <input type="text" name="search" class="form-control"
-                   value="{{ search }}" placeholder="Bill No / CG ID">
+                value="{{ request.GET.search }}" placeholder="Enter keyword">
         </div>
 
-        <div class="col-md-3">
-             <label></label>
-            <button class="btn btn-primary w-100">Search</button>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-primary">
+                🔍 Search
+            </button>
         </div>
+
+        <div class="col-md-2 d-grid">
+            <a href="?" class="btn btn-outline-secondary">
+                Reset
+            </a>
+        </div>
+
     </form>
 
     <div class="table-responsive mt-3">
@@ -56,7 +64,7 @@
                     {{ bill.bill_no|slice:"-4:" }}
                 </td>
                 <td class="text-center">
-                    {{ bill.sfdate|date:"d-m-Y" }}
+                    {{ bill.sfdate|date:"Y-m-d" }}
                 </td>
                 <td class="text-center">
                     {{ bill.cc_ID.LLordID|slice:"-7:" }}

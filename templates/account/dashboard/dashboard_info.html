@@ -1,0 +1,624 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}Financial Dashboard - Overview{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        --success-gradient: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        --warning-gradient: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        --info-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+    
+    body {
+        background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+        min-height: 100vh;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    
+    .glass-card {
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(10px);
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        overflow: hidden;
+    }
+    
+    .glass-card:hover {
+        transform: translateY(-5px) scale(1.02);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+    
+    .metric-card {
+        padding: 1.75rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .metric-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: var(--primary-gradient);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+    
+    .metric-card:hover::before {
+        opacity: 1;
+    }
+    
+    .welcome-section {
+        background: var(--primary-gradient);
+        color: white;
+        padding: 2rem;
+        border-radius: 20px;
+        margin-bottom: 2rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .welcome-section::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -30%;
+        width: 200px;
+        height: 200px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+    }
+    
+    .stat-value {
+        font-size: 2.2rem;
+        font-weight: 800;
+        background: var(--primary-gradient);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        line-height: 1;
+        margin: 0.5rem 0;
+    }
+    
+    .stat-label {
+        font-size: 0.9rem;
+        color: #64748b;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+    }
+    
+    .change-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.75rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+    
+    .change-badge.positive {
+        background: rgba(16, 185, 129, 0.1);
+        color: #10b981;
+    }
+    
+    .change-badge.negative {
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+    }
+    
+    .icon-wrapper {
+        width: 60px;
+        height: 60px;
+        border-radius: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1rem;
+    }
+    
+    .trend-chart {
+        width: 100%;
+        height: 40px;
+        margin-top: 1rem;
+        opacity: 0.7;
+    }
+    
+    .summary-card {
+        padding: 1.5rem;
+        background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+    }
+    
+    .quick-action-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.75rem 1.5rem;
+        border-radius: 12px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+    }
+    
+    .quick-action-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+    
+    .pulse-animation {
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.7; }
+        100% { opacity: 1; }
+    }
+    
+    .currency-display {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #374151;
+    }
+    
+    .dashboard-section-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #1f2937;
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 2px solid #e5e7eb;
+        position: relative;
+    }
+    
+    .dashboard-section-title::after {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        width: 60px;
+        height: 2px;
+        background: var(--primary-gradient);
+    }
+    
+    /* Custom scrollbar for dashboard */
+    .dashboard-container::-webkit-scrollbar {
+        width: 8px;
+    }
+    
+    .dashboard-container::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+    }
+    
+    .dashboard-container::-webkit-scrollbar-thumb {
+        background: var(--primary-gradient);
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-lg-4 dashboard-container">
+    
+    <!-- Welcome Header with User Info -->
+    <div class="welcome-section glass-card">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="icon-wrapper bg-white bg-opacity-20 me-3">
+                        <i class="fas fa-user-circle fa-2x text-white"></i>
+                    </div>
+                    <div>
+                        <h6 class="text-white-80 mb-1">Welcome back,</h6>
+                        <h3 class="text-white mb-0 fw-bold">
+                            {% if user.get_full_name %}
+                                {{ user.get_full_name }}
+                            {% else %}
+                                {{ user.username }}
+                            {% endif %}
+                        </h3>
+                    </div>
+                </div>
+                <p class="text-white-90 mb-0">
+                    <i class="fas fa-calendar-alt me-2"></i>
+                    Today is {% now "l, F j, Y" %}
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <div class="text-white-80 small mb-2">
+                    <i class="fas fa-clock me-1"></i>
+                    Last updated: {% now "g:i A" %}
+                </div>
+                <a href="{% url 'account:dashboard_info' %}" class="btn btn-light btn-sm">
+                    <i class="fas fa-sync-alt me-2"></i>Refresh Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Financial Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="dashboard-section-title">
+                <i class="fas fa-chart-pie me-2"></i>Financial Overview
+            </h4>
+        </div>
+        
+        <!-- SBC Debt Bill Card -->
+        <div class="col-xl-3 col-lg-6 col-md-6 mb-4">
+            <div class="glass-card metric-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">
+                            <i class="fas fa-file-invoice-dollar me-1"></i>SBC Debit Bill
+                        </div>
+                        <div class="stat-value">
+                            ${{ total_sbc_debt_bill|floatformat:2|default:"0.00" }}
+                        </div>
+                        <div class="d-flex align-items-center mt-2">
+                            <span class="change-badge positive me-2">
+                                <i class="fas fa-arrow-up me-1"></i>Active
+                            </span>
+                            <span class="text-muted small">
+                                <i class="fas fa-info-circle me-1"></i>Outstanding
+                            </span>
+                        </div>
+                    </div>
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);">
+                        <i class="fas fa-file-invoice-dollar fa-2x text-primary"></i>
+                    </div>
+                </div>
+                <div class="trend-chart">
+                    <!-- Simple SVG trend line -->
+                    <svg viewBox="0 0 100 20">
+                        <path d="M0,15 Q25,5 50,10 T100,5" stroke="#667eea" stroke-width="2" fill="none"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Common Expense Card -->
+        <div class="col-xl-3 col-lg-6 col-md-6 mb-4">
+            <div class="glass-card metric-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">
+                            <i class="fas fa-money-bill-wave me-1"></i>Common Expense
+                        </div>
+                        <div class="stat-value">
+                            ${{ total_common_expense|floatformat:2|default:"0.00" }}
+                        </div>
+                        <div class="d-flex align-items-center mt-2">
+                            <span class="change-badge negative me-2">
+                                <i class="fas fa-arrow-down me-1"></i>Monitored
+                            </span>
+                            <span class="text-muted small">
+                                <i class="fas fa-calendar me-1"></i>Monthly
+                            </span>
+                        </div>
+                    </div>
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #f093fb20 0%, #f5576c20 100%);">
+                        <i class="fas fa-money-bill-wave fa-2x" style="color: #f5576c;"></i>
+                    </div>
+                </div>
+                <div class="trend-chart">
+                    <svg viewBox="0 0 100 20">
+                        <path d="M0,10 Q25,15 50,5 T100,15" stroke="#f5576c" stroke-width="2" fill="none"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- CG Debt Bill Card -->
+        <div class="col-xl-3 col-lg-6 col-md-6 mb-4">
+            <div class="glass-card metric-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">
+                            <i class="fas fa-credit-card me-1"></i>CG Debit Bill
+                        </div>
+                        <div class="stat-value">
+                            ${{ total_cg_debt_bill|floatformat:2|default:"0.00" }}
+                        </div>
+                        <div class="d-flex align-items-center mt-2">
+                            <span class="change-badge positive me-2">
+                                <i class="fas fa-arrow-up me-1"></i>Active
+                            </span>
+                            <span class="text-muted small">
+                                <i class="fas fa-chart-line me-1"></i>Tracked
+                            </span>
+                        </div>
+                    </div>
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #fa709a20 0%, #fee14020 100%);">
+                        <i class="fas fa-credit-card fa-2x" style="color: #fa709a;"></i>
+                    </div>
+                </div>
+                <div class="trend-chart">
+                    <svg viewBox="0 0 100 20">
+                        <path d="M0,15 Q33,2 66,12 T100,8" stroke="#fa709a" stroke-width="2" fill="none"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Financial Health Card -->
+        <div class="col-xl-3 col-lg-6 col-md-6 mb-4">
+            <div class="glass-card metric-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label">
+                            <i class="fas fa-balance-scale me-1"></i>Financial Health
+                        </div>
+                        <div class="stat-value">
+                            ${{ deff|floatformat:2|default:"0.00" }}
+                        </div>
+                        <div class="d-flex align-items-center mt-2">
+                            <span class="change-badge {{ color_class }} me-2">
+                                <i class="fas fa-{{ icon }} me-1"></i>{{ deff_percent|floatformat:2|default:"0.00" }}%
+                            </span>
+                            <span class="badge {{ color_class }} py-2 px-3">
+                                <i class="fas fa-chart-bar me-1"></i>{{ title }}
+                            </span>
+                        </div>                        
+                    </div>
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #4facfe20 0%, #00f2fe20 100%);">
+                        <i class="fas fa-balance-scale fa-2x text-info"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="progress" style="height: 6px; border-radius: 3px;">
+                        {% with width=deff_percent|floatformat:0 %}
+                            <div class="progress-bar 
+                                        {% if deff_percent >= 100 %}bg-danger
+                                        {% elif deff_percent > 0 %}bg-success
+                                        {% else %}bg-warning{% endif %}"
+                                style="width: {% if width|add:0 > 100 %}100{% else %}{{ width }}{% endif %}%;">
+                            </div>
+                        {% endwith %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Stats & Insights -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="dashboard-section-title">
+                <i class="fas fa-lightbulb me-2"></i>Insights & Analytics
+            </h4>
+        </div>
+        
+        <div class="col-lg-8 mb-4">
+            <div class="glass-card summary-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h5 class="fw-bold mb-1">Total Financial Position</h5>
+                        <p class="text-muted mb-0">Combined view of all financial metrics</p>
+                    </div>
+                    <div class="currency-display pulse-animation">
+                        ${{ total_sbc_debt_bill|add:total_cg_debt_bill|add:total_common_expense|floatformat:2|default:"0.00" }}
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">Net Balance:</span>
+                                <span class="fw-bold {% if deff > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    ${{ deff|floatformat:2|default:"0.00" }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">Total Debt:</span>
+                                <span class="fw-bold text-warning">
+                                    ${{ total_sbc_debt_bill|add:total_cg_debt_bill|floatformat:2|default:"0.00" }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <div class="alert alert-soft-{% if deff > 0 %}success{% else %}warning{% endif %} d-flex align-items-center">
+                        <i class="fas fa-{% if deff > 0 %}check-circle{% else %}exclamation-triangle{% endif %} fa-2x me-3"></i>
+                        <div>
+                            <h6 class="alert-heading mb-1">
+                                {% if deff > 0 %}
+                                    Positive Financial Health
+                                {% else %}
+                                    Attention Required
+                                {% endif %}
+                            </h6>
+                            <p class="mb-0 small">
+                                {% if deff > 0 %}
+                                    Your financial position is strong. Keep up the good work!
+                                {% else %}
+                                    Review your expenses and consider financial adjustments.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4 mb-4">
+            <div class="glass-card h-100 p-4">
+                <h5 class="fw-bold mb-4">Quick Actions</h5>
+                
+                <div class="d-grid gap-3">
+                    <a href="#" class="quick-action-btn bg-primary bg-opacity-10 text-primary">
+                        <i class="fas fa-file-export me-2"></i>
+                        Export Report
+                    </a>
+                    
+                    <a href="#" class="quick-action-btn bg-success bg-opacity-10 text-success">
+                        <i class="fas fa-chart-line me-2"></i>
+                        View Analytics
+                    </a>
+                    
+                    <a href="#" class="quick-action-btn bg-info bg-opacity-10 text-info">
+                        <i class="fas fa-download me-2"></i>
+                        Download Statements
+                    </a>
+                    
+                    <a href="#" class="quick-action-btn bg-warning bg-opacity-10 text-warning">
+                        <i class="fas fa-cog me-2"></i>
+                        Settings
+                    </a>
+                </div>
+                
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Recent Activity</h6>
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-success"></div>
+                            <div class="timeline-content">
+                                <p class="mb-0 small">Dashboard updated</p>
+                                <small class="text-muted">Just now</small>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-primary"></div>
+                            <div class="timeline-content">
+                                <p class="mb-0 small">Financial data synced</p>
+                                <small class="text-muted">Today, 10:30 AM</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Performance Indicators -->
+    <div class="row">
+        <div class="col-12">
+            <div class="glass-card p-4">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h5 class="fw-bold mb-2">Performance Summary</h5>
+                        <p class="text-muted mb-3">
+                            <i class="fas fa-chart-line me-1"></i>
+                            Your financial dashboard is 
+                            <span class="fw-bold text-success">
+                                {% if deff > 0 %}optimized{% else %}monitored{% endif %}
+                            </span> 
+                            for {% now "F Y" %}
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary">
+                                <i class="fas fa-calendar me-1"></i>Monthly
+                            </button>
+                            <button type="button" class="btn btn-outline-primary">
+                                <i class="fas fa-chart-bar me-1"></i>Quarterly
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Animate metric cards on load
+        const metricCards = document.querySelectorAll('.metric-card');
+        metricCards.forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+            
+            setTimeout(() => {
+                card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+        
+        // Add hover effect for quick action buttons
+        const quickActionBtns = document.querySelectorAll('.quick-action-btn');
+        quickActionBtns.forEach(btn => {
+            btn.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-3px) scale(1.05)';
+            });
+            
+            btn.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0) scale(1)';
+            });
+        });
+        
+        // Auto-refresh notification
+        let refreshCount = 0;
+        const refreshBtn = document.querySelector('a[href*="dashboard_info"]');
+        
+        refreshBtn.addEventListener('click', function(e) {
+            if (refreshCount === 0) {
+                e.preventDefault();
+                
+                // Show loading animation
+                const originalHTML = this.innerHTML;
+                this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Refreshing...';
+                this.classList.add('disabled');
+                
+                // Simulate refresh delay
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+                
+                refreshCount++;
+            }
+        });
+        
+        // Update time every minute
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const timeElement = document.querySelector('.text-white-80.small i.fa-clock').parentElement;
+            
+            if (timeElement) {
+                timeElement.innerHTML = `<i class="fas fa-clock me-1"></i>Last updated: ${timeString}`;
+            }
+        }
+        
+        // Update time initially and then every minute
+        updateTime();
+        setInterval(updateTime, 60000);
+        
+        // Add smooth scrolling to sections
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href');
+                if (targetId !== '#') {
+                    const targetElement = document.querySelector(targetId);
+                    if (targetElement) {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

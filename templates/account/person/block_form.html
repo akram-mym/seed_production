@@ -1,7 +1,17 @@
 {% extends "common_code/account_base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
 
+<!-- Content -->
 {% block content %}
 <div class="container mt-5">
     <div class="row justify-content-center">

@@ -1,0 +1,273 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/seeddealer/seeddealer_header.html' %} 
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="text-uppercase">{{ title }}</h2>
+        <a href="{% url 'seeddealer:seeddealer_add' %}" class="btn btn-success">Add SeedDealer</a>
+    </div>
+
+    <form method="post" id="seeddealer-form">
+        {% csrf_token %}
+        
+        <!-- Render form fields individually for better control -->
+         <div class="row mb-3">
+        <div class="col-md-6">
+            <label for="id_proprietor" class="form-label">Proprietor</label>
+            {{ form.proprietor }}
+            {% for error in form.proprietor.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+        <div class="col-md-6">
+            <label for="id_institute_name" class="form-label">Institute Name</label>
+            {{ form.institute_name }}
+            {% for error in form.institute_name.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+        </div>
+        <div class="row mb-3">
+        <div class="col-md-6">
+        <label for="id_zilla" class="form-label">Zilla</label>
+        <select name="zilla" id="id_zilla" class="form-select">
+            <option value="">Select Zilla</option>
+            {% for z in zillas %}
+                <option value="{{ z.zilla_code }}"
+                    {% if form.instance.upazila and form.instance.upazila.zilla == z %}
+                        selected
+                    {% endif %}>
+                    {{ z.name }}
+                </option>
+            {% endfor %}
+        </select>
+        </div>
+        <div class="col-md-6">
+        <label for="id_upazila" class="form-label">Upazila</label>
+        {{ form.upazila }}
+        {% for error in form.upazila.errors %}
+            <div class="text-danger">{{ error }}</div>
+        {% endfor %}
+        </div>
+        </div>
+        <div class="row mb-3">
+        <div class="col-md-6">
+            <label for="id_location_bazar" class="form-label">Bazar Location</label>
+            {{ form.location_bazar }}
+            {% for error in form.location_bazar.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <div class="col-md-6">
+            <label for="id_address" class="form-label">Address</label>
+            {{ form.address }}
+            {% for error in form.address.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+        </div>
+        <!-- Other fields (mobile, upazila etc.) -->
+         <div class="row mb-3">
+            <div class="col-md-6">
+                <label for="id_mobile" class="form-label">Mobile</label>
+                {{ form.mobile }}
+                {% for error in form.mobile.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+                <label for="id_mobile1" class="form-label">Alternate Mobile</label>
+                {{ form.mobile1 }}
+                {% for error in form.mobile1.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div> 
+        <button type="submit" class="btn btn-primary">Submit</button>
+        <a href="{% url 'seeddealer:seeddealer_list' %}" class="btn btn-secondary">Cancel</a>
+    </form> 
+</div>
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function () {
+    function capitalizeWords(text) {
+        return text
+            .toLowerCase()
+            .replace(/\b\w/g, function (char) {
+                return char.toUpperCase();
+            });
+    }
+
+    // Apply live capitalization
+    $('#id_proprietor, #id_institute_name, #id_location_bazar, #id_address').on('input', function () {
+        this.value = capitalizeWords(this.value);
+    });
+});
+</script>
+{% endblock %}
+{% endblock %} 
+
+{% comment %} 
+{% extends 'common_code/account_base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="text-uppercase">{{ title }}</h2>
+        <a href="{% url 'seeddealer:seeddealer_add' %}" class="btn btn-success">Add SeedDealer</a>
+    </div>
+
+    <form method="post" id="seeddealer-form">
+        {% csrf_token %}
+
+        <!-- Zilla Dropdown -->
+        <div class="mb-3">
+            <label for="id_zilla" class="form-label">Zilla</label>
+            <select id="id_zilla" class="form-control">
+                <option value="">Select Zilla</option>
+                {% for z in zillas %}
+                    <option value="{{ z.id }}"
+                        {% if z.id|stringformat:"s" == selected_zilla_id|stringformat:"s" %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ z.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Upazila Dropdown -->
+        <div class="mb-3">
+            <label for="id_upazila" class="form-label">Upazila</label>
+            {{ form.upazila }}
+            {% for error in form.upazila.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <!-- Proprietor -->
+        <div class="mb-3">
+            <label for="id_proprietor" class="form-label">Proprietor</label>
+            {{ form.proprietor }}
+            {% for error in form.proprietor.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <!-- Institute Name -->
+        <div class="mb-3">
+            <label for="id_institute_name" class="form-label">Institute Name</label>
+            {{ form.institute_name }}
+            {% for error in form.institute_name.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <!-- Mobile + Alternate Mobile -->
+        <div class="row mb-3">
+            <div class="col-12 col-md-6">
+                <label for="id_mobile" class="form-label">Mobile</label>
+                {{ form.mobile }}
+                {% for error in form.mobile.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="col-12 col-md-6">
+                <label for="id_mobile1" class="form-label">Alternate Mobile</label>
+                {{ form.mobile1 }}
+                {% for error in form.mobile1.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Location Bazar -->
+        <div class="mb-3">
+            <label for="id_location_bazar" class="form-label">Bazar Location</label>
+            {{ form.location_bazar }}
+            {% for error in form.location_bazar.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <!-- Address -->
+        <div class="mb-3">
+            <label for="id_address" class="form-label">Address</label>
+            {{ form.address }}
+            {% for error in form.address.errors %}
+                <div class="text-danger">{{ error }}</div>
+            {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a href="{% url 'seeddealer:seeddealer_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+
+{% block extra_scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function () {
+
+    // 1️⃣ Live capitalization
+    function capitalizeWords(text) {
+        return text.toLowerCase().replace(/\b\w/g, char => char.toUpperCase());
+    }
+
+    $('#id_proprietor, #id_institute_name, #id_location_bazar, #id_address').on('input', function () {
+        this.value = capitalizeWords(this.value);
+    });
+
+    // 2️⃣ Zilla → Upazila dynamic loading
+    const zillaSelect = $('#id_zilla');
+    const upazilaSelect = $('#id_upazila');
+    const selectedUpazila = "{{ selected_upazila_id|default:'' }}";
+
+    function loadUpazilas(zillaId, selectedUpazilaId=null) {
+        upazilaSelect.html('<option value="">Select Upazila</option>');
+        if (!zillaId) return;
+
+        fetch(`/seeddealer/ajax/load-upazilas/?zilla_id=${zillaId}`)
+            .then(res => res.json())
+            .then(data => {
+                data.forEach(item => {
+                    const option = $('<option></option>').val(item.id).text(item.name);
+                    if (selectedUpazilaId && item.id == selectedUpazilaId) {
+                        option.prop('selected', true); // pre-select
+                    }
+                    upazilaSelect.append(option);
+                });
+            })
+            .catch(err => console.error(err));
+    }
+
+    // Load Upazilas on page load if Zilla already selected
+    if (zillaSelect.val()) {
+        loadUpazilas(zillaSelect.val(), selectedUpazila);
+    }
+
+    // Load on Zilla change
+    zillaSelect.change(function () {
+        loadUpazilas($(this).val());
+    });
+
+});
+</script>
+{% endblock %}
+{% endblock %}
+
+
+ {% endcomment %}

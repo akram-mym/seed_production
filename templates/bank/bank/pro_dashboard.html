@@ -1,0 +1,162 @@
+{% include "account/common.html" %}
+{% load static %}
+{% block content %}
+{% include "bank/bank_header.html" %}
+
+<div class="container mt-4">
+
+<h2>🚀 Pro Bank Dashboard</h2>
+
+<!-- KPI CARDS -->
+<div class="row mt-3">
+
+<div class="col-md-4">
+<div class="card bg-success text-white p-3">
+<h5>Total Credit</h5>
+<h2>{{ total_credit }}</h2>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="card bg-danger text-white p-3">
+<h5>Total Withdraw</h5>
+<h2>{{ total_withdraw }}</h2>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="card bg-primary text-white p-3">
+<h5>Net Balance</h5>
+<h2>{{ net_balance }}</h2>
+</div>
+</div>
+
+</div>
+
+<!-- INSIGHT CARD -->
+<div class="alert alert-info mt-3">
+🏆 Highest Balance Bank: <b>{{ highest_bank }}</b>
+</div>
+<!-- TODAY (CURRENT DAY) TRANSACTION SUMMARY -->
+<div class="card mt-4 shadow-sm">
+
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0">
+            📅 Today (Current Day) Transaction Summary
+        </h5>
+    </div>
+
+    <div class="card-body table-responsive">
+
+        <table class="table table-striped align-middle">
+
+            <thead class="table-dark">
+                <tr>
+                    <th>Bank Name</th>
+                    <th>Total Credit</th>
+                    <th>Total Withdrawal</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bank in today_bank_data %}
+                <tr>
+                    <td>{{ bank.bank_name }}</td>
+                    <td>{{ bank.total_credit }}</td>
+                    <td>{{ bank.total_withdraw }}</td>
+                    <td>{{ bank.balance }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+        </table>
+
+    </div>
+</div>
+
+
+<!-- CHARTS -->
+<div class="row mt-4">
+
+<div class="col-md-6">
+<canvas id="pieChart"></canvas>
+</div>
+
+<div class="col-md-6">
+<canvas id="trendChart"></canvas>
+</div>
+
+</div>
+
+<!-- BANK TABLE -->
+<div class="card mt-4 p-3">
+
+<table class="table table-striped">
+<thead class="table-dark">
+<tr>
+<th>Bank</th>
+<th>Account</th>
+<th>Credit</th>
+<th>Withdraw</th>
+<th>Balance</th>
+</tr>
+</thead>
+
+<tbody>
+{% for b in bank_data %}
+<tr>
+<td>{{ b.bank_name }}</td>
+<td>{{ b.account_no }}</td>
+<td>{{ b.credit }}</td>
+<td>{{ b.withdraw }}</td>
+<td><b>{{ b.balance }}</b></td>
+</tr>
+{% endfor %}
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+// PIE CHART
+new Chart(document.getElementById('pieChart'), {
+type: 'pie',
+data: {
+labels: ['Credit', 'Withdraw'],
+datasets: [{
+data: [{{ pie_data.credit }}, {{ pie_data.withdraw }}],
+backgroundColor: ['green', 'red']
+}]
+}
+});
+
+// TREND CHART
+new Chart(document.getElementById('trendChart'), {
+type: 'line',
+data: {
+labels: {{ months|safe }},
+datasets: [
+{
+label: 'Credit',
+data: {{ credit_series|safe }},
+borderColor: 'green'
+},
+{
+label: 'Withdraw',
+data: {{ withdraw_series|safe }},
+borderColor: 'red'
+}
+]
+}
+});
+
+</script>
+
+{% endblock %}

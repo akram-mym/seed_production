@@ -1,0 +1,187 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Account{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <style>
+      /* Multi-level dropdown */
+      .dropdown-submenu {
+        position: relative;
+      }
+      .dropdown-submenu>.dropdown-menu {
+        top: 0;
+        left: 100%;
+        margin-left: .1rem;
+        margin-right: .1rem;
+      }
+      .dropdown-menu .active > a {
+        font-weight: bold;
+        color: #0d6efd;
+      }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-success">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="{% url 'account:dashboard' %}">Account</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarNav" aria-controls="navbarNav"
+            aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav me-auto">
+
+        <!-- ================= ACCOUNT MENU ================= -->
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Add Data</a>
+          <ul class="dropdown-menu">
+
+            <!-- Direct links -->
+            
+            <li><a class="dropdown-item" href="{% url 'account:emp_permition_create' %}"> Employee B Year Permit</a> <li>
+            {% comment %} <li><a class="dropdown-item" href="{% url 'account:ask_question' %}">Ask Question</a></li> {% endcomment %}
+            
+            <li><a class="dropdown-item" href="{% url 'account:emp_birthday' %}">Today Birthday</a></li>
+            <li><a class="dropdown-item" href="{% url 'seeddealer:zilla_list' %}">Zilla</a></li>
+            <li><a class="dropdown-item" href="{% url 'seeddealer:upazila_list' %}">Upazila</a></li>
+            <li><a class="dropdown-item" href="{% url 'seeddealer:farmer_list' %}">Add Farmer</a></li>
+            
+            
+            
+            <li><a class="dropdown-item" href="{% url 'account:add_hvariety' %}">Add Variety</a></li>
+            <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc' %}">Seed_send_to_sppc</a></li>
+            <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc_list' %}">seed_send_to_sppc_list</a></li>
+
+
+            <!-- Multi-level dropdown: Shareholder -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">Shareholder</a>
+              <ul class="dropdown-menu">
+                {% comment %} <li><a class="dropdown-item" href="{% url 'shareholder:shareholder_list' %}">Shareholder Add/List</a></li>
+                <li><a class="dropdown-item" href="{% url 'shareholder:list_business_share_invest' %}">Business Share Add/List</a></li> {% endcomment %}
+              </ul>
+            </li>
+
+            <!-- Multi-level dropdown: Bank -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">Bank</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'bank:bank_list' %}">Bank Add/List</a></li>
+                <li><a class="dropdown-item" href="{% url 'account:category_list' %}">Category List</a></li>
+              </ul>
+            </li>
+
+           
+
+            <!-- Multi-level dropdown: Person -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">Person</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'account:add_landlord' %}">Person List</a></li>
+                <li><a class="dropdown-item" href="{% url 'account:person_list' %}">Person Search</a></li>
+              </ul>
+            </li>
+            <!-- Multi-level dropdown: MRR -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">MRR</a>
+              <ul class="dropdown-menu">
+                {% comment %} <li><a class="dropdown-item" href="{% url 'account:mrr_create' %}">Add MRR</a></li>
+                <li><a class="dropdown-item" href="{% url 'account:mrr_list' %}">MRR List</a></li> {% endcomment %}
+              </ul>
+
+            <!-- Multi-level dropdown: Land Measure -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">Land & Landlord</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'land:landlord_list' %}">LLord List</a></li>
+                <li><a class="dropdown-item" href="{% url 'land:land_measure_list' %}">Land Measure List</a></li>
+              </ul>
+            </li>
+
+            <!-- Multi-level dropdown: Head & Subhead -->
+            <li class="dropdown-submenu">
+              <a class="dropdown-item dropdown-toggle" href="#">Head & Subhead</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'account:head_create' %}">Add Head</a></li>
+                <li><a class="dropdown-item" href="{% url 'account:subhead_add' %}">Add SubHead</a></li>
+              </ul>
+            </li>
+
+          </ul>
+        </li>
+
+        <!-- ================= OTHER MENU ================= -->
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Contract Seed Growers</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'seed_growers:grower_list' %}">Seed Growers List</a></li>
+            <li><a class="dropdown-item" href="{% url 'seed_growers:seed_grower_report' %}">Seed Grower Report</a></li>
+          </ul>
+        </li>
+        
+        <!-- ================= SBC MENU ================= -->
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Seed Buyer Company-SBC</a>
+          <ul class="dropdown-menu">
+            <li>
+              <a class="dropdown-item" href="{% url 'seedbuyer:seed_buyer_company_list' %}">Seed Buyer List</a>
+            </li>
+          </ul>
+        </li>
+        
+
+        <!-- ================= WEBCAME MENU ================= -->
+        
+
+      </ul>
+
+      <!-- Login/Logout button -->
+       <div class="topbar" style="color:white;">
+            Company: {{ current_company }} |
+            Financial Year: {{ current_byear }}  
+        </div>
+        <div class="topbar" style="color:white;">
+          {% if request.user.is_authenticated %}
+              | User: {{ user.username }}                
+              <a class="btn btn-outline-light ms-2" href="{% url 'account:dashboard' %}">Dashboard</a>
+              <a class="btn btn-outline-light ms-2" href="{% url 'account:user_logout' %}">Logout</a>
+          {% else %}
+              <a class="btn btn-outline-light ms-2" href="{% url 'account:user_login' %}">Login</a>
+          {% endif %}
+          </div>
+    </div>
+  </div>
+</nav>
+
+<div class="container mt-4">
+    {% block content %}{% endblock %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  // Multi-level dropdown click toggle
+  document.querySelectorAll('.dropdown-submenu .dropdown-toggle').forEach(function(element) {
+      element.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          let submenu = this.nextElementSibling;
+          submenu.classList.toggle("show");
+
+          // Close other open submenus
+          let siblings = this.parentElement.parentElement.querySelectorAll('.dropdown-menu.show');
+          siblings.forEach(el => { if(el !== submenu) el.classList.remove('show'); });
+      });
+  });
+});
+</script>
+
+</body>
+</html>

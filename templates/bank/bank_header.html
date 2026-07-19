@@ -1,0 +1,17 @@
+
+{% block content %}
+{% if profile %}
+  <h1>Welcome, {{ profile.user }}</h1>
+{% endif %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'bank:bank_list' %}" class="btn btn-outline-primary me-2 mb-2">BanksList</a>
+    <a href="{% url 'bank:cheque_generate' %}" class="btn btn-outline-primary me-2 mb-2">cheque_generate</a>    
+    <a href="{% url 'bank:cheque_list' %}" class="btn btn-outline-primary me-2 mb-2">Cheque List</a>
+    <a href="{% url 'bank:cheque_create' %}" class="btn btn-outline-primary me-2 mb-2">cheque_create</a>
+    <a href="{% url 'bank:cheque_statistics' %}" class="btn btn-outline-primary me-2 mb-2">Cheque Statistics</a>
+    <a href="{% url 'bank:cheque_export' %}" class="btn btn-outline-primary me-2 mb-2">Cheque Export</a>
+    <a href="{% url 'bank:pro_bank_dashboard' %}" class="btn btn-outline-primary me-2 mb-2">pro_bank_dashboard</a>
+    <a href="{% url 'bank:transaction_list' %}" class="btn btn-outline-primary me-2 mb-2">Transactions</a>
+    <a href="{% url 'bank:transaction_create' %}" class="btn btn-outline-primary me-2 mb-2">Add Transaction</a>
+</div>
+{% endblock %}

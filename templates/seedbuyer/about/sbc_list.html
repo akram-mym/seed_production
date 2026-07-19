@@ -2,16 +2,14 @@
 {% load static %}
 
 {% block content %}
-<!-- Include header info -->
 {% include "seedbuyer/header_sbc.html" %}
-
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
 <div class="container mt-4">
     <h3 class="mb-3">Seed Buyer Company List</h3>
 
-    <!-- Search Form -->
+    <!-- Search -->
     <form method="get" class="mb-3 d-flex" style="max-width: 400px;">
         <input type="text" name="q" value="{{ search }}" class="form-control me-2" placeholder="Search by last name...">
         <button type="submit" class="btn btn-primary">Search</button>
@@ -27,7 +25,7 @@
                 <th>Address</th>
                 <th>Mobile</th>
                 <th>Category</th>
-                <th style="width: 100px;">Action</th>
+                
             </tr>
         </thead>
         <tbody>
@@ -39,17 +37,7 @@
                 <td class="Address">{{ grower.Address }}</td>
                 <td class="LMobile">{{ grower.LMobile }}</td>
                 <td class="Category">{{ grower.category|default:"-" }}</td>
-                <td>
-                    <a href="javascript:void(0);" class="btn btn-sm btn-primary edit-btn"
-                       data-llordid="{{ grower.LLordID }}"
-                       data-lname="{{ grower.LName }}"
-                       data-fname="{{ grower.FName }}"
-                       data-address="{{ grower.Address }}"
-                       data-lmobile="{{ grower.LMobile }}"
-                       data-category="{{ grower.category.id|default:'' }}">
-                        Edit
-                    </a>
-                </td>
+                
             </tr>
         {% empty %}
             <tr>
@@ -61,14 +49,14 @@
 
     <!-- Pagination -->
     {% if seed_buyers.has_other_pages %}
-    <nav aria-label="Page navigation">
+    <nav>
         <ul class="pagination justify-content-center">
             {% if seed_buyers.has_previous %}
-            <li class="page-item">
-                <a class="page-link" href="?q={{ search }}&page={{ seed_buyers.previous_page_number }}">Previous</a>
-            </li>
+                <li class="page-item">
+                    <a class="page-link" href="?q={{ search }}&page={{ seed_buyers.previous_page_number }}">Previous</a>
+                </li>
             {% else %}
-            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                <li class="page-item disabled"><span class="page-link">Previous</span></li>
             {% endif %}
 
             {% for num in seed_buyers.paginator.page_range %}
@@ -80,59 +68,65 @@
             {% endfor %}
 
             {% if seed_buyers.has_next %}
-            <li class="page-item">
-                <a class="page-link" href="?q={{ search }}&page={{ seed_buyers.next_page_number }}">Next</a>
-            </li>
+                <li class="page-item">
+                    <a class="page-link" href="?q={{ search }}&page={{ seed_buyers.next_page_number }}">Next</a>
+                </li>
             {% else %}
-            <li class="page-item disabled"><span class="page-link">Next</span></li>
+                <li class="page-item disabled"><span class="page-link">Next</span></li>
             {% endif %}
         </ul>
     </nav>
     {% endif %}
 </div>
 
-<!-- Edit Modal -->
-<div class="modal fade" id="growerEditModal" tabindex="-1" aria-labelledby="growerEditModalLabel" aria-hidden="true">
+<!-- Modal -->
+<div class="modal fade" id="growerEditModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="growerEditModalLabel">Edit Seed Buyer Company</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h5 class="modal-title">Edit Seed Buyer Company</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
+
       <form id="growerEditForm">
+        {% csrf_token %}
         <div class="modal-body">
           <div id="modalAlert" class="alert alert-danger d-none"></div>
 
           <input type="hidden" id="modal_LLordID" name="LLordID">
 
           <div class="mb-3">
-            <label for="modal_LName" class="form-label">Last Name</label>
+            <label class="form-label">Last Name</label>
             <input type="text" class="form-control" id="modal_LName" name="LName" required>
           </div>
 
           <div class="mb-3">
-            <label for="modal_FName" class="form-label">First Name</label>
-            <input type="text" class="form-control" id="modal_FName" name="FName" required>
+            <label class="form-label">First Name</label>
+            <input type="text" class="form-control" id="modal_FName" name="FName">
           </div>
 
           <div class="mb-3">
-            <label for="modal_Address" class="form-label">Address</label>
+            <label class="form-label">Address</label>
             <input type="text" class="form-control" id="modal_Address" name="Address">
           </div>
 
           <div class="mb-3">
-            <label for="modal_LMobile" class="form-label">Mobile</label>
+            <label class="form-label">Mobile</label>
             <input type="text" class="form-control" id="modal_LMobile" name="LMobile">
           </div>
 
           <div class="mb-3">
-            <label for="modal_category" class="form-label">Category</label>
-            <select class="form-select" id="modal_category" name="category_id" required>
-              <option value="">Select Category</option>
-              <option value="8" selected>Seed Buyer Company</option>
+            <label class="form-label">Category</label>
+            <select class="form-select" id="modal_category" name="category_id">
+                <option value="">Select Category</option>
+                {% for cat in categories %}
+                    <option value="{{ cat.id }}">{{ cat.catagory }}</option>
+                {% endfor %}
             </select>
-          </div>
         </div>
+
+        </div>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Changes</button>
@@ -142,57 +136,107 @@
   </div>
 </div>
 
-<!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const modal = new bootstrap.Modal(document.getElementById('growerEditModal'));
 
-    // Open modal
+    console.log("JS Loaded ✅");
+
+    const modalEl = document.getElementById('growerEditModal');
+    const modal = new bootstrap.Modal(modalEl);
+    const form = document.getElementById('growerEditForm');
+
+    // ✅ Open modal
     document.querySelectorAll('.edit-btn').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
-            document.getElementById('modal_LLordID').value = this.dataset.llordid;
-            document.getElementById('modal_LName').value = this.dataset.lname;
-            document.getElementById('modal_FName').value = this.dataset.fname;
-            document.getElementById('modal_Address').value = this.dataset.address;
-            document.getElementById('modal_LMobile').value = this.dataset.lmobile;
+
+            document.getElementById('modal_LLordID').value = this.dataset.llordid || '';
+            document.getElementById('modal_LName').value = this.dataset.lname || '';
+            document.getElementById('modal_FName').value = this.dataset.fname || '';
+            document.getElementById('modal_Address').value = this.dataset.address || '';
+            document.getElementById('modal_LMobile').value = this.dataset.lmobile || '';
             document.getElementById('modal_category').value = this.dataset.category || '';
+
             document.getElementById('modalAlert').classList.add('d-none');
+
             modal.show();
         });
     });
 
-    // AJAX submit
-    document.getElementById('growerEditForm').addEventListener('submit', function(e){
+    // ✅ Force button to trigger submit (fix if submit not firing)
+    document.querySelector('#growerEditForm button[type="submit"]').addEventListener('click', function(e){
         e.preventDefault();
-        const formData = new FormData(this);
+        form.dispatchEvent(new Event('submit', {cancelable: true}));
+    });
+
+    // ✅ AJAX submit
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+
+        console.log("🔥 Form submitted");
+
+        const formData = new FormData(form);
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
         fetch("{% url 'seedbuyer:sbc_edit_ajax' %}", {
             method: "POST",
-            headers: {"X-CSRFToken": formData.get('csrfmiddlewaretoken')},
+            headers: {
+                "X-CSRFToken": csrfToken
+            },
             body: formData
         })
-        .then(resp => resp.json())
+        .then(response => {
+            console.log("✅ Response received", response.status);
+            return response.json();
+        })
         .then(data => {
+            console.log("✅ Data:", data);
+
             if(data.success){
-                const row = document.getElementById(`row-${data.updated_grower.LLordID}`);
-                row.querySelector('.LName').textContent = data.updated_grower.LName;
-                row.querySelector('.FName').textContent = data.updated_grower.FName;
-                row.querySelector('.Address').textContent = data.updated_grower.Address;
-                row.querySelector('.LMobile').textContent = data.updated_grower.LMobile;
-                const catCell = row.querySelector('.Category');
-                catCell.dataset.categoryId = data.updated_grower.category_id || '';
-                catCell.textContent = data.updated_grower.category_name || '-';
+                alert("Updated successfully!");
+
+                // ✅ Update row without reload
+                const g = data.updated_grower;
+                const row = document.getElementById(`row-${g.LLordID}`);
+
+                if(row){
+                    row.querySelector('.LName').textContent = g.LName;
+                    row.querySelector('.FName').textContent = g.FName;
+                    row.querySelector('.Address').textContent = g.Address;
+                    row.querySelector('.LMobile').textContent = g.LMobile;
+                    row.querySelector('.Category').textContent = g.category_name || '-';
+
+                    // update dataset
+                    const btn = row.querySelector('.edit-btn');
+                    btn.dataset.lname = g.LName;
+                    btn.dataset.fname = g.FName;
+                    btn.dataset.address = g.Address;
+                    btn.dataset.lmobile = g.LMobile;
+                    btn.dataset.category = g.category_id || '';
+                }
+
                 modal.hide();
+                form.reset();
+
             } else {
-                const alertDiv = document.getElementById('modalAlert');
-                alertDiv.textContent = data.error || "Unknown error!";
-                alertDiv.classList.remove('d-none');
+                showError(data.error || "Unknown error!");
             }
         })
-        .catch(err => console.error(err));
+        .catch(error => {
+            console.error("❌ Fetch error:", error);
+            showError("Server error. Check console.");
+        });
     });
+
+    function showError(msg){
+        const alertBox = document.getElementById('modalAlert');
+        alertBox.textContent = msg;
+        alertBox.classList.remove('d-none');
+    }
+
 });
 </script>
 

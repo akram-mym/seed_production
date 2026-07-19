@@ -1,0 +1,15 @@
+{% extends 'common_code/account_base.html' %} 
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if profile %}
+  <h1>Welcome, {{ profile.user }}</h1>
+{% endif %}
+<div class="d-flex flex-wrap mb-3">
+    <a href="{% url 'invoice:dashboard' %}" class="btn btn-outline-primary me-2 mb-2">Invoice Dashboard</a>
+    <a href="{% url 'invoice:invoice_list' %}" class="btn btn-outline-primary me-2 mb-2">Invoice List</a>
+    <a href="{% url 'invoice:invoice_add' %}" class="btn btn-outline-primary me-2 mb-2">Invoice Add</a>
+    <a href="{% url 'invoice:product_invoice_add' %}" class="btn btn-outline-primary me-2 mb-2">Product Invoice Add</a>
+    
+    
+</div>
+{% endblock %}

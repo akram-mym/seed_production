@@ -1,0 +1,47 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<!-- Include header info -->
+{% include "seedbuyer/header_sbc.html" %}
+
+<div class="container mt-4">
+
+    <!-- Buyer Info Card -->
+    <div class="card mx-auto mb-4" style="max-width: 500px;">
+        <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Buyer Details</h5>
+            <button type="button" class="btn-close btn-close-white" onclick="window.history.back()"></button>
+        </div>
+        <div class="card-body text-center">
+            {% if buyer.photo %}
+                <img src="{{ buyer.photo.url }}" alt="Buyer Image"
+                     class="rounded-circle mb-3"
+                     style="width:120px; height:120px; object-fit:cover;">
+            {% else %}
+                <img src="{% static 'default_user.png' %}" alt="No Image"
+                     class="rounded-circle mb-3"
+                     style="width:100px; height:100px; object-fit:cover;">
+            {% endif %}
+
+            <table class="table table-borderless text-start mx-auto" style="max-width: 400px;">
+                <tr><th>Buyer ID:</th><td>{{ buyer.LLordID|slice:'-4:'|default:"-" }}</td></tr>
+                <tr><th>Full Name:</th><td>{{ buyer.FName|default:"-" }}</td></tr>
+                <tr><th>Company Name:</th><td>{{ buyer.LName|default:"-" }}</td></tr>
+                <tr><th>Mobile:</th><td>{{ buyer.LMobile|default:"-" }}</td></tr>                
+                <tr><th>Address:</th><td>{{ buyer.Address|default:"-" }}</td></tr>
+                {% for bill in bills %}     
+                <tr><th>Last Bill Date & Bill:</th><td>{{last_bill_date}} ({{last_bill_credit}} Tk.)</td></tr>           
+                <tr><th>Total Bill:</th><td class="text-danger">{{ grand_totals.total_debt|default:"-" }}</td></tr>
+                <tr><th>Total Paid:</th><td class="text-success">{{ grand_totals.total_credit|default:"-" }}</td></tr>
+                <tr><th>Total Due:</th><td class="text-danger">{{ grand_total_due|default:"-" }}</td></tr>
+                <tr><th>Paid:</th><td class="text-primary">{{ grand_totals.credit_percentage|floatformat:2|default:"-" }}%</td></tr>                         
+                {% endfor %}
+
+            </table>
+        </div>
+    </div>
+
+    
+</div>
+{% endblock %}

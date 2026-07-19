@@ -1,0 +1,231 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Messages Section with Better Styling -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
+                <i class="fas {% if message.tags == 'success' %}fa-check-circle{% elif message.tags == 'error' %}fa-exclamation-circle{% elif message.tags == 'warning' %}fa-exclamation-triangle{% else %}fa-info-circle{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card shadow-lg border-0 rounded-3">
+        <!-- Card Header with Gradient Background -->
+        <div class="card-header bg-gradient-primary text-white py-3 rounded-top">
+            <div class="d-flex align-items-center">
+                <i class="fas {% if expense %}fa-edit{% else %}fa-plus-circle{% endif %} fa-lg me-2"></i>
+                <h5 class="mb-0 fw-bold">
+                    {% if expense %}
+                        Edit Basic Office Expense
+                    {% else %}
+                        Add New Basic Office Expense
+                    {% endif %}
+                </h5>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <!-- Sub Head Field -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">
+                        <i class="fas fa-tag me-1 text-primary"></i> Sub Head
+                        <span class="text-muted fw-normal">(Select expense category)</span>
+                    </label>
+                    {{ form.subhead }}
+                    {% if form.subhead.errors %}
+                        <div class="invalid-feedback d-block mt-1">
+                            {% for error in form.subhead.errors %}
+                                <i class="fas fa-exclamation-circle me-1"></i>{{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <small class="text-muted">Choose the appropriate category for this expense</small>
+                </div>
+
+                <!-- Amount Field -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">
+                        <i class="fas fa-dollar-sign me-1 text-primary"></i> Amount
+                        <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">                       
+                        {{ form.amount }}
+                    </div>
+                    {% if form.amount.errors %}
+                        <div class="invalid-feedback d-block mt-1">
+                            {% for error in form.amount.errors %}
+                                <i class="fas fa-exclamation-circle me-1"></i>{{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <small class="text-muted">Enter the expense amount (positive number only)</small>
+                </div>
+
+                <!-- Remarks Field -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">
+                        <i class="fas fa-comment me-1 text-primary"></i> Remarks
+                    </label>
+                    {{ form.remarks }}
+                    {% if form.remarks.errors %}
+                        <div class="invalid-feedback d-block mt-1">
+                            {% for error in form.remarks.errors %}
+                                <i class="fas fa-exclamation-circle me-1"></i>{{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <small class="text-muted">Add any additional notes or description (optional)</small>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                    <div>
+                        <button type="submit" class="btn btn-success px-4">
+                            <i class="fas fa-save me-2"></i>
+                            {% if expense %}Update{% else %}Save{% endif %}
+                        </button>
+                        <a href="{% url 'account:basic_expense_list' %}" class="btn btn-outline-secondary ms-2 px-4">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                    {% if expense %}
+                        <div class="text-muted small">
+                            <i class="fas fa-clock me-1"></i> Last updated: {{ expense.updated_at|date:"F j, Y, g:i a" }}
+                        </div>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Custom CSS for better styling -->
+<style>
+    /* Gradient Header */
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    /* Form Field Styling */
+    form input:not([type="checkbox"]):not([type="radio"]),
+    form select,
+    form textarea {
+        width: 100%;
+        padding: 0.625rem 0.875rem;
+        border: 1px solid #dee2e6;
+        border-radius: 0.5rem;
+        transition: all 0.2s ease-in-out;
+        background-color: #fff;
+    }
+    
+    form input:focus,
+    form select:focus,
+    form textarea:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.15);
+        outline: none;
+    }
+    
+    /* Invalid Field Styling */
+    form input.is-invalid,
+    form select.is-invalid,
+    form textarea.is-invalid {
+        border-color: #dc3545;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linecap='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23dc3545' stroke='none'/%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right 0.625rem center;
+        background-size: 1rem;
+    }
+    
+    /* Card Animation */
+    .card {
+        transition: transform 0.2s ease-in-out;
+    }
+    
+    .card:hover {
+        transform: translateY(-2px);
+    }
+    
+    /* Button Hover Effects */
+    .btn-success {
+        transition: all 0.2s ease;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    /* Alert Styling */
+    .alert {
+        border-left: 4px solid;
+        animation: slideIn 0.3s ease-out;
+    }
+    
+    .alert-success {
+        border-left-color: #28a745;
+    }
+    
+    .alert-error, .alert-danger {
+        border-left-color: #dc3545;
+    }
+    
+    .alert-warning {
+        border-left-color: #ffc107;
+    }
+    
+    .alert-info {
+        border-left-color: #17a2b8;
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    /* Responsive Adjustments */
+    @media (max-width: 768px) {
+        .card-body {
+            padding: 1.5rem !important;
+        }
+        
+        .d-flex.justify-content-between {
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .d-flex.justify-content-between > div:first-child {
+            width: 100%;
+        }
+        
+        .btn {
+            width: 100%;
+            margin: 0.25rem 0;
+        }
+        
+        .ms-2 {
+            margin-left: 0 !important;
+        }
+    }
+</style>
+
+<!-- Add FontAwesome if not already included -->
+{% block extra_head %}
+{{ block.super }}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% endblock %}
+{% endblock %}

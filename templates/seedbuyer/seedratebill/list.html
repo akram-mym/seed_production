@@ -1,0 +1,98 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">SeedRate Bill List</h5>
+            <a href="{% url 'seedbuyer:sbc_seed_rate_bill_create' %}" class="btn btn-success btn-sm">Add New Bill</a>
+        </div>
+
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Bill No</th>
+                            <th>Seed Buyer</th>
+                            <th>Seed Type</th>
+                            <th>Seed in Kg</th>
+                            <th>Rate</th>
+                            <th>Total Bill</th>
+                            <th>Image</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bill in bills %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ bill.bill_no|slice:'-4:' }}</td>
+                            <td>{{ bill.cc_ID }}</td>
+                            <td>
+                                {% if bill.seed_production %}
+                                    {{ bill.seed_production.seed_type }}
+                                {% else %}
+                                    {{ bill.seed_type }}
+                                {% endif %}
+                            </td>
+                            <td class="text-end">{{ bill.seed_amount }}</td>
+                            <td class="text-end">{{ bill.seed_rate }}</td>
+                            <td class="text-end">{{ bill.seed_bill }}</td>
+                            <td>
+                                {% if bill.image %}
+                                    <img src="{{ bill.image.url }}" alt="Bill Image" style="max-height:50px; border-radius:5px;">
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if bill.bill_no %}
+                                <a href="{% url 'seedbuyer:sbc_seed_rate_bill_detail' bill.bill_no %}" class="btn btn-info btn-sm">View</a>
+                                <a href="{% url 'seedbuyer:sbc_seed_rate_bill_update' bill.bill_no %}" class="btn btn-warning btn-sm">Edit</a>
+                                <a href="{% url 'seedbuyer:sbc_seed_rate_bill_delete' bill.bill_no %}" class="btn btn-danger btn-sm">Delete</a>
+                                {% endif %}                               
+
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">No seed bills found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-top border-3 fw-bold">
+                            <td colspan="4" class="text-end">Grand Total</td>
+                            <td class="text-end">{{ total_seed|floatformat:2 }}</td>
+                            <td class="text-end">{{ avg_rate|floatformat:2 }}</td>
+                            <td class="text-end">{{ total_amount|floatformat:2 }}</td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Optional: DataTables for search, sort, pagination -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script>
+$(document).ready(function() {
+    $('table').DataTable({
+        "order": [[1, "desc"]], // Sort by Bill No descending
+        "pageLength": 10
+    });
+});
+</script>
+
+{% endblock %}

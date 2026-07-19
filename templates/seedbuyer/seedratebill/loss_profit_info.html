@@ -1,0 +1,190 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+
+
+<div class="container mt-4">
+
+    <h4 class="mb-4">📊 Seed Loss / Profit Report</h4>
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-3">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 bg-light">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Seed Production (kg)</h6>
+                    <h4 class="fw-bold">{{ total_seed_info|floatformat:2 }}</h4>
+                    <small class="text-muted">Rate: {{ total_rate_info|floatformat:2 }}</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 bg-light">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Total Sold Seed (kg)</h6>
+                    <h4 class="fw-bold">{{ total_seed|floatformat:2 }}</h4>
+                    <small class="text-muted">Sale Rate: {{ avg_rate|floatformat:2 }}</small>
+                </div>
+            </div>
+        </div>          
+
+        
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 bg-light">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Unsale Seed (kg)</h6>
+                    <h4 class="fw-bold">{{ unsale_seed|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- Profit Loss Summary -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-secondary text-white">
+            <h6 class="mb-0">Profit / Loss Summary</h6>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row text-center">
+
+                <div class="col-md-4">
+                    <h6 class="text-muted">(A)Seed Sale Price</h6>
+                    <h4 class="fw-bold text-danger">
+                        {{ total_amount|floatformat:2 }}</h4>
+                        <small class="text-muted">Sale Rate: {{ avg_rate|floatformat:2 }}</small>
+                    
+                </div>
+
+                <div class="col-md-4">
+                    <h6 class="text-muted">(B)Seed Production Value</h6>
+                    <h4 class="fw-bold text-success">
+                        {{ total_price_info|floatformat:2 }}</h4>
+                        <small class="text-muted">Rate: {{ total_rate_info|floatformat:2 }}</small>
+                </div>
+                <div class="col-md-4">
+                    <h6 class="text-muted">(C)Basic Expenses + Interest</h6>
+                    <h4 class="fw-bold text-success">
+                        {{ total_basic_expenses|floatformat:2 }}</h4>
+                    <small class="text-muted">Rate: {{ avg_basic_expenses_interest|floatformat:2 }}(Total Production Rate:{{ total_purchase_cost_rate|floatformat:2 }})</small>
+                </div>
+                
+
+                <div class="col-md-4">
+                    <h6 class="text-muted">Total Net Profit / Loss</h6>
+
+                    {% with total_price_info|floatformat:2 as prod %}
+                    {% endwith %}
+
+                    <h4 class="fw-bold">{{ profit_loss|floatformat:2 }}</h4>
+                    {% if profit_loss >= 0 %}
+                        <small class="text-success">Profit Rate: {{ P_L_rate|floatformat:2 }}</small>
+                    {% else %}
+                        <small class="text-danger">Loss Rate: {{ P_L_rate|floatformat:2 }}</small>
+                    {% endif %}
+                    <br>
+                    <small class="text-muted">(D=A-(B+C))</small>
+
+                </div>
+                <div class="col-md-4">
+                    <h6 class="text-muted">Business Percetage</h6>
+                    <h4 class="fw-bold">
+                    {% if business_percntage >= 0 %}
+                        <small class="text-success">Profit Percentage: {{ business_percntage|floatformat:2 }}%</small>
+                    {% else %}
+                        <small class="text-danger">Loss Percentage: {{ business_percntage|floatformat:2 }}%</small>
+                    {% endif %}
+                    
+                    </h4>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- Bills Table -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white">
+            <h6 class="mb-0">Recent Seed Sale Bills</h6>
+        </div>
+
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Bill No</th>
+                            <th>Seed Buyer</th>
+                            <th>Seed Type</th>
+                            <th class="text-end">Amount Kg</th>
+                            <th class="text-end">Rate</th>
+                            <th class="text-end">Total Bill</th>
+                            
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for bill in bills %}
+                        <tr>
+
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ bill.bill_no | slice:'-4:'}}</td>
+                            <td>{{ bill.cc_ID }}</td>
+
+                            <td>
+                                {% if bill.seed_production %}
+                                    {{ bill.seed_production.seed_type }}
+                                {% else %}
+                                    {{ bill.seed_type }}
+                                {% endif %}
+                            </td>
+
+                            <td class="text-end">{{ bill.seed_amount }}</td>
+                            <td class="text-end">{{ bill.seed_rate }}</td>
+                            <td class="text-end">{{ bill.seed_bill }}</td>
+                            {% comment %} <td class="text-end">
+                                {{ bill.seed_amount|floatformat:2 }} × {{ total_purchase_cost_rate|floatformat:2 }} =
+                                {% widthratio bill.seed_amount total_purchase_cost_rate 1 as result %}
+                                {{ result|floatformat:2 }}
+                            </td> {% endcomment %}
+
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">
+                                No seed bills found
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                    <tfoot class="table-secondary fw-bold">
+                        <tr>
+                            <td colspan="4" class="text-end">Total</td>
+                            <td class="text-end">{{ total_seed|floatformat:2 }}</td>
+                            <td class="text-end">{{ avg_rate|floatformat:2 }}</td>
+                            <td class="text-end">{{ total_amount|floatformat:2 }}</td>
+                        </tr>
+                    </tfoot>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,8 +1,10 @@
 from multiprocessing.heap import Heap
+from tkinter import Image
+from urllib import request
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import BlockName, Byear,  Head
+from .models import BasicExpanseOffice, BlockName, Byear, Company,  Head,CommonExpense
 from .models import UserProfile,  Employee_Info
 
 from django import forms
@@ -168,9 +170,11 @@ from .models import Byear
 class ByearForm(ComIDModelForm):
     class Meta:
         model = Byear
-        fields = ['byear']  # 'com_id' removed
+        fields = ['byear', 'current_status']  # 'com_id' removed
+        
         widgets = {
             'byear': forms.TextInput(attrs={'class': 'form-control','placeholder': 'eg. 2021-22'}),
+            'current_status': forms.Select(attrs={'class': 'form-control'}),
         }
 
 
@@ -180,19 +184,21 @@ class ByearForm(ComIDModelForm):
 class EmployeeInfoForm(ComIDModelForm):
     class Meta:
         model = Employee_Info
-        fields = [            
-            'em_Name','em_Mobile','em_Salary','em_Email','em_Birth_Date',
-            'em_Join_Date','em_Desin','em_Dept'
+        fields = [
+            'em_Name', 'em_Mobile', 'em_Salary', 'em_Email',
+            'em_Birth_Date', 'em_Join_Date',
+            'em_Desin', 'em_Dept', 'em_photo'
         ]
-        widgets = {           
-            'em_Name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Employee Name'}),
-            'em_Mobile': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Mobile Number'}),
-            'em_Salary': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Salary'}),
-            'em_Email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email'}),
+        widgets = {
+            'em_Name': forms.TextInput(attrs={'class': 'form-control'}),
+            'em_Mobile': forms.TextInput(attrs={'class': 'form-control'}),
+            'em_Salary': forms.TextInput(attrs={'class': 'form-control'}),
+            'em_Email': forms.EmailInput(attrs={'class': 'form-control'}),
             'em_Birth_Date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'em_Join_Date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'em_Desin': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Designation'}),
-            'em_Dept': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Department'}),
+            'em_Desin': forms.TextInput(attrs={'class': 'form-control'}),
+            'em_Dept': forms.TextInput(attrs={'class': 'form-control'}),
+            'em_photo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -202,13 +208,8 @@ class EmployeeInfoForm(ComIDModelForm):
     def save(self, commit=True):
         instance = super().save(commit=False)
 
-        # Assign company ID as string
         if self.user and not instance.com_id:
-            # If com_id in user.profile is a Company object:
-            if hasattr(self.user.profile.com_id, 'com_id'):
-                instance.com_id = self.user.profile.com_id.com_id
-            else:
-                instance.com_id = self.user.profile.com_id
+            instance.com_id = self.user.profile.com_id
 
         if commit:
             instance.save()
@@ -222,55 +223,108 @@ class EmployeeInfoForm(ComIDModelForm):
 # account/forms.py
 
 from django import forms
+from django.contrib.auth.models import User
 from .models import UserProfile, Employee_Info
 
+# ---------- User Creation Form ----------
+# class UserForm(UserCreationForm):
+#     # If you want to customize the form further
+#     class Meta:
+#         model = User
+#         fields = ['username', 'email', 'first_name', 'last_name', 'password1', 'password2']
+        
+#     def __init__(self, *args, **kwargs):
+#         super().__init__(*args, **kwargs)
+#         # Add Bootstrap classes to form fields
+#         for field_name, field in self.fields.items():
+#             field.widget.attrs.update({'class': 'form-control'})
+#             if field_name == 'password1' or field_name == 'password2':
+#                 field.widget.attrs.update({
+#                     'class': 'form-control password-field',
+#                     'autocomplete': 'new-password'
+#                 })
+
+from django import forms
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+
+class UserForm(forms.ModelForm):
+    password1 = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        min_length=8
+    )
+    password2 = forms.CharField(
+        label="Confirm Password",
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        min_length=8
+    )
+    
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+        }
+    
+    def clean_password2(self):
+        password1 = self.cleaned_data.get('password1')
+        password2 = self.cleaned_data.get('password2')
+        
+        if password1 and password2 and password1 != password2:
+            raise ValidationError("Passwords do not match")
+        
+        return password2
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data['password1'])
+        if commit:
+            user.save()
+        return user
 
 
-
-class UserProfileForm(ComIDModelForm):
+# ---------- UserProfile Form ----------
+class UserProfileForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ['user', 'login_emp', 'blockid', 'byear']
-        widgets = {
-            'user': forms.Select(attrs={'class': 'form-control'}),
-            'login_emp': forms.Select(attrs={'class': 'form-control'}),
-            'blockid': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Block ID'}),
-            'byear': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Business Year'}),
-        }
+        fields = ['login_emp', 'blockid', 'app_page','role','byear','per_decimal']
+        exclude = ['com_id']
+
 
     def __init__(self, *args, **kwargs):
-        # 🔹 safely get logged-in user
-        self.request_user = kwargs.pop('user', None)
+        logged_user = kwargs.pop('user', None)  # 👈 user ধরছি
         super().__init__(*args, **kwargs)
+        
+        for field_name, field in self.fields.items():
+            if field_name not in ['app_page', 'per_decimal']:
+                field.widget.attrs.update({'class': 'form-select'})
+            else:
+                field.widget.attrs.update({'class': 'form-control'})
 
-        # 🔹 Show username in dropdown
-        if 'user' in self.fields:
-            self.fields['user'].label_from_instance = lambda obj: obj.username
+        # Filter login_emp to exclude already assigned employees
+        used_login_emp_ids = set(UserProfile.objects.exclude(login_emp=None).values_list('login_emp_id', flat=True))
+        available_emps = Employee_Info.objects.exclude(em_Id__in=used_login_emp_ids)
+        self.fields['login_emp'].queryset = available_emps
+        self.fields['login_emp'].label = 'Login Employee'
+        self.fields['login_emp'].empty_label = "Select Employee"
+        # Optional: Customize how employees display in dropdown
+        self.fields['login_emp'].label_from_instance = (
+            lambda obj: f"{obj.em_Id} - {obj.employee_name}"
+        )
+        
+        # Labels
+        self.fields['per_decimal'].label = 'Decimal Rate'
+        self.fields['blockid'].label = 'Block Name'
+        self.fields['blockid'].empty_label = "Select Block"
+        self.fields['blockid'].label_from_instance = (
+            lambda obj: f"{obj.b_id} - {obj.b_name}"
+        )
+        self.fields['byear'].label = 'Business Year'
 
-        # 🔹 Show employee name + ID in login_emp
-        if 'login_emp' in self.fields:
-            self.fields['login_emp'].queryset = Employee_Info.objects.all()
-            self.fields['login_emp'].label_from_instance = lambda obj: f"{obj.em_Name} ({obj.em_Id})"
-
-        # 🔒 Edit mode → lock user field
-        if self.instance and self.instance.pk:
-            if 'user' in self.fields:
-                self.fields['user'].disabled = True
-
-    def save(self, commit=True):
-        profile = super().save(commit=False)
-
-        # 🔹 Auto assign logged-in user on add
-        if self.request_user and not self.instance.pk:
-            profile.user = self.request_user
-
-        # 🔒 Ensure user cannot change on edit
-        if self.instance.pk:
-            profile.user = self.instance.user
-
-        if commit:
-            profile.save()
-        return profile
 
 
 
@@ -278,28 +332,61 @@ from django import forms
 from django.contrib.auth.models import User
 from .models import UserProfile
 
+# forms.py
+from django import forms
+from django.contrib.auth.models import User
+from .models import UserProfile
+
 class UserUpdateForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'email']
+        fields = ['username', 'email', 'first_name', 'last_name']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+        }
 
-
-class UserProfileForm(forms.ModelForm):
+class UserProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ['login_emp', 'blockid', 'app_page', 'byear','per_decimal']
+        fields = ['login_emp', 'blockid', 'app_page','role','byear','per_decimal']
+        widgets = {
+            'app_page': forms.TextInput(attrs={'class': 'form-control'}),
+            'per_decimal': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'step': '0.01'
+            }),
+            'login_emp': forms.TextInput(attrs={  # Change to TextInput for read-only
+                'class': 'form-control',
+                
+                
+            }),
+            
+        }
+    
     def __init__(self, *args, **kwargs):
-        # user keyword argument বের করুন
-        self.user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        
+        # Make login_emp field read-only and display current value
+        if self.instance and self.instance.login_emp:
+            # Display the employee info as a string (you might want to customize this)
+            employee_info = str(self.instance.login_emp)
+            self.fields['login_emp'].widget.attrs.update({
+                'value': employee_info,
+                'class': 'form-control bg-light',
+                'readonly': True,
+                'disabled': False,
+            })
+        
+        # For other dropdown fields
+        for field_name in ['login_emp','blockid', 'byear']:
+            self.fields[field_name].widget.attrs.update({'class': 'form-select'})
+        
+        # Optionally, you can also hide the field completely if needed
+        # self.fields.pop('login_emp')
 
-        # যদি user থাকে, কিছু initial সেট করতে পারেন
-        if self.user:
-            self.fields['per_decimal'].initial = self.user.profile.per_decimal
-            self.fields['blockid'].initial = self.user.profile.blockid
-            self.fields['byear'].initial = self.user.profile.byear
-        
-        
 
 #======================
 # Land lord form
@@ -317,12 +404,13 @@ class LandlordForm(ComIDModelForm):
     )
     class Meta:
         model = Landlord
-        fields = ['category','LName','FName','Address','LMobile','photo']
+        fields = ['category','LName','FName','Address','LMobile','status','photo']
         widgets = {
             'LName': forms.TextInput(attrs={'class': 'form-control'}),
             'FName': forms.TextInput(attrs={'class': 'form-control'}),
             'Address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'LMobile': forms.TextInput(attrs={'class': 'form-control'}),
+            'status': forms.Select(attrs={'class': 'form-control'}),
             'photo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
@@ -395,12 +483,354 @@ class SubHeadForm(forms.ModelForm):
             self.fields['head_code'].queryset = self.fields['head_code'].queryset.filter(com_id=com_id)
 
 
+from django import forms
+from .models import CommonExpense
+from django.forms.widgets import SelectDateWidget
 
-# class CurrentBlockForm(forms.ModelForm):
+class CommonExpenseForm(forms.ModelForm):
+    class Meta:
+        model = CommonExpense
+        fields = ['head', 'subhead', 'b_id', 'expense_date', 'amount', 'remarks', 'invoice_img']
+        widgets = {
+            'expense_date': forms.DateInput(attrs={'type':'date', 'class':'form-control'}),
+            'amount': forms.NumberInput(attrs={'class':'form-control', 'placeholder':'Enter amount'}),
+            'remarks': forms.Textarea(attrs={'class':'form-control', 'placeholder':'Enter remarks', 'rows':2}),
+            'head': forms.Select(attrs={'class':'form-control', 'id':'head'}),
+            'subhead': forms.Select(attrs={'class':'form-control', 'id':'subhead'}),
+            'b_id': forms.Select(attrs={'class':'form-control'}),
+            'invoice_img': forms.ClearableFileInput(attrs={'class':'form-control'}),
+        }
+
+
+
+from django import forms
+from .models import ComProductDelivery
+
+
+class ComProductDeliveryForm(forms.ModelForm):
+    delivery_date = forms.DateField(
+        widget=forms.DateInput(attrs={
+            "type": "date",
+            "class": "form-control"
+        })
+    )
+
+    class Meta:
+        model = ComProductDelivery
+        fields = [
+            "subhead",
+            "landlord",
+            "delivery_invoice_no",
+            "delivery_date",
+            "quantity",
+            "rate_product",
+            "remarks",
+        ]
+        widgets = {
+            "subhead": forms.Select(attrs={"class": "form-control"}),
+            "landlord": forms.Select(attrs={"class": "form-control"}),
+            "delivery_invoice_no": forms.TextInput(attrs={"class": "form-control"}),
+                       
+            "quantity": forms.NumberInput(attrs={
+                "class": "form-control",
+                "step": "0.01"
+            }),
+            "rate_product": forms.NumberInput(attrs={
+                "class": "form-control",
+                "step": "0.01"
+            }),
+            "remarks": forms.TextInput(attrs={"class": "form-control"}),
+        }
+    def clean(self):
+        cleaned_data = super().clean()
+        quantity = cleaned_data.get("quantity")
+        rate = cleaned_data.get("rate_product")
+
+        if quantity is not None and quantity <= 0:
+            self.add_error("quantity", "Quantity must be greater than zero.")
+
+        if rate is not None and rate <= 0:
+            self.add_error("rate_product", "Rate must be greater than zero.")
+
+        return cleaned_data
+    
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop("user", None)
+        super().__init__(*args, **kwargs)
+
+        if user:
+            self.fields["landlord"].queryset = Landlord.objects.filter(
+                category_id=3,
+                com_id=user.profile.com_id
+            )
+
+
+from django import forms
+
+class DeliveryFilterForm(forms.Form):
+    q = forms.CharField(
+        required=False,
+        label="Search",
+        widget=forms.TextInput(attrs={
+            'placeholder': 'Search deliveries...',
+            'class': 'form-control'
+        })
+    )
+    
+    start_date = forms.DateField(
+        required=False,
+        label="From Date",
+        widget=forms.DateInput(attrs={
+            'type': 'date',
+            'class': 'form-control'
+        })
+    )
+    
+    end_date = forms.DateField(
+        required=False,
+        label="To Date",
+        widget=forms.DateInput(attrs={
+            'type': 'date',
+            'class': 'form-control'
+        })
+    )            
+
+from django import forms
+from .models import SubHead
+
+
+class BasicExpanseOfficeForm(forms.Form):
+
+    subhead = forms.ModelChoiceField(
+        queryset=SubHead.objects.all(),
+        required=False,
+        empty_label="Select Sub Head"
+    )
+
+    amount = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    remarks = forms.CharField(
+        max_length=255,
+        required=False,
+        widget=forms.TextInput(attrs={
+            "placeholder": "Remarks"
+        })
+    )
+    class Meta:
+        model = BasicExpanseOffice
+        fields = ['subhead', 'amount', 'remarks']
+
+    widgets = {
+    "subhead": forms.Select(attrs={"class": "form-select"}),
+    "amount": forms.NumberInput(attrs={"class": "form-control"}),
+    "remarks": forms.TextInput(attrs={"class": "form-control"}),
+}
+
+
+# from django import forms
+# from .models import VehicleVisit
+
+# class VehicleVisitForm(forms.ModelForm):
 #     class Meta:
-#         model = CurrentBlock
-#         fields = [ 'b_id', 'byear']  # 'com_id' removed
-#         widgets = {            
-#             'b_id': forms.Select(attrs={'class': 'form-control'}),
-#             'byear': forms.Select(attrs={'class': 'form-control'}),
-#         }
+#         model = VehicleVisit
+#         fields = ['number_plate_image', 'vehicle_type', 'fuel_amount']
+        
+        
+# forms.py
+from django import forms
+from .models import HVariety
+
+class HVarietyForm(forms.ModelForm):
+    
+    class Meta:
+        model = HVariety
+        fields = ['variety_id', 'variety_name']
+        
+        
+from .models import MRR
+
+class MRRForm(forms.ModelForm):
+    
+    class Meta:
+        model = MRR
+
+        fields = [
+            'mrr_date',
+            'seed_type',
+            'seed_purchase_rate',
+            'seed_quantity',
+            'remarks'
+        ]
+
+        widgets = {
+            'mrr_date': forms.DateInput(
+                attrs={'type': 'date', 'class': 'form-control'}
+            ),
+
+            'seed_type': forms.Select(
+                attrs={'class': 'form-control'}
+            ),
+
+            'seed_purchase_rate': forms.NumberInput(
+                attrs={
+                    'class': 'form-control form-control-sm',
+                    'step': '0.01',
+                    'placeholder': 'Enter Purchase Rate'
+                }
+            ),
+
+            'seed_quantity': forms.NumberInput(
+                attrs={
+                    'class': 'form-control form-control-sm',
+                    'step': '0.01',
+                    'placeholder': 'Enter Quantity'
+                }
+            ),
+
+            'remarks': forms.Textarea(
+                attrs={'class': 'form-control', 'rows': 3}
+            ),
+        }
+        
+        
+from django import forms
+from .models import ImediateDueBill
+
+
+class ImediateDueBillForm(forms.ModelForm):
+
+    class Meta:
+        model = ImediateDueBill
+
+        fields = [
+            'vendor',
+            'category',
+            'amount',
+            'payable_date',
+            'note',
+        ]
+
+        widgets = {
+            'vendor': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Vendor Name',
+                'required': 'required'
+            }),
+
+            'category': forms.Select(attrs={
+                'class': 'form-select',
+                'required': 'required'
+            }),
+
+            'amount': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Amount',
+                'step': '0.01',
+                'min': '0.01',
+                'required': 'required'
+            }),
+            
+            'payable_date': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date',
+                'required': 'required'
+            }),
+
+            'note': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Additional notes (optional)'
+            }),
+        }
+
+        labels = {
+            'vendor': 'Vendor Name',
+            'category': 'Category',
+            'amount': 'Amount ($)',
+            'payable_date': 'Payable Date',
+            'note': 'Note',
+        }
+
+    def clean_amount(self):
+        """Validate amount is positive"""
+        amount = self.cleaned_data.get('amount')
+        if amount and amount <= 0:
+            raise forms.ValidationError('Amount must be greater than zero.')
+        return amount
+
+    def clean_payable_date(self):
+        """Validate payable date is not in the past (optional)"""
+        from datetime import date
+        payable_date = self.cleaned_data.get('payable_date')
+        if payable_date and payable_date < date.today():
+            raise forms.ValidationError('Payable date cannot be in the past.')
+        return payable_date
+
+    def clean(self):
+        """Validate form fields together"""
+        cleaned_data = super().clean()
+        vendor = cleaned_data.get('vendor')
+        amount = cleaned_data.get('amount')
+        
+        # Custom validation if needed
+        if vendor and amount:
+            # Example: Check if vendor name is too short
+            if len(vendor) < 2:
+                self.add_error('vendor', 'Vendor name must be at least 2 characters long.')
+        
+        return cleaned_data
+        
+class ImediateDueBillFormUpdate(forms.ModelForm):
+    
+    class Meta:
+        model = ImediateDueBill
+
+        fields = [
+            
+            'vendor',
+            'category',
+            'amount',
+            'payable_date',
+            'status',            
+            'note',
+        ]
+
+        widgets = {
+
+            'vendor': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Vendor Name'
+            }),
+
+
+            'category': forms.Select(attrs={
+                'class': 'form-select'
+            }),
+
+
+            'amount': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Amount',
+                'step': '0.01'
+            }),
+            
+            'payable_date': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date'
+            }),
+            
+            'status' : forms.Select(attrs={
+                'class': 'form-select'
+            }),
+
+
+            'note': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Note'
+            }),
+
+        }        

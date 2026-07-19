@@ -1,6 +1,438 @@
 
 {% extends 'common_code/account_base.html' %}
-{% comment %} {% load crispy_forms_tags %}  <!-- Optional: if using django-crispy-forms --> {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Update Production Details for Mango</h3>
+                    <p class="text-muted mb-0">Farmer Code: {{ farmer.farmer_code }}</p>
+                </div>
+                
+                <div class="card-body">
+                    <!-- Messages -->
+                    {% if messages %}
+                    <div class="mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Display the error message -->
+                    <div class="alert alert-warning">
+                        <strong>Please correct the following errors:</strong>
+                        <ul class="mb-0">
+                            <li>Row 7: Com id - This field is required.</li>
+                        </ul>
+                    </div>
+                    
+                    <form method="post" enctype="multipart/form-data" id="production-form">
+                        {% csrf_token %}
+                        {{ formset.management_form }}
+                        
+                        <!-- Add a global com_id field that JavaScript can access -->
+                        <input type="hidden" id="global-com-id" value="{{ request.user.company.id|default:1 }}">
+                        
+                        <!-- Display non-field errors -->
+                        {% if formset.non_form_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in formset.non_form_errors %}
+                            <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Formset Forms -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="formset-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 20%">Crop name</th>
+                                        <th style="width: 20%">Land</th>
+                                        <th style="width: 20%">Sowing Time</th>
+                                        <th style="width: 15%">Yield</th>
+                                        <th style="width: 15%">Note</th>
+                                        <th style="width: 10%">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="formset-container">
+                                    {% for form in formset %}
+                                    <tr class="formset-row">
+                                        <!-- Form errors for this row -->
+                                        {% if form.non_field_errors %}
+                                        <td colspan="6" class="bg-danger text-white">
+                                            {% for error in form.non_field_errors %}
+                                            {{ error }}
+                                            {% endfor %}
+                                        </td>
+                                        {% endif %}
+                                        
+                                        <!-- Visible fields -->
+                                        <td>
+                                            {{ form.crop_name }}
+                                            {% if form.crop_name.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.crop_name.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.land_decimal }}
+                                            {% if form.land_decimal.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.land_decimal.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.ps_time }}
+                                            {% if form.ps_time.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.ps_time.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.yield_detail }}
+                                            {% if form.yield_detail.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.yield_detail.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ form.note }}
+                                            {% if form.note.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {{ form.note.errors }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            {% if form.instance.pk %}
+                                            {{ form.DELETE }}
+                                            {% else %}
+                                            <button type="button" class="btn btn-sm btn-danger remove-row" 
+                                                    {% if forloop.first %}disabled{% endif %}>
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </td>
+                                        
+                                        <!-- MANUALLY RENDER HIDDEN FIELDS INCLUDING COM_ID -->
+                                        {% for hidden in form.hidden_fields %}
+                                            {{ hidden }}
+                                        {% endfor %}
+                                        
+                                        <!-- Ensure com_id field exists -->
+                                        {% if not form.com_id %}
+                                        <input type="hidden" name="form-{{ forloop.counter0 }}-com_id" 
+                                               id="id_form-{{ forloop.counter0 }}-com_id" 
+                                               value="{{ request.user.company.id|default:1 }}">
+                                        {% endif %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Add More / Remove Buttons -->
+                        <div class="mb-4 d-flex justify-content-between align-items-center">
+                            <div>
+                                <button type="button" id="add-more" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-plus-circle me-1"></i> Add Another Product
+                                </button>
+                                <button type="button" id="remove-last" class="btn btn-outline-danger btn-sm ms-2" disabled>
+                                    <i class="fas fa-minus-circle me-1"></i> Remove Last
+                                </button>
+                                <button type="button" id="clear-empty" class="btn btn-outline-warning btn-sm ms-2">
+                                    <i class="fas fa-broom me-1"></i> Clear Empty Rows
+                                </button>
+                            </div>
+                            
+                            <div class="text-muted">
+                                <small id="row-counter">
+                                    <i class="fas fa-list-ol me-1"></i>
+                                    <span id="total-rows">{{ formset|length }}</span> product(s) added
+                                </small>
+                                <div class="form-check form-check-inline ms-3">
+                                    <input class="form-check-input" type="checkbox" id="auto-add">
+                                    <label class="form-check-label" for="auto-add">
+                                        <small>Auto-add empty row</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{% url 'seeddealer:farmer_production_detail_list' %}" 
+                               class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Back to List
+                            </a>
+                            <div>
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save"></i> Save Changes
+                                </button>
+                                <button type="reset" class="btn btn-outline-secondary">
+                                    <i class="fas fa-undo"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Info Alert -->
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Tip:</strong> You can add multiple products at once. Empty rows will be ignored when saving.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Empty form template with com_id included -->
+<script type="text/template" id="empty-form-template">
+    <tr class="formset-row">
+        <td>
+            <input type="text" name="form-__prefix__-crop_name" class="form-control form-control-sm" 
+                   id="id_form-__prefix__-crop_name" placeholder="e.g., Corola">
+        </td>
+        <td>
+            <input type="number" name="form-__prefix__-land_decimal" class="form-control form-control-sm" 
+                   id="id_form-__prefix__-land_decimal" placeholder="e.g., 30" step="0.01">
+        </td>
+        <td>
+            <textarea name="form-__prefix__-ps_time" class="form-control form-control-sm" 
+                      id="id_form-__prefix__-ps_time" rows="3" placeholder="Sowing or Plantation time"></textarea>
+        </td>
+        <td>
+            <textarea name="form-__prefix__-yield_detail" class="form-control form-control-sm" 
+                      id="id_form-__prefix__-yield_detail" rows="3" placeholder="About Yield"></textarea>
+        </td>
+        <td>
+            <textarea name="form-__prefix__-note" class="form-control form-control-sm" 
+                      id="id_form-__prefix__-note" rows="3" placeholder="About any notes"></textarea>
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-danger remove-row">
+                <i class="fas fa-trash"></i>
+            </button>
+        </td>
+        <!-- Hidden fields -->
+        <input type="hidden" name="form-__prefix__-id" id="id_form-__prefix__-id">
+        <input type="hidden" name="form-__prefix__-com_id" id="id_form-__prefix__-com_id" value="{{ request.user.company.id|default:1 }}">
+        <input type="hidden" name="form-__prefix__-farmer" id="id_form-__prefix__-farmer" value="{{ farmer.id }}">
+    </tr>
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formsetContainer = document.getElementById('formset-container');
+    const addButton = document.getElementById('add-more');
+    const removeLastButton = document.getElementById('remove-last');
+    const clearEmptyButton = document.getElementById('clear-empty');
+    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+    const rowCounter = document.getElementById('total-rows');
+    const autoAddCheckbox = document.getElementById('auto-add');
+    const globalComId = document.getElementById('global-com-id')?.value || 1;
+    
+    // Get the empty form template
+    const emptyFormTemplate = document.getElementById('empty-form-template')?.textContent;
+    
+    let formCount = parseInt(totalForms.value) || 0;
+    let maxForms = parseInt(document.getElementById('id_form-MAX_NUM_FORMS')?.value) || 1000;
+    
+    // Initialize: Ensure all existing forms have com_id
+    ensureComIdFields();
+    
+    // Add new form row
+    addButton.addEventListener('click', addNewRow);
+    
+    // Remove last row
+    removeLastButton.addEventListener('click', function() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        if (rows.length > 1) {
+            rows[rows.length - 1].remove();
+            updateFormIndices();
+        }
+    });
+    
+    // Clear empty rows
+    clearEmptyButton.addEventListener('click', function() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        let removedCount = 0;
+        
+        rows.forEach((row, index) => {
+            if (index > 0) { // Don't remove first row
+                const hasData = Array.from(row.querySelectorAll('input:not([type="hidden"]), textarea'))
+                    .some(field => field.value.trim() !== '');
+                
+                if (!hasData) {
+                    row.remove();
+                    removedCount++;
+                }
+            }
+        });
+        
+        if (removedCount > 0) {
+            updateFormIndices();
+            alert(`Cleared ${removedCount} empty row(s)`);
+        }
+    });
+    
+    function addNewRow() {
+        if (formCount >= maxForms) {
+            alert(`Maximum ${maxForms} products allowed`);
+            return;
+        }
+        
+        const newRow = createNewRow();
+        formsetContainer.appendChild(newRow);
+        formCount++;
+        totalForms.value = formCount;
+        updateRowCounter();
+        updateButtonStates();
+    }
+    
+    function createNewRow() {
+        const template = document.createElement('template');
+        template.innerHTML = emptyFormTemplate.replace(/__prefix__/g, formCount);
+        const newRow = template.content.firstElementChild;
+        
+        // Add remove button functionality
+        const removeBtn = newRow.querySelector('.remove-row');
+        removeBtn.addEventListener('click', function() {
+            this.closest('.formset-row').remove();
+            updateFormIndices();
+        });
+        
+        // Ensure com_id is set
+        const comIdField = newRow.querySelector('[name*="com_id"]');
+        if (comIdField && !comIdField.value) {
+            comIdField.value = globalComId;
+        }
+        
+        return newRow;
+    }
+    
+    function updateFormIndices() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        formCount = rows.length;
+        totalForms.value = formCount;
+        
+        rows.forEach((row, index) => {
+            // Update all input names and IDs
+            row.querySelectorAll('input, textarea, select').forEach(field => {
+                if (field.name) {
+                    const oldName = field.name;
+                    const newName = oldName.replace(/form-\d+-/, `form-${index}-`);
+                    field.name = newName;
+                    field.id = `id_${newName}`;
+                    
+                    // Ensure com_id has value
+                    if (newName.includes('com_id') && !field.value) {
+                        field.value = globalComId;
+                    }
+                }
+            });
+            
+            // Update remove button state
+            const removeBtn = row.querySelector('.remove-row');
+            if (removeBtn) {
+                removeBtn.disabled = index === 0;
+            }
+        });
+        
+        updateRowCounter();
+        updateButtonStates();
+    }
+    
+    function ensureComIdFields() {
+        // Make sure all existing forms have com_id field with value
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        rows.forEach((row, index) => {
+            let comIdField = row.querySelector('[name*="com_id"]');
+            
+            if (!comIdField) {
+                // Create com_id field if it doesn't exist
+                comIdField = document.createElement('input');
+                comIdField.type = 'hidden';
+                comIdField.name = `form-${index}-com_id`;
+                comIdField.id = `id_form-${index}-com_id`;
+                row.appendChild(comIdField);
+            }
+            
+            // Set value if empty
+            if (!comIdField.value) {
+                comIdField.value = globalComId;
+            }
+        });
+    }
+    
+    function updateRowCounter() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        const filledRows = Array.from(rows).filter(row => {
+            return Array.from(row.querySelectorAll('input:not([type="hidden"]), textarea'))
+                .some(field => field.value.trim() !== '');
+        }).length;
+        
+        rowCounter.textContent = `${filledRows} of ${rows.length}`;
+    }
+    
+    function updateButtonStates() {
+        const rows = formsetContainer.querySelectorAll('.formset-row');
+        removeLastButton.disabled = rows.length <= 1;
+        clearEmptyButton.disabled = rows.length <= 1;
+        addButton.disabled = formCount >= maxForms;
+    }
+    
+    // Initialize
+    updateRowCounter();
+    updateButtonStates();
+    
+    // Auto-add functionality
+    autoAddCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            formsetContainer.addEventListener('input', autoAddHandler);
+        } else {
+            formsetContainer.removeEventListener('input', autoAddHandler);
+        }
+    });
+    
+    function autoAddHandler(e) {
+        const lastRow = formsetContainer.lastElementChild;
+        if (lastRow) {
+            const hasData = Array.from(lastRow.querySelectorAll('input:not([type="hidden"]), textarea'))
+                .some(field => field.value.trim() !== '');
+            
+            if (hasData && formCount < maxForms) {
+                setTimeout(() => {
+                    if (autoAddCheckbox.checked) {
+                        addNewRow();
+                    }
+                }, 500);
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
+
+ 
+{% comment %} {% extends 'common_code/account_base.html' %}
+{% load crispy_forms_tags %}  <!-- Optional: if using django-crispy-forms --> 
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
@@ -509,4 +941,4 @@ document.addEventListener('DOMContentLoaded', function() {
     document.head.appendChild(style);
 });
 </script>
-{% endblock %}
+{% endblock %}  {% endcomment %}

@@ -1,14 +1,17 @@
-
+{% extends 'common_code/account_base.html' %}
+{% load static %}
+{% block title %}{{title}}{% endblock %}
 {% block content %}
-
 <div class="d-flex flex-wrap mb-3">
     <a href="{% url 'seed_growers:grower_list' %}" class="btn btn-outline-primary me-2 mb-2">+ CSG List</a>
     <a href="{% url 'seed_growers:cg_bill_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add CG Bill</a>
     <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Bank Info</a>
-        
+    <a href="{% url 'account:com_product_delivery_create' %}" class="btn btn-outline-primary me-2 mb-2">Input List</a>    
     <a href="{% url 'seed_growers:bill_date_search' %}" class="btn btn-outline-primary me-2 mb-2">Bill Date Search</a>
-    <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Bank Info</a>
+    <a href="{% url 'seed_growers:seed_send_to_sppc' %}" class="btn btn-outline-primary me-2 mb-2">Send to SPPC</a>
+    <a href="{% url 'seed_growers:seed_send_to_sppc_list' %}" class="btn btn-outline-primary me-2 mb-2">Sent to SPPC List</a>           
+    <a href="{% url 'seed_growers:cgbill_total_bill' %}" class="btn btn-outline-primary me-2 mb-2">Total Bill</a>
+    <a href="{% url 'seed_growers:seed_production_info_list' %}" class="btn btn-outline-primary me-2 mb-2">Add Production</a>
+
 </div>
-
-
 {% endblock %}

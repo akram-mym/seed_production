@@ -1,0 +1,20 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% load math_filters %}  {# <- here at top #}
+
+{% block title %}Land Owner Bill - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+{% include "land/land_header.html" %}
+
+<div class="container mt-4">
+    <h4 class="mb-3">Add Land Owner Bill</h4>
+    <form method="post" class="mb-3">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-success">Submit</button>
+    </form> 
+
+</div>
+{% endblock %}
+add AJAX for dynamic fields if needed in future

@@ -1,4 +1,5 @@
-{% extends "common_code/account_base.html" %}
+{% comment %} {% extends "common_code/account_base.html" %} {% endcomment %}
+{% include "account/common.html" %}
 {% load static %}
 
 {% block title %}Category Management{% endblock %}
@@ -202,7 +203,7 @@
                                 <div class="d-flex align-items-center">
                                     <div class="symbol symbol-40px symbol-circle me-3">
                                         <span class="symbol-label bg-info bg-opacity-10 text-info fw-bold">
-                                            {{ category.catagory_id|slice:":2" }}
+                                            {{ category.catagory_id|slice:":3" }}
                                         </span>
                                     </div>
                                     <div>

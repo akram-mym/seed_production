@@ -2,23 +2,59 @@
 {% block title %}Farmers{% endblock %}
 
 {% block content %}
-{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %} 
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %}
+
 <div class="container mt-4">
     <h2>Farmers List</h2>
+
     <a href="{% url 'seeddealer:farmer_create' %}" class="btn btn-success mb-3">
         <i class="bi bi-plus-circle"></i> Add New Farmer
     </a>
-    <table class="table table-bordered table-striped">
-        <thead>
+
+    <!-- Filter & Search -->
+    <form method="get" id="filter-form" class="row g-2 mb-3">
+        <div class="col-md-3">
+            <select name="zilla" id="filter_zilla" class="form-select">
+                <option value="">All Zilla</option>
+                {% for z in zillas %}
+                    <option value="{{ z.zilla_code }}"
+                        {% if request.GET.zilla == z.zilla_code %}selected{% endif %}>
+                        {{ z.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="upazila" id="filter_upazila" class="form-select">
+                <option value="">All Upazila</option>
+                {% for u in upazilas %}
+                    <option value="{{ u.upa_code }}"
+                        {% if request.GET.upazila == u.upa_code %}selected{% endif %}>
+                        {{ u.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <input type="text" name="q" class="form-control"
+                   placeholder="Search name or mobile" value="{{ request.GET.q }}">
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100">Filter</button>
+        </div>
+    </form>
+
+    <table class="table table-bordered table-striped align-middle">
+        <thead class="table-light">
             <tr>
                 <th>Farmer Code</th>
                 <th>Name</th>
-                <th>Upazila</th>
                 <th>Zilla</th>
+                <th>Upazila</th>
                 <th>Mobile</th>
                 <th>Village</th>
                 <th>Created by</th>
-                <th>Company </th>
+                <th>Company</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -26,32 +62,135 @@
             {% for farmer in farmers %}
             <tr>
                 <td>{{ farmer.farmer_code|slice:"-5:" }}</td>
-                <td>{{ farmer.name }}</td>
-                <td>{{ farmer.upazila.name }}</td>
-                <td>{{ farmer.upazila.zilla.name }}</td>
-                <td>{{ farmer.mobile }}</td>
+
+                <!-- Inline editable Name -->
+                <td contenteditable="true" class="editable"
+                    data-pk="{{ farmer.pk }}" data-field="name">
+                    {{ farmer.name }}
+                </td>
+
+                <!-- Zilla (read-only) -->
+                <td>
+                    <select class="form-select form-select-sm" disabled>
+                        {% for z in zillas %}
+                            <option value="{{ z.zilla_code }}"
+                                {% if farmer.upazila and farmer.upazila.zilla.zilla_code == z.zilla_code %}
+                                    selected
+                                {% endif %}>
+                                {{ z.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </td>
+
+                <!-- Upazila (read-only) -->
+                <td>
+                    <select class="form-select form-select-sm" disabled>
+                        {% if farmer.upazila %}
+                            <option selected>{{ farmer.upazila.name }}</option>
+                        {% else %}
+                            <option>No Upazila</option>
+                        {% endif %}
+                    </select>
+                </td>
+
+                <!-- Inline editable Mobile -->
+                <td contenteditable="true" class="editable"
+                    data-pk="{{ farmer.pk }}" data-field="mobile">
+                    {{ farmer.mobile }}
+                </td>
+
                 <td>{{ farmer.village }}</td>
                 <td>{{ farmer.created_by }}</td>
                 <td>{{ farmer.com_id.cname }}</td>
-                
-                <td>
-                    <a href="{% url 'seeddealer:farmer_production_detail_update' farmer.farmer_code %}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-pencil-square"></i> Cultivation
-                    </a>
-                    <a href="{% url 'seeddealer:farmer_update' farmer.farmer_code %}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-pencil-square"></i> Edit
-                    </a>
-                    <a href="{% url 'seeddealer:farmer_delete' farmer.farmer_code %}" class="btn btn-danger btn-sm">
-                        <i class="bi bi-trash"></i> Delete
-                    </a>
+
+                <td class="text-nowrap">
+                    <a href="{% url 'seeddealer:update_production_details' farmer.farmer_code %}"
+                       class="btn btn-primary btn-sm">Cultivation</a>
+                    <a href="{% url 'seeddealer:farmer_update' farmer.farmer_code %}"
+                       class="btn btn-warning btn-sm">Edit</a>
+                    <a href="{% url 'seeddealer:farmer_delete' farmer.farmer_code %}"
+                       class="btn btn-danger btn-sm">Delete</a>
                 </td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="7">No farmers found for your company.</td>
+                <td colspan="9" class="text-center text-muted">
+                    No farmers found.
+                </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+
+    <!-- Pagination -->
+    <nav>
+      <ul class="pagination justify-content-center">
+        {% if farmers.has_previous %}
+          <li class="page-item">
+            <a class="page-link"
+               href="?page={{ farmers.previous_page_number }}&{{ request.GET.urlencode }}">
+               Previous
+            </a>
+          </li>
+        {% endif %}
+        <li class="page-item disabled">
+            <span class="page-link">Page {{ farmers.number }} of {{ farmers.paginator.num_pages }}</span>
+        </li>
+        {% if farmers.has_next %}
+          <li class="page-item">
+            <a class="page-link"
+               href="?page={{ farmers.next_page_number }}&{{ request.GET.urlencode }}">
+               Next
+            </a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
 </div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+$(document).ready(function () {
+
+    // Zilla → Upazila filter
+    $('#filter_zilla').change(function () {
+        let zillaCode = $(this).val();
+        $('#filter_upazila').html('<option>Loading...</option>');
+
+        if (zillaCode) {
+            $.get("{% url 'seeddealer:ajax_load_upazilas' %}", {
+                zilla_code: zillaCode
+            }, function (data) {
+                let options = '<option value="">All Upazila</option>';
+                data.forEach(item => {
+                    options += `<option value="${item.code}">${item.name}</option>`;
+                });
+                $('#filter_upazila').html(options);
+            });
+        }
+    });
+
+    // Inline edit save (Name & Mobile)
+    $('.editable').on('blur', function () {
+        let value = $(this).text().trim();
+        let pk = $(this).data('pk');
+        let field = $(this).data('field');
+
+        if (!pk) return;
+
+        $.post("{% url 'seeddealer:farmer_inline_update' %}", {
+            csrfmiddlewaretoken: '{{ csrf_token }}',
+            pk: pk,
+            field: field,
+            value: value
+        }, function(response){
+            console.log('Saved:', response);
+        });
+    });
+
+});
+</script>
+
 {% endblock %}

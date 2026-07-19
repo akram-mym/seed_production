@@ -1,0 +1,17 @@
+{% include "account/com_product/deliveries/deliveries_header.html" %}
+{% block content %}
+<div class="container mt-4">
+<h3>Confirm Delete</h3>
+<p>
+    Are you sure you want to delete
+    <strong>{{ delivery }}</strong>?
+</p>
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+    <a href="{% url 'account:com_product_delivery_list' %}" class="btn btn-secondary">Cancel</a>
+</form>
+
+</div>
+</html>
+{% endblock %}

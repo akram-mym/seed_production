@@ -1,6 +1,9 @@
-{% extends "common_code/account_base.html" %}
-{% block title %}Profile - {{ request.user.username }}{% endblock %}
+{% include "account/common.html" %}
+{% load static %}
 {% block content %}
+{% include "bank/bank_header.html" %}
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+
 <h2>Confirm Delete Bank</h2>
 <p>Are you sure you want to delete the bank "{{ bank.bank_name }}"?</p>
 <form method="post">

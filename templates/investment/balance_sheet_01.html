@@ -1,0 +1,320 @@
+{% extends 'common_code/account_base.html' %}
+{% load static %}
+
+{% block title %}Investment Dashboard{% endblock %}
+
+{% block content %}
+
+<style>
+body{
+    background:#f8f9fa;
+}
+
+.report-title{
+    font-weight:600;
+    letter-spacing:1px;
+}
+
+.table th{
+    background:#f1f3f5;
+}
+
+.amount{
+    text-align:right;
+    font-family:"Courier New", monospace;
+}
+
+.total-row{
+    font-weight:bold;
+    border-top:2px solid #000;
+}
+
+.report-container{
+    background:white;
+    padding:35px;
+    border-radius:10px;
+}
+
+.difference-alert{
+    font-weight:bold;
+    text-align:center;
+    padding:10px;
+}
+
+@media print{
+    .no-print{display:none;}
+}
+</style>
+
+
+<div class="container my-5">
+
+<!-- ================= Investment Statement ================= -->
+
+<div class="report-container mb-5">
+
+<div class="text-center mb-4">
+<h3 class="report-title">Investment Statement</h3>
+<p class="text-muted">As on {{ today|default:"Current Date" }}, Business Year:{{byear}}</p>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
+
+<thead class="text-center">
+<tr>
+<th colspan="2">A. Direct Investment</th>
+<th colspan="2">B. Indirect Investment</th>
+</tr>
+</thead>
+
+<tbody>       
+
+<tr>
+<td>Own Investment</td>
+<td class="amount direct">₹ {{ own_invest|default:0|floatformat:2 }}</td>
+
+<td>Loan Invest</td>
+<td class="amount indirect">₹ {{ total_BussinessShareInvest|default:0|floatformat:2}}</td>
+</tr>
+
+<tr>
+<td>Asset</td>
+<td class="amount direct">₹ {{ balance.asset|default:0|floatformat:2 }}</td>
+
+<td>Product Credits</td>
+<td class="amount indirect">₹ {{ total_receipts|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr>
+<td>Product Debits</td>
+<td class="amount direct">₹ {{ Product_Debits|default:0|floatformat:2 }}</td>
+
+<td>Purchase Seed Due (CG)</td>
+<td class="amount indirect">₹ {{ CgBill_due|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr>
+<td>Profit Investment</td>
+<td class="amount direct">₹ {{ balance.profit|default:0|floatformat:2 }}</td>
+
+<td>Paid Bill Not Received Seed(SeedBuyer)</td>
+<td class="amount indirect">₹ {{ SBCBill_due|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr>
+<td>Others</td>
+<td class="amount direct">₹ {{ balance.others|default:0|floatformat:2 }}</td>
+<td>SeedBuyerPaidBill</td>
+<td class="amount indirect">₹ {{ total_productBill_credits|default:0|floatformat:2 }}</td>
+</tr>
+<tr>
+<td>---</td>
+<td class="amount direct"></td>
+<td>Production Cost1</td>
+<td class="amount indirect">₹ {{ total_commonExpense_xxx|default:0|floatformat:2 }}</td>
+</tr>
+
+
+<tr class="total-row">
+<td>Total</td>
+<td class="amount" id="directTotal">₹ 0.00</td>
+
+<td>Total</td>
+<td class="amount" id="indirectTotal">₹ 0.00</td>
+</tr>
+
+<tr class="total-row">
+<td colspan="3">Grand Total Investment</td>
+<td class="amount" id="investmentTotal">₹ 0.00</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+</div>
+
+
+<!-- =================Start Receivable / Payable ================= -->
+
+<div class="report-container mb-5">
+<div class="text-center mb-4">
+<h3 class="report-title">Receivable / Payable Statement</h3>
+<p class="text-muted">As on {{ today|default:"Current Date" }}, Business Year:{{byear}}</p>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
+
+<thead class="text-center">
+<tr>
+<th colspan="2">Receivable</th>
+<th colspan="2">Payable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total Seed Sale Price</td>
+<td class="amount receivable">₹ {{ SBCBill_due1|default:0|floatformat:2 }}</td>
+
+<td>Total Seed Purchase Price</td>
+<td class="amount payable">₹ {{ CgBill_due1|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr>
+<td>Others</td>
+<td class="amount receivable">₹ {{ balance.rec_other|default:0|floatformat:2 }}</td>
+
+<td>Production Cost2</td>
+<td class="amount payable">₹ {{ total_commonExpense_xxx|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr class="total-row">
+<td>Total</td>
+<td class="amount" id="receivableTotal">₹ 0.00</td>
+
+<td>Total</td>
+<td class="amount" id="payableTotal">₹ 0.00</td>
+</tr>
+<tr class="total-row">
+<td colspan="2">Grand Total</td>    
+<td class="amount">Total (Receivable - Payable)</td>
+<td class="amount" id="netTotal">₹ 0.00</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+</div>
+<!-- =================End Receivable / Payable ================= -->
+
+<!-- =================Start Received / Expense ================= -->
+
+<div class="report-container mb-5">
+<div class="text-center mb-4">
+<h3 class="report-title">Received / Expense Statement</h3>
+<p class="text-muted">As on {{ today|default:"Current Date" }}, Business Year:{{byear}}</p>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
+
+<thead class="text-center">
+<tr>
+<th colspan="2">Received</th>
+<th colspan="2">Expense</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total Advance Invest</td>
+<td class="amount received">₹ {{ total_advance|default:0|floatformat:2 }}</td>
+
+<td>CG Paid Bill</td>
+<td class="amount expensed">₹ {{ CgBill_credit|default:0|floatformat:2 }}</td>
+</tr>
+
+<tr>
+<td>------</td>
+<td class="amount received">₹ {{ total_xxxxx|default:0|floatformat:2 }}</td>
+
+<td>Production Cost3</td>
+<td class="amount expensed">₹ {{ total_commonExpense|default:0|floatformat:2 }}</td>
+</tr>
+<tr>
+<td>------</td>
+<td class="amount received">₹ {{ total_xxxxx|default:0|floatformat:2 }}</td>
+
+<td>Product Cost</td>
+<td class="amount expensed">₹ {{ total_deliveries| floatformat:2|default:0 }}</td>
+</tr>
+
+<tr class="total-row">
+<td>Total</td>
+<td class="amount" id="receivedTotal">₹ 0.00</td>
+
+<td>Total</td>
+<td class="amount" id="expensedTotal">₹ 0.00</td>
+</tr>
+<tr class="total-row">
+<td colspan="2">Grand Total</td>    
+<td class="amount" id="receivedTotal">(ReceivedTotal - ExpensedTotal)</td>
+<td class="amount" id="net1Total">₹ 0.00</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+</div>
+<!-- =================End Received / Expense ================= -->
+
+
+</div>
+
+<div id="differenceMessage" class="difference-alert"></div>
+
+<div class="text-end mt-4 no-print">
+<button onclick="window.print()" class="btn btn-dark">
+Print / Save PDF
+</button>
+</div>
+
+</div>
+
+</div>
+
+
+
+<script>
+
+function parseValue(el){
+return parseFloat(el.innerText.replace(/[₹,]/g,'')) || 0;
+}
+
+function sum(selector){
+let total=0;
+document.querySelectorAll(selector).forEach(el=>{
+total+=parseValue(el);
+});
+return total;
+}
+
+function calculate(){
+
+let direct=sum('.direct');
+let indirect=sum('.indirect');
+
+document.getElementById('directTotal').innerText="₹ "+direct.toFixed(2);
+document.getElementById('indirectTotal').innerText="₹ "+indirect.toFixed(2);
+document.getElementById('investmentTotal').innerText="₹ "+(direct+indirect).toFixed(2);
+
+
+let receivable=sum('.receivable');
+let payable=sum('.payable');
+
+document.getElementById('receivableTotal').innerText="₹ "+receivable.toFixed(2);
+document.getElementById('payableTotal').innerText="₹ "+payable.toFixed(2);
+
+let net = receivable - payable;
+
+document.getElementById('netTotal').innerText="₹ "+net.toFixed(2);
+
+let received=sum('.received');
+let expensed=sum('.expensed');
+
+document.getElementById('receivedTotal').innerText="₹ "+received.toFixed(2);
+document.getElementById('expensedTotal').innerText="₹ "+expensed.toFixed(2);
+
+let net1 = received - expensed;
+
+document.getElementById('net1Total').innerText="₹ "+net1.toFixed(2);
+
+
+}
+
+document.addEventListener("DOMContentLoaded",calculate);
+
+</script>
+
+{% endblock %}

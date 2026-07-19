@@ -1,0 +1,290 @@
+{% include "account/expense/common_expense_header.html" %}
+
+{% load widget_tweaks %}
+
+
+{% block content %}
+
+
+{% if messages %}
+    {% for message in messages %}
+
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+
+            {{ message }}
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close">
+            </button>
+
+        </div>
+
+    {% endfor %}
+{% endif %}
+
+
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+
+    <h3>
+        Add Immediate Due Bill
+    </h3>
+
+
+    <a href="{% url 'account:immediate_duebill_list' %}"
+       class="btn btn-secondary">
+
+        <i class="bi bi-arrow-left"></i>
+        Back
+
+    </a>
+
+</div>
+
+
+
+
+<div class="card shadow-sm">
+
+    <div class="card-body">
+
+
+        <form method="POST">
+
+            {% csrf_token %}
+
+
+
+            <div class="row">
+
+
+
+                <!-- Vendor -->
+                <div class="col-md-6 mb-3">
+
+                    <label class="form-label">
+                        Vendor
+                    </label>
+
+                    {{ form.vendor|add_class:"form-control" }}
+
+                </div>
+
+
+
+                <!-- Category -->
+                <div class="col-md-6 mb-3">
+
+                    <label class="form-label">
+                        Category
+                    </label>
+
+                    {{ form.category|add_class:"form-select" }}
+                    
+
+                </div>
+
+
+
+                <!-- Amount -->
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Amount</label>
+                    {{ form.amount|add_class:"form-control" }}
+                    <small class="fw-bold text-warning">
+                        In Words:
+                        <span id="amount_words"></span>
+                    </small>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">
+                        Payable Date
+                    </label>
+                    {{ form.payable_date|add_class:"form-control" }}
+                    <small id="payable_date_status" class="fw-bold"></small>
+                </div>
+
+
+
+                <!-- Note -->
+                <div class="col-md-12 mb-3">
+
+                    <label class="form-label">
+                        Note
+                    </label>
+                    {{ form.note|add_class:"form-control" }}
+
+                </div>
+            </div>
+
+
+
+
+            <button type="submit"
+                    class="btn btn-success">
+
+                <i class="bi bi-save"></i>
+                Save Bill
+
+            </button>
+
+
+
+            <a href="{% url 'account:immediate_duebill_list' %}"
+               class="btn btn-secondary">
+
+                Cancel
+
+            </a>
+        </form>
+    </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const amountInput = document.getElementById("id_amount");
+    const amountWords = document.getElementById("amount_words");
+    function numberToWords(num) {
+        if (!num) {
+            return "";
+        }
+        num = parseInt(num);
+
+        const ones = [
+            "",
+            "One",
+            "Two",
+            "Three",
+            "Four",
+            "Five",
+            "Six",
+            "Seven",
+            "Eight",
+            "Nine",
+            "Ten",
+            "Eleven",
+            "Twelve",
+            "Thirteen",
+            "Fourteen",
+            "Fifteen",
+            "Sixteen",
+            "Seventeen",
+            "Eighteen",
+            "Nineteen"
+        ];
+        const tens = [
+            "",
+            "",
+            "Twenty",
+            "Thirty",
+            "Forty",
+            "Fifty",
+            "Sixty",
+            "Seventy",
+            "Eighty",
+            "Ninety"
+        ];
+
+        function convert(n) {
+
+            if (n < 20)
+                return ones[n];
+
+            if (n < 100)
+                return tens[Math.floor(n / 10)] + " " + ones[n % 10];
+
+            if (n < 1000)
+                return ones[Math.floor(n / 100)] + " Hundred " + convert(n % 100);
+
+            if (n < 100000)
+                return convert(Math.floor(n / 1000)) + " Thousand " + convert(n % 1000);
+
+            if (n < 10000000)
+                return convert(Math.floor(n / 100000)) + " Lakh " + convert(n % 100000);
+
+            return convert(Math.floor(n / 10000000)) + " Crore " + convert(n % 10000000);
+
+        }
+
+
+        return convert(num) + " Only";
+
+    }
+
+
+
+    amountInput.addEventListener("keyup", function(){
+
+        amountWords.innerHTML = numberToWords(this.value);
+
+    });
+
+
+});
+
+</script>
+<script>
+    
+document.addEventListener("DOMContentLoaded", function () {
+
+    const payableDate = document.getElementById("id_payable_date");
+    const status = document.getElementById("payable_date_status");
+
+    if (!payableDate) return;
+
+    function checkPayableDate() {
+
+        if (!payableDate.value) {
+
+            payableDate.classList.remove("border-danger", "text-danger");
+            status.textContent = "";
+            return;
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const selected = new Date(payableDate.value);
+        selected.setHours(0, 0, 0, 0);
+
+        if (selected < today) {
+
+            payableDate.classList.add("border-danger", "text-danger");
+
+            status.className = "fw-bold text-danger";
+
+            status.innerHTML = "⚠ Overdue";
+
+        }
+        else if (selected.getTime() === today.getTime()) {
+
+            payableDate.classList.remove("border-danger", "text-danger");
+
+            status.className = "fw-bold text-primary";
+
+            status.innerHTML = "Today";
+
+        }
+        else {
+
+            payableDate.classList.remove("border-danger", "text-danger");
+
+            status.className = "fw-bold text-success";
+
+            status.innerHTML = "Upcoming";
+
+        }
+    }
+
+    checkPayableDate();
+
+    payableDate.addEventListener("input", checkPayableDate);
+    payableDate.addEventListener("change", checkPayableDate);
+
+});
+</script>
+
+
+
+{% endblock %}

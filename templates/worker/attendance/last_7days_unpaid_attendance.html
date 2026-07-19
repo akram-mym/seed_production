@@ -1,0 +1,394 @@
+{% extends "common_code/account_base.html" %}
+{% block title %}Worker Attendance - Last 7 Days{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <div class="card shadow-lg border-0">
+        <div class="card-body">
+
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold">Last 7 Days UnPaid Attendance</h4>
+                <span class="badge bg-danger fs-6">{{ unpaid_count|default:"0" }} Records</span>
+            </div>
+            
+            <!-- Filter Form -->
+            <form method="get" class="mb-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-4">
+                        <input type="text" name="search" value="{{ search_query }}" class="form-control" placeholder="Search by Worker ID or Name">
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" name="days" value="{{ days }}" min="1" class="form-control" placeholder="Days">
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" type="submit">Filter</button>
+                    </div>
+                    <div class="col-md-2">
+                        <a href="?" class="btn btn-outline-secondary w-100">Reset</a>
+                    </div>
+                    <div class="col-md-2">
+                        <button name="pdf" value="1" 
+                                class="btn btn-outline-secondary w-100">
+                            PDF
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Summary Cards -->
+            <div class='bg-success text-white p-2 text-center mb-3'>
+                Start date: {{ start_date|date:"Y-m-d" }} &nbsp; End date: {{ latest_date|date:"Y-m-d" }}, Total Days: {{ days }}
+            </div>
+            <div class="row mb-4">
+                <div class="col-md-3 mb-2">
+                    <div class="card text-center shadow-sm border-0 bg-primary text-white">
+                        <div class="card-body">
+                            <h5>Total Workers</h5>
+                            <h3>{{ total_workers }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="card text-center shadow-sm border-0 bg-success text-white">
+                        <div class="card-body">
+                            <h5>Total Present Days</h5>
+                            <h3>{{ total_present_days }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="card text-center shadow-sm border-0 bg-warning text-dark">
+                        <div class="card-body">
+                            <h5>Total UnPaid Days</h5>
+                            <h3>{{ total_unpaid_days }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="card text-center shadow-sm border-0 bg-danger text-white">
+                        <div class="card-body">
+                            <h5>Total Amount</h5>
+                            <h3>Tk.{{ total_amount }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Unpaid Attendance Table -->
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover text-center align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Date</th>
+                            <th>Worker Id</th>
+                            <th>Worker Name</th>
+                            <th>Daily Salary</th>
+                            <th>Present</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for att in unpaid_attendance %}
+                        <tr>
+                            <td>{{ att.date }}</td>
+                            <td>{{ att.worker.LLordID }}</td>
+                            <td>{{ att.worker.FName }}</td> 
+                            <td>{{ att.daily_salary }}</td>
+                            <td>{{ att.present }}</td>
+                            <td><span class="badge bg-warning text-dark">{{ att.bill_status }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-muted">No UnPaid Attendance Found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Bulk Mark Paid Button -->
+            <div class="text-center mt-4">
+                <button class="btn btn-success px-4" data-bs-toggle="modal" data-bs-target="#confirmModal">
+                    <i class="bi bi-check-circle"></i> Mark As Paid
+                </button>
+            </div>
+
+            <div id="responseMessage" class="mt-3 text-center"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Modal -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Confirm Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                Are you sure you want to mark last <strong>{{ days }}</strong> day{{ days|pluralize }} attendance as Paid?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="confirmProcess" type="button" class="btn btn-success">Yes, Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Single Worker Modal -->
+<div class="modal fade" id="confirmModal2" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Confirm Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                Are you sure you want to mark attendance as Paid for <strong id="workerIdDisplay"></strong>?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="confirmProcessSingle" type="button" class="btn btn-success">Yes, Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loader -->
+<div id="loader" style="display:none;" class="text-center mt-3">
+    <div class="spinner-border text-success"></div>
+</div>
+
+<!-- Summary Table per Worker -->
+<table class="table table-bordered table-striped mt-4">
+    <thead class="table-dark">
+        <tr>
+            <th>Worker Id</th>
+            <th>Worker Name</th>
+            <th>Avg Daily Salary</th>
+            <th>Total Working Days</th>
+            <th>Total Bill</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for att in unpaid_attendance_summary %}
+        <tr>
+            <td>{{ att.worker__LLordID }}</td>
+            <td>{{ att.worker__LName }}</td>
+            <td>{{ att.avg_daily_salary|floatformat:2 }}</td>
+            <td>{{ att.total_working_days }}</td>
+            <td>{{ att.total_bill|floatformat:2 }}</td>
+            <td>{{ att.status }}</td>
+            <td>
+                {% if att.status == "UnPaid" %}
+                <button type="button" class="btn btn-sm btn-success mark-paid-btn" 
+                        data-bs-toggle="modal" data-bs-target="#confirmModal2"
+                        data-worker="{{ att.worker__LLordID }}">
+                    Mark Paid
+                </button>
+                {% else %}
+                <span class="text-muted">Already Paid</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7" class="text-center">No unpaid attendance found</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- Pagination -->
+{% if unpaid_attendance_summary.has_other_pages %}
+<nav aria-label="Page navigation">
+  <ul class="pagination justify-content-center">
+    {% if unpaid_attendance_summary.has_previous %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ unpaid_attendance_summary.previous_page_number }}&search={{ search_query }}">Previous</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Previous</span></li>
+    {% endif %}
+
+    {% for num in unpaid_attendance_summary.paginator.page_range %}
+      {% if unpaid_attendance_summary.number == num %}
+        <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+      {% else %}
+        <li class="page-item"><a class="page-link" href="?page={{ num }}&search={{ search_query }}">{{ num }}</a></li>
+      {% endif %}
+    {% endfor %}
+
+    {% if unpaid_attendance_summary.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ unpaid_attendance_summary.next_page_number }}&search={{ search_query }}">Next</a>
+      </li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Next</span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<!-- JS -->
+<!-- JS Inline -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const loader = document.getElementById("loader");
+    const bulkConfirmBtn = document.getElementById("confirmProcess");
+    const bulkPaidButton = document.querySelector('[data-bs-target="#confirmModal"]');
+    const singleConfirmBtn = document.getElementById("confirmProcessSingle");
+
+    let selectedWorkerId = null;
+    let selectedRow = null;
+
+    function showToast(message, type="success") {
+        const toastHTML = `
+        <div class="toast align-items-center text-white bg-${type} border-0 position-fixed bottom-0 end-0 m-4"
+             role="alert" style="z-index:9999;">
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>`;
+        const div = document.createElement("div");
+        div.innerHTML = toastHTML;
+        document.body.appendChild(div);
+        const toast = new bootstrap.Toast(div.querySelector(".toast"));
+        toast.show();
+    }
+
+    function updateSummary(count, amount) {
+        const totalDaysElem = document.querySelector(".bg-warning h3");
+        const totalAmountElem = document.querySelector(".bg-danger h3");
+        const totalBadge = document.querySelector(".badge.bg-danger");
+
+        totalDaysElem.innerText = Math.max(0, parseInt(totalDaysElem.innerText) - count);
+        totalAmountElem.innerText = "Tk." + Math.max(0, parseFloat(totalAmountElem.innerText.replace("Tk.","")) - amount);
+        totalBadge.innerText = Math.max(0, parseInt(totalBadge.innerText) - count) + " Records";
+    }
+
+    // ---------------- BULK ----------------
+    if (bulkConfirmBtn) {
+        bulkConfirmBtn.addEventListener("click", function () {
+
+            loader.style.display = "block";
+            bulkConfirmBtn.disabled = true;
+
+            fetch("", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({ days: {{ days }} })
+            })
+            .then(res => res.json())
+            .then(data => {
+
+                loader.style.display = "none";
+
+                if (data.status === "success") {
+
+                    showToast(data.message, "success");
+
+                    const rows = document.querySelectorAll(".table-hover tbody tr");
+                    rows.forEach(row => {
+                        row.style.opacity = "0";
+                        setTimeout(() => row.remove(), 400);
+                    });
+
+                    updateSummary(data.updated_count, data.deducted_amount);
+
+                    bulkPaidButton.disabled = true;
+                    bulkPaidButton.classList.remove("btn-success");
+                    bulkPaidButton.classList.add("btn-secondary");
+
+                    bootstrap.Modal.getInstance(
+                        document.getElementById('confirmModal')
+                    ).hide();
+
+                } else {
+                    showToast(data.message, "danger");
+                    bulkConfirmBtn.disabled = false;
+                }
+            })
+            .catch(() => {
+                loader.style.display = "none";
+                showToast("Something went wrong!", "danger");
+                bulkConfirmBtn.disabled = false;
+            });
+        });
+    }
+
+    // ---------------- SINGLE ----------------
+    document.querySelectorAll(".mark-paid-btn").forEach(btn => {
+        btn.addEventListener("click", function () {
+            selectedWorkerId = this.dataset.worker;
+            selectedRow = this.closest("tr");
+            document.getElementById("workerIdDisplay").innerText = selectedWorkerId;
+        });
+    });
+
+    if (singleConfirmBtn) {
+        singleConfirmBtn.addEventListener("click", function () {
+
+            loader.style.display = "block";
+            singleConfirmBtn.disabled = true;
+
+            fetch("", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({
+                    worker_id: selectedWorkerId,
+                    days: {{ days }}
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+
+                loader.style.display = "none";
+
+                if (data.status === "success") {
+
+                    showToast(data.message, "success");
+
+                    if (selectedRow) {
+                        selectedRow.style.opacity = "0";
+                        setTimeout(() => selectedRow.remove(), 400);
+                    }
+
+                    updateSummary(data.updated_count, data.deducted_amount);
+
+                    bootstrap.Modal.getInstance(
+                        document.getElementById('confirmModal2')
+                    ).hide();
+
+                } else {
+                    showToast(data.message, "danger");
+                    singleConfirmBtn.disabled = false;
+                }
+            })
+            .catch(() => {
+                loader.style.display = "none";
+                showToast("Something went wrong!", "danger");
+                singleConfirmBtn.disabled = false;
+            });
+        });
+    }
+
+});
+</script>
+{% endblock %}

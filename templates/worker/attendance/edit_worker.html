@@ -1,0 +1,58 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+{% block title %}Edit Worker{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Edit Worker</h2>
+        <!-- Display messages -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} mt-3">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+        <h2>Worker Attendance List</h2>
+<div class="d-flex justify-content-between align-items-end mb-3">
+
+    <!-- Add Attendance -->
+    <a href="{% url 'worker:add_worker_attendance' %}" class="btn btn-primary">
+        + Add Attendance
+    </a>
+    <a href="{% url 'worker:worker_attendance_search_list' %}" class="btn btn-primary">
+         Attendance Search List
+    </a>
+</div>
+
+<table class="table table-striped table-bordered align-middle">
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        {{ form.non_field_errors }}
+
+        {% for field in form %}
+            <div class="mb-3">
+                <label class="form-label">
+                    {{ field.label }}
+                </label>
+
+                {{ field }}
+
+                {% if field.errors %}
+                    <div class="text-danger small">
+                        {{ field.errors }}
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary">
+            Update Worker
+        </button>
+
+        <a href="{% url 'worker:worker_list' %}" class="btn btn-secondary ms-2">
+            Cancel
+        </a>
+    </form>
+</div>
+{% endblock %}

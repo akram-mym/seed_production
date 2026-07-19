@@ -1,0 +1,49 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap mb-3">
+
+    <!-- Common Expense List -->
+    <a href="{% url 'account:common_expense_list' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'common_expense_list' %}
+            btn-primary
+       {% else %}
+            btn-outline-primary
+       {% endif %}">
+        <i class="fas fa-list"></i> Common Expense List
+    </a>
+    
+    <a href="{% url 'account:add_common_expense' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'add_common_expense' %}
+            btn-primary
+       {% else %}
+            btn-outline-primary
+       {% endif %}">
+        <i class="fas fa-list"></i> Add Common Expense
+    </a>
+    
+    <a href="{% url 'account:common_expense_head' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'common_expense_head' %}
+            btn-primary
+       {% else %}
+            btn-outline-primary
+       {% endif %}">
+        <i class="fas fa-list"></i> Common Expense Head
+    </a>
+    <a href="{% url 'account:common_expense_page' %}" 
+    class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'common_expense_page' %}
+            btn-primary
+       {% else %}
+            btn-outline-primary
+       {% endif %}">
+        <i class="fas fa-list"></i> Common Expense Page
+    </a>
+    <a href="{% url 'account:immediate_duebill_list' %}" 
+    class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'immediate_duebill_list' %}
+            btn-primary
+       {% else %}
+            btn-outline-primary
+       {% endif %}">
+        <i class="fas fa-list"></i> ImmediateDueBill
+    </a>
+</div>
+{% endblock %}

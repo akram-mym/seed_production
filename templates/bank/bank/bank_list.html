@@ -1,7 +1,8 @@
-{% extends "common_code/account_base.html" %}
-{% block title %}Profile - {{ request.user.username }}{% endblock %}
 
+{% extends "common_code/account_base.html" %}
+{% load static %}
 {% block content %}
+{% include "bank/bank_header.html" %}
 <h2>Bank List</h2>
 <a href="{% url 'bank:bank_add' %}" class="btn btn-primary mb-2">Add Bank</a>
 <table class="table table-bordered">
@@ -27,6 +28,9 @@
             <td>{{ bank.account_no }}</td>
             <td>
                 <a href="{% url 'bank:bank_edit' bank.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                <a href="{% url 'bank:bank_view_details' bank.pk %}" class="btn btn-sm btn-info">
+    <i class="fas fa-eye"></i> View Details
+</a>
                 <a href="{% url 'bank:bank_delete' bank.pk %}" class="btn btn-sm btn-danger">Delete</a>
             </td>
         </tr>

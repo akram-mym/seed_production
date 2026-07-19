@@ -1,0 +1,88 @@
+
+{% block content %}
+{% include "seed_growers/about/csg_info.html" %}
+
+
+
+<div class="container mt-4">
+
+    <h3 class="mb-3">
+        Seed Grower Bill & Delivery Report
+    </h3>
+
+    <table class="table table-bordered table-striped table-sm">
+
+        <thead class="table-dark">
+            <tr>
+                <th>Seed Growers</th>               
+                <th class="text-end">Total Debt</th>
+                <th class="text-end">Total Credit</th>                
+                <th class="text-end">Total Inputs</th>
+                <th class="text-end">Total Due</th>
+                <th class="text-end">Credit Bill %</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in report_data %}
+            <tr>
+                <td>
+                    {{ row.grower.LName }}
+                    ({{ row.grower.LLordID|slice:"-6:" }})
+                </td>             
+
+                <td class="text-end">
+                    {{ row.total_debt|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ row.total_credit|floatformat:2 }}
+                </td>                
+
+                <td class="text-end">
+                    {{ row.total_delivery_amount|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ row.total_due|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ row.credit_percent }}%
+                </td>
+            </tr>
+            {% endfor %}
+
+        </tbody>
+
+        <tfoot>
+            <tr class="table-warning fw-bold">
+                <td>Grand Total</td>               
+
+                <td class="text-end">
+                    {{ grand_debt|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ grand_credit|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ grand_delivery|floatformat:2 }}
+                </td>
+
+                <td class="text-end">
+                    {{ grand_due|floatformat:2 }}
+                </td>               
+
+                <td class="text-end">
+                    {{ grand_credit_percent }}%
+                </td>
+            </tr>
+        </tfoot>
+
+    </table>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,145 @@
+{% include "account/expense/common_expense_header.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <h3 class="card-title">Common Expense List</h3>
+                </div>
+
+                <!-- 🔍 Search + Per Page -->
+                <div class="col-md-4">
+                    <form method="get" class="d-flex gap-2">
+                        <input type="text" name="search" class="form-control" placeholder="Search..." value="{{ search }}">
+
+                        <select name="per_page" class="form-control" onchange="this.form.submit()">
+                            <option value="10" {% if per_page == '10' %}selected{% endif %}>10</option>
+                            <option value="20" {% if per_page == '20' %}selected{% endif %}>20</option>
+                            <option value="50" {% if per_page == '50' %}selected{% endif %}>50</option>
+                            <option value="100" {% if per_page == '100' %}selected{% endif %}>100</option>
+                        </select>
+
+                        <button type="submit" class="btn btn-primary">Search</button>
+                    </form>
+                </div>
+
+                <!-- ➕ Add Button -->
+                <div class="col-md-4 text-end">
+                    <a href="{% url 'account:add_common_expense' %}" class="btn btn-primary">
+                        Add Common Expense
+                    </a>
+                </div>
+            </div>
+
+            {% if search %}
+                <div class="mt-2">
+                    Search: <strong>{{ search }}</strong>
+                </div>
+            {% endif %}
+
+        </div>
+
+        <div class="card-body">
+            <div class="table-responsive">
+
+                <table class="table table-bordered table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Expense Type</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                            <th>Block Name</th>
+                            <th>Description</th>
+                            <th>Invoice Img</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for expense in page_obj %}
+                        <tr>
+                            <td>{{ expense.id }}</td>
+                            <td>{{ expense.subhead }}</td>
+                            <td class="text-end">{{ expense.amount }}</td>
+                            <td>{{ expense.expense_date|date:"Y-m-d" }}</td>
+                            <td>{{ expense.b_id.b_name }}</td>
+                            <td>{{ expense.remarks }}</td>
+
+                            <td>
+                                {% if expense.invoice_img %}
+                                    {% if expense.invoice_img.url|lower|slice:"-4:" == ".pdf" %}
+                                        <a href="{{ expense.invoice_img.url }}" class="btn btn-outline-primary btn-sm">
+                                            View PDF
+                                        </a>
+                                    {% else %}
+                                        <img src="{{ expense.invoice_img.url }}" class="img-thumbnail" style="max-height:60px;">
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a href="{% url 'account:common_expense_update' expense.id %}" class="btn btn-info btn-sm">Edit</a>
+                                <a href="{% url 'account:common_expense_detail' expense.id %}" class="btn btn-primary btn-sm">Detail</a>
+                                <a href="{% url 'account:common_expense_delete' expense.id %}" class="btn btn-danger btn-sm">Delete</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8">No common expenses found.</td>
+                        </tr>
+                        {% endfor %}
+
+                        <!-- 🔢 Total -->
+                        {% if page_obj %}
+                        <tr class="table-secondary fw-bold">
+                            <td colspan="2" class="text-end">Total:</td>
+                            <td class="text-end">{{ total_amount_all|floatformat:"2" }}</td>
+                            <td colspan="5"></td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+
+            </div>
+
+            <!-- 🔁 Pagination -->
+            <nav>
+                <ul class="pagination justify-content-center">
+
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1&per_page={{ per_page }}&search={{ search }}">First</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}&per_page={{ per_page }}&search={{ search }}">Previous</a>
+                        </li>
+                    {% endif %}
+
+                    <li class="page-item active">
+                        <span class="page-link">
+                            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                        </span>
+                    </li>
+
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}&per_page={{ per_page }}&search={{ search }}">Next</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&per_page={{ per_page }}&search={{ search }}">Last</a>
+                        </li>
+                    {% endif %}
+
+                </ul>
+            </nav>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

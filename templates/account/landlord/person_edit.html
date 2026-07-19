@@ -1,0 +1,16 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <h2>{{ title }}</h2>
+
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for field in form %}
+            {{ field }}
+        {% endfor %}
+        <button type="submit" class="btn btn-primary">Upload</button>
+    </form>
+</div>
+
+{% endblock %}

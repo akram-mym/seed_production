@@ -1,0 +1,15 @@
+{% extends "common_code/account_base.html" %}
+{% block content %}
+<!-- Include header info -->
+{% include "land/land_header.html" %}
+<div class="container mt-4">
+    <h4 class="mb-3">Confirm Delete Land Measure</h4>
+    <p>Are you sure you want to delete the land measure for plot <strong>{{ landmeasure.plot_no }}</strong> measured on <strong>{{ landmeasure.measure_date|date:"d-m-Y" }}</strong>?</p>
+    
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, Delete</button>
+        <a href="{% url 'land:land_measure_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

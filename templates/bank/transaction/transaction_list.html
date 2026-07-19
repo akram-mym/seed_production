@@ -1,0 +1,141 @@
+{% include "account/common.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}
+    {{ title }}
+{% endblock %}
+
+{% block content %}
+{% include "bank/bank_header.html" %}
+<div class="container-fluid mt-4">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">{{ title }}</h3>
+            <p class="text-muted mb-0">
+                All bank transaction records
+            </p>
+        </div>
+
+        <a href="{% url 'bank:transaction_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Transaction
+        </a>
+    </div>
+
+    <!-- Transaction Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th width="5%">#</th>
+                            <th>Date</th>
+                            <th>Bank</th>
+                            <th>Cheque No</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Reference</th>
+                            <th>Description</th>
+                            <th>Created By</th>
+                            <th width="15%" class="text-center">
+                                Action
+                            </th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for transaction in transactions %}
+                        <tr>
+
+                            <td>
+                                {{ forloop.counter }}
+                            </td>
+
+                            <td>
+                                {{ transaction.transaction_date|date:"d M Y h:i A" }}
+                            </td>
+
+                            <td>
+                                <strong>
+                                    {{ transaction.bank.bank_name }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ transaction.cheque_number|default:"-" }}
+                            </td>
+
+                            <td>
+                                {% if transaction.type == 'credit' %}
+                                    <span class="badge bg-success">
+                                        Credit
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-danger">
+                                        Withdraw
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td class="fw-bold">
+                                ৳ {{ transaction.amount|floatformat:2|intcomma }}
+                            </td>
+
+                            <td>
+                                {{ transaction.reference_no|default:"-" }}
+                            </td>
+
+                            <td>
+                                {{ transaction.description|default:"No description" }}
+                            </td>
+
+                            <td>
+                                {% if transaction.created_by %}
+                                    {{ transaction.created_by.username }}
+                                {% else %}
+                                    System
+                                {% endif %}
+                            </td>
+
+                            <td class="text-center">
+
+                                <a href="{% url 'bank:transaction_update' transaction.id %}"
+                                   class="btn btn-sm btn-warning">
+                                    <i class="fas fa-edit">Edit</i>
+                                </a>
+
+                                <a href="{% url 'bank:transaction_delete' transaction.id %}"
+                                   class="btn btn-sm btn-danger"
+                                   onclick="return confirm('Are you sure?')">
+                                    <i class="fas fa-trash">Delete</i>
+                                </a>
+
+                            </td>
+
+                        </tr>
+                        {% empty %}
+
+                        <tr>
+                            <td colspan="10" class="text-center py-4">
+                                <div class="text-muted">
+                                    No transaction found.
+                                </div>
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}

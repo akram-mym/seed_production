@@ -1,37 +1,246 @@
-{% extends "common_code/account_base.html" %}
-{% block title %}Profile - {{ request.user.username }}{% endblock %}
-
-{% block content %}
-
+{% include "account/common.html" %}
+{% load static %}
+{% block content %}     
+{% include "bank/bank_header.html" %}
 <h2>{% if bank %}Edit{% else %}Add{% endif %} Bank</h2>
 
-<form method="post">
-    {% csrf_token %}
-    <div class="mb-3">
-        <label for="bank_name" class="form-label">Bank Name</label>
-        <input type="text" class="form-control" id="bank_name" name="bank_name" value="{{ bank.bank_name|default_if_none:'' }}">
-    </div>
-    <div class="mb-3">
-        <label for="branch" class="form-label">Branch</label>
-        <input type="text" class="form-control" id="branch" name="branch" value="{{ bank.branch|default_if_none:'' }}">
-    </div>
-    <div class="mb-3">
-        <label for="router_no" class="form-label">Router No</label>
-        <input type="text" class="form-control" id="router_no" name="router_no" value="{{ bank.router_no|default_if_none:'' }}">
-    </div>
-    <div class="mb-3">
-        <label for="bank_mobile" class="form-label">Bank Mobile</label>
-        <input type="text" class="form-control" id="bank_mobile" name="bank_mobile" value="{{ bank.bank_mobile|default_if_none:'' }}">
-    </div>
-    <div class="mb-3">
-        <label for="ac_title" class="form-label">Account Title</label>
-        <input type="text" class="form-control" id="ac_title" name="ac_title" value="{{ bank.ac_title|default_if_none:'' }}">
-    </div>
-    <div class="mb-3">
-        <label for="account_no" class="form-label">Account Number</label>
-        <input type="text" class="form-control" id="account_no" name="account_no" value="{{ bank.account_no|default_if_none:'' }}">
-    </div>
-    <button type="submit" class="btn btn-primary">{% if bank %}Update{% else %}Add{% endif %} Bank</button>
-    <a href="{% url 'bank:bank_list' %}" class="btn btn-secondary">Cancel</a>
-</form>
+<style>
+    .colorful-form .form-group {
+        margin-bottom: 1.5rem;
+        position: relative;
+        transition: transform 0.2s;
+    }
+    
+    .colorful-form .form-group:hover {
+        transform: translateY(-2px);
+    }
+    
+    .colorful-form .form-label {
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        border-radius: 8px 8px 0 0;
+        font-weight: 600;
+        font-size: 0.9rem;
+        letter-spacing: 0.5px;
+        color: white;
+        margin-bottom: 0;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        position: relative;
+        z-index: 1;
+    }
+    
+    /* Different colors for each label */
+    .colorful-form .label-bank-name {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    .colorful-form .label-branch {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+    
+    .colorful-form .label-address {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+    
+    .colorful-form .label-router {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    }
+    
+    .colorful-form .label-email {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+    }
+    
+    .colorful-form .label-mobile {
+        background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+    }
+    
+    .colorful-form .label-account-title {
+        background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+    }
+    
+    .colorful-form .label-account-no {
+        background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+    }
+    
+    .colorful-form .form-control {
+        border: 2px solid #e0e0e0;
+        border-radius: 0 8px 8px 8px;
+        padding: 0.75rem 1rem;
+        transition: all 0.3s;
+        background: white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    }
+    
+    .colorful-form .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        outline: none;
+    }
+    
+    .colorful-form .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        border-radius: 8px;
+        transition: all 0.3s;
+        box-shadow: 0 4px 6px rgba(102, 126, 234, 0.25);
+    }
+    
+    .colorful-form .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    .colorful-form .btn-secondary {
+        background: linear-gradient(135deg, #757f9a 0%, #d7dde8 100%);
+        border: none;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        border-radius: 8px;
+        transition: all 0.3s;
+        margin-left: 1rem;
+    }
+    
+    .colorful-form .btn-secondary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+    }
+    
+    /* Card-like container */
+    .form-container {
+        background: rgba(255, 255, 255, 0.9);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(5px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    /* Row spacing */
+    .colorful-form .row {
+        margin-bottom: 1rem;
+    }
+    
+    /* Animation for form appearance */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .colorful-form .form-group {
+        animation: fadeInUp 0.5s ease forwards;
+        opacity: 0;
+    }
+    
+    .colorful-form .form-group:nth-child(1) { animation-delay: 0.1s; }
+    .colorful-form .form-group:nth-child(2) { animation-delay: 0.2s; }
+    .colorful-form .form-group:nth-child(3) { animation-delay: 0.3s; }
+    .colorful-form .form-group:nth-child(4) { animation-delay: 0.4s; }
+    .colorful-form .form-group:nth-child(5) { animation-delay: 0.5s; }
+    .colorful-form .form-group:nth-child(6) { animation-delay: 0.6s; }
+    .colorful-form .form-group:nth-child(7) { animation-delay: 0.7s; }
+    .colorful-form .form-group:nth-child(8) { animation-delay: 0.8s; }
+</style>
+
+<div class="form-container">
+    <form method="post" class="colorful-form">
+        {% csrf_token %}
+        
+        <!-- Row 1: Bank Name and Branch -->
+        <div class="row">
+            <div class="col-md-6 mb-3 form-group">
+                <label for="bank_name" class="form-label label-bank-name">
+                    <i class="fas fa-university"></i> Bank Name
+                </label>
+                <input type="text" class="form-control" id="bank_name" name="bank_name"
+                    value="{{ bank.bank_name|default_if_none:'' }}" placeholder="Enter bank name">
+            </div>
+
+            <div class="col-md-6 mb-3 form-group">
+                <label for="branch" class="form-label label-branch">
+                    <i class="fas fa-code-branch"></i> Branch
+                </label>
+                <input type="text" class="form-control" id="branch" name="branch"
+                    value="{{ bank.branch|default_if_none:'' }}" placeholder="Enter branch name">
+            </div>
+        </div>
+        
+        <!-- Row 2: Address -->
+        <div class="form-group">
+            <label for="address" class="form-label label-address">
+                <i class="fas fa-map-marker-alt"></i> Address
+            </label>
+            <input type="text" class="form-control" id="address" name="address" 
+                value="{{ bank.address|default_if_none:'' }}" placeholder="Enter complete address">
+        </div>
+        
+        <!-- Row 3: Router No, Email, Mobile -->
+        <div class="row">
+            <div class="col-md-4 mb-3 form-group">
+                <label for="router_no" class="form-label label-router">
+                    <i class="fas fa-network-wired"></i> Router No
+                </label>
+                <input type="text" class="form-control" id="router_no" name="router_no" 
+                    value="{{ bank.router_no|default_if_none:'' }}" placeholder="Enter router number">
+            </div>
+            
+            <div class="col-md-4 mb-3 form-group">
+                <label for="br_email" class="form-label label-email">
+                    <i class="fas fa-envelope"></i> Branch Email
+                </label>
+                <input type="email" class="form-control" id="br_email" name="br_email" 
+                    value="{{ bank.br_email|default_if_none:'' }}" placeholder="branch@example.com">
+            </div>
+            
+            <div class="col-md-4 mb-3 form-group">
+                <label for="bank_mobile" class="form-label label-mobile">
+                    <i class="fas fa-phone-alt"></i> Bank Mobile
+                </label>
+                <input type="tel" class="form-control" id="bank_mobile" name="bank_mobile" 
+                    value="{{ bank.bank_mobile|default_if_none:'' }}" placeholder="Enter mobile number">
+            </div>
+        </div>
+        
+        <!-- Row 4: Account Title and Number -->
+        <div class="row">
+            <div class="col-md-6 mb-3 form-group">
+                <label for="ac_title" class="form-label label-account-title">
+                    <i class="fas fa-user-tag"></i> Account Title
+                </label>
+                <input type="text" class="form-control" id="ac_title" name="ac_title" 
+                    value="{{ bank.ac_title|default_if_none:'' }}" placeholder="Enter account title">
+            </div>
+            
+            <div class="col-md-6 mb-3 form-group">
+                <label for="account_no" class="form-label label-account-no">
+                    <i class="fas fa-credit-card"></i> Account Number
+                </label>
+                <input type="text" class="form-control" id="account_no" name="account_no" 
+                    value="{{ bank.account_no|default_if_none:'' }}" placeholder="Enter account number">
+            </div>
+        </div>
+        
+        <!-- Form Actions -->
+        <div class="form-group text-center mt-4">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> {% if bank %}Update{% else %}Add{% endif %} Bank
+            </button>
+            <a href="{% url 'bank:bank_list' %}" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Cancel
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Add Font Awesome for icons (add this to your base template if not already present) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 {% endblock %}

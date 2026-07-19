@@ -1,0 +1,68 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}{{title}}{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Financial Dashboard - Overview</h2>
+
+    <table class="table table-bordered table-sm align-middle financial-table">
+        <thead class="table-dark text-center">
+            <tr>
+                <th>#</th>
+                <th>--</th>
+                <th>Income</th>
+                <th> Expanse</th>
+                <th>Dues</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td class="text-center">1</td>
+                <td>Seed Buyer Income</td>
+                <td class="text-end text-success">{{ total_seedbuyerbill_credit|floatformat:2 }}</td>
+                <td class="text-end text-success">{{ total_seedbuyerbill_debt|floatformat:2 }}</td> 
+                <td class="text-end text-danger">{{ total_seedbuyerbill_due|floatformat:2 }}</td>       
+            </tr>
+            <tr>
+                <td class="text-center">2</td>
+                <td>Total Expense</td>
+                <td class="text-end text-danger">{{0.00|floatformat:2}}</td>
+                <td class="text-end text-danger">{{ total_common_expense|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="text-center">3</td>
+                <td><strong>Contract Growers Bill</strong></td>                
+                <td class="text-end text-success">{{ total_growerbill_credit|floatformat:2 }}</td>
+                <td class="text-end text-success">{{ total_growerbill_debt|floatformat:2 }}</td>
+                <td class="text-end text-danger">{{ total_growerbill_due|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="text-center">4</td>
+                <td><strong>Product Bill</strong></td>
+                <td class="text-end text-success">{{ total_product_debt|floatformat:2 }}</td>
+                <td class="text-end text-success">{{ total_product_credit|floatformat:2 }}</td>
+                <td class="text-end text-danger">{{ total_product_due|floatformat:2 }}</td>
+            </tr>   
+
+
+
+
+            <tr class="table-secondary">
+                <td class="text-center">3</td>
+                <td><strong>Net Profit/Loss</strong></td>
+                {% comment %} <td class="text-end {% if net_profit_loss >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    <strong>{{ net_profit_loss|floatformat:2 }}</strong>
+                </td> {% endcomment %}
+                <td class="text-end"><strong>{{total_income|floatformat:2}}</td>
+                <td class="text-end"><strong>{{total_expenses|floatformat:2}}</td>
+                <td class="text-end {% if total_dues >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    <strong>{{total_dues|floatformat:2}}</td>
+            </tr>
+        </tbody>
+
+
+
+{% endblock %}    
+
+    

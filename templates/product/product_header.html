@@ -3,14 +3,23 @@
   <h1>Welcome, {{ profile.user }}</h1>
 {% endif %}
 <div class="d-flex flex-wrap mb-3">
-    <a href="{% url 'product:product_company_list' %}" class="btn btn-outline-primary me-2 mb-2">CompanyList</a>
-    <a href="{% url 'product:product_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Product List</a>
-    <a href="{% url 'product:company_received_invoice_list_func' %}" class="btn btn-outline-primary me-2 mb-2">+ Receive Invoice </a>
-    <a href="{% url 'product:receipts_dashboard' %}" class="btn btn-outline-primary me-2 mb-2">Receive Product </a>
+    <a href="{% url 'product:product_company_list' %}" class="btn btn-outline-primary me-2 mb-2">Company List</a>
+    <a href="{% url 'product:product_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Product</a>
+    <a href="{% url 'product:product_list' %}" class="btn btn-outline-primary me-2 mb-2">Product List</a>
+    <a href="{% url 'product:product_received_list' %}" class="btn btn-outline-primary me-2 mb-2"> Received Product List</a>    
+    <a href="{% url 'product:company_received_invoice_list' %}" class="btn btn-outline-primary me-2 mb-2">+ Add  && Receive Company Invoice </a>
+    <a href="{% url 'product:product_received_create' %}" class="btn btn-outline-primary me-2 mb-2"> + Create Receive Product </a>
+    
+    <a href="{% url 'product:receipts_dashboard' %}" class="btn btn-outline-primary me-2 mb-2">Received Product </a>
+
+    <a href="{% url 'product:company_delivery_invoice_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Create Delivery Invoice </a>
+    
+    
     <a href="{% url 'product:company_delivery_invoice_list' %}" class="btn btn-outline-primary me-2 mb-2">Delivery Invoice </a>
     <a href="{% url 'product:product_delivery_create' %}" class="btn btn-outline-primary me-2 mb-2">Delivery Product </a>
-        
-    
-    <a href="{% url 'seed_growers:bill_date_search' %}" class="btn btn-outline-primary me-2 mb-2">Product Date Search</a>    
+
+    <a href="{% url 'product:product_bill_create' %}" class="btn btn-outline-primary me-2 mb-2">+ Add Bill </a>        
+    <a href="{% url 'product:invoice_search' %}" class="btn btn-outline-primary me-2 mb-2">Invoice Search</a>
+    <a href="{% url 'product:bill_date_search' %}" class="btn btn-outline-primary me-2 mb-2">Product Date Search</a>    
 </div>
 {% endblock %}

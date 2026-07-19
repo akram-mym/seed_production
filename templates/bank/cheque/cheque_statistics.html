@@ -1,0 +1,196 @@
+{% include "account/common.html" %}
+{% load static %}
+{% block content %}
+{% include "bank/bank_header.html" %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>{{ title }}</h2>
+    </div>
+    <!-- Overall Statistics -->
+    <div class="row">
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-primary text-white">
+                <div class="card-body text-center">
+                    <h5>Total</h5>
+                    <h3>{{ overall.total }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-success text-white">
+                <div class="card-body text-center">
+                    <h5>Used</h5>
+                    <h3>{{ overall.used }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-info text-white">
+                <div class="card-body text-center">
+                    <h5>Available</h5>
+                    <h3>{{ overall.available }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-warning text-dark">
+                <div class="card-body text-center">
+                    <h5>Pending</h5>
+                    <h3>{{ overall.pending }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-danger text-white">
+                <div class="card-body text-center">
+                    <h5>Cancelled</h5>
+                    <h3>{{ overall.cancelled }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2 mb-3">
+            <div class="card shadow-sm border-0 bg-dark text-white">
+                <div class="card-body text-center">
+                    <h5>Total Amount</h5>
+                    <h4 class="text-end">{{ overall.total_amount|floatformat:2|default:0 }}</h4>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bank Wise Statistics -->
+    <div class="card mt-4 shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Bank Wise Statistics</h5>
+        </div>
+
+        <div class="card-body table-responsive">
+
+            <table class="table table-bordered table-striped">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Bank Name</th>
+                        <th>Total</th>
+                        <th>Used</th>
+                        <th>Available</th>
+                        <th>Cancelled</th>
+                        <th class="text-end">Total Amount</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for stat in bank_stats %}
+                    <tr>
+                        <td>{{ stat.bank_name }}</td>
+                        <td>{{ stat.total|default:0 }}</td>
+                        <td>{{ stat.used|default:0 }}</td>
+                        <td>{{ stat.available|default:0 }}</td>
+                        <td>{{ stat.cancelled|default:0 }}</td>
+                        <td class="text-end">{{ stat.amount|floatformat:2|default:0 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center">
+                            No Data Found
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+
+        </div>
+    </div>
+
+    <!-- Monthly Trend -->
+    <div class="card mt-4 shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Monthly Trend</h5>
+        </div>
+
+        <div class="card-body">
+
+            <table class="table table-bordered">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>Month</th>
+                        <th>Total Cheques</th>
+                        <th>Used Cheques</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for month in monthly_data %}
+                    <tr>
+                        <td>{{ month.month }}</td>
+                        <td>{{ month.total }}</td>
+                        <td>{{ month.used }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="card mt-4 shadow-sm mb-5">
+
+        <div class="card-header">
+            <h5 class="mb-0">Recent Activity</h5>
+        </div>
+
+        <div class="card-body table-responsive">
+
+            <table class="table table-hover table-bordered">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Cheque No</th>
+                        <th>Bank</th>
+                        <th>Status</th>
+                        <th>Amount</th>
+                        <th>Updated</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for cheque in recent_activity %}
+                    <tr>
+                        <td>{{ cheque.cheque_number }}</td>
+                        <td>{{ cheque.bank.bank_name }}</td>
+                        <td>
+                            <span class="badge bg-primary">
+                                {{ cheque.status }}
+                            </span>
+                        </td>
+                        <td class="text-end">{{ cheque.amount|floatformat:2|default:0 }}</td>
+                        <td>{{ cheque.updated_at }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center">
+                            No Recent Activity
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

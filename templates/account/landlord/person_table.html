@@ -6,16 +6,24 @@
             <th>Mobile</th>
             <th>Category</th>
             <th>Status</th>
+            <th>Company</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
         {% for l in page_obj %}
         <tr>
-            <td>{{ l.LLordID }}</td>
+            <td>{{ l.LLordID|slice:"8:" }}</td>
             <td>{{ l.LName }}</td>
             <td>{{ l.LMobile }}</td>
             <td>{{ l.category|default:"-" }}</td>
             <td>{{ l.status }}</td>
+            <td>{{l.com_id.cname|safe}}</td>
+            <td>
+                <a href="{% url 'account:person_edit' l.LLordID %}" class="btn btn-sm btn-primary">
+                    ✏️ Edit
+                </a>
+            </td>
         </tr>
         {% empty %}
         <tr>

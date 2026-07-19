@@ -1,0 +1,103 @@
+{% extends "common_code/account_base.html" %}
+{% load humanize %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+<div class="container mt-4">
+
+    <h4 class="mb-3">Seed Buyer – Total Bills Summary</h4>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover table-sm align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Landlord</th>
+                    <th class="text-end">Total Debt</th>
+                    <th class="text-end">Total Credit</th>
+                    <th class="text-end">Credit %</th>
+                    <th class="text-end">Total Due</th>
+                    <th class="text-center">Bills</th>
+                    <th>Views<th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in landlord_totals %}
+                <tr {% if row.credit_bill_percentage == 100 %}class="table-success"{% endif %}>
+                    
+                    <td class="text-center">{{ forloop.counter }}</td>
+
+                    <td>
+                        {{ row.cc_ID__LName }}
+                    </td>
+
+                    <td class="text-end text-danger">
+                        {{ row.total_debt|default:0|floatformat:2|intcomma }}
+                    </td>
+
+                    <td class="text-end text-success">
+                        {{ row.total_credit|default:0|floatformat:2|intcomma }}
+                    </td>
+
+                    <td class="text-end fw-bold">
+                        {{ row.credit_bill_percentage|floatformat:2 }}%
+                    </td>
+
+                    <td class="text-end fw-bold">
+                        {{ row.total_due|floatformat:2|intcomma }}
+                    </td>
+
+                    <td class="text-center">
+                        {{ row.bill_count }}
+                    </td> 
+
+                    <td>
+                        {% if row.cc_ID %}
+                            <a href="{% url 'seedbuyer:sbc_buyer_bill_detail' row.cc_ID %}" 
+                            class="btn btn-sm btn-primary">
+                                View
+                            </a>
+                        {% else %}
+                            <span class="text-muted">No Bill</span>
+                        {% endif %}
+                    </td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted">
+                        No bills found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+            <!-- Grand Total -->
+            <tfoot class="table-secondary fw-bold">
+                <tr>
+                    <td colspan="2" class="text-end">Grand Total</td>
+
+                    <td class="text-end text-danger">
+                        {{ grand_totals.total_debt|default:0|floatformat:2|intcomma }}
+                    </td>
+
+                    <td class="text-end text-success">
+                        {{ grand_totals.total_credit|default:0|floatformat:2|intcomma }}
+                    </td>
+
+                    <td class="text-end">
+                        {{ grand_totals.credit_percentage|floatformat:2 }}%
+                    </td>
+                    <td class="text-end">
+                        {{ grand_total_due|floatformat:2|intcomma }}
+                    </td>
+
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+</div>
+{% endblock %}

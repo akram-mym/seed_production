@@ -1,4 +1,5 @@
 from itertools import count
+import re
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 
@@ -7,10 +8,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views.generic import ListView, DetailView
 
-from account.models import UserProfile
+from account.models import Byear, UserProfile
 from bank import models
 from product.stock_service import rollback_delivery_stock
-from .models import ProductCompany, ProductDelivery
+from .models import ProductBill, ProductCompany, ProductDelivery
 from .forms import ProductCompanyForm, ProductDeliveryForm
 from django.urls import reverse_lazy
 from django.views.generic.edit import CreateView, UpdateView, DeleteView
@@ -45,6 +46,20 @@ def product_company_create(request):
         form = ProductCompanyForm(request.POST)
         if form.is_valid():
             company = form.save(commit=False)
+            # 1️⃣ সর্বশেষ code নিন
+            # last_company = ProductCompany.objects.order_by('-id').first()
+            last_company = ProductCompany.objects.order_by('-prod_com_code').first()
+            if last_company and last_company.prod_com_code:
+                # code থেকে number অংশ বের করা
+                last_number = int(last_company.prod_com_code.split('_')[1])
+                new_number = last_number + 1
+            else:
+                new_number = 1
+
+            # 2️⃣ নতুন code বানানো
+            new_code = f"PC_{new_number:03d}"  # 001, 002, 003 ...            
+            
+            company.prod_com_code = new_code
             company.com_id = user_profile.com_id
             company.save()
             messages.success(request, 'Company created successfully!')
@@ -200,26 +215,34 @@ def product_create(request):
 
     if request.method == 'POST':
         form = ProductForm(request.POST)
+
         if form.is_valid():
             product = form.save(commit=False)
 
-            # --- Generate product_code ---
-            com_id_code = str(user_profile.com_id.pk)
-            product_type_code = product.product_type_code   # model property
+            # assign company
+            product.com_id = user_profile.com_id
+            product.save()  # 👈 প্রথমে save (pk generate হবে)
 
-            # First letters of each word in product_name (max 3)
+            # product type
+            product_type = product.product_type
+
+            # first letters from product name (max 3)
             words = product.product_name.split()
             name_letters = ''.join([w[0] for w in words if w]).upper()[:3]
 
-            # Combine
-            product.product_code = f'{com_id_code}{product_type_code}{name_letters}'
+            # unique product code with pk
+            product.product_code = (
+                f"{user_profile.com_id.pk}"
+                f"{product_type}"
+                f"{name_letters}"
+                f"{product.pk}"
+            )
 
-            # Assign com_id
-            product.com_id = user_profile.com_id
+            product.save(update_fields=['product_code'])
 
-            product.save()
             messages.success(request, 'Product created successfully!')
             return redirect('Product:product_list')
+
     else:
         form = ProductForm()
 
@@ -229,31 +252,53 @@ def product_create(request):
     })
 
 
-
 @login_required
 def product_update(request, pk):
     user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    product = get_object_or_404(Product, pk=pk, com_id=user_profile.com_id)
+
+    product = get_object_or_404(
+        Product,
+        pk=pk,
+        com_id=user_profile.com_id
+    )
 
     if request.method == 'POST':
         form = ProductForm(request.POST, instance=product)
+
         if form.is_valid():
             product = form.save(commit=False)
 
-            # Regenerate product_code if name or type changed
-            com_id_code = str(user_profile.com_id.pk)
-            type_dict = {str(v[1]): str(v[0]) for v in Product._meta.get_field('product_type').choices}
-            product_type_code = type_dict.get(product.product_type, '0')
-            name_letters = ''.join([c for c in product.product_name if c.isalpha()][:3]).upper()
-            product.product_code = f'{com_id_code}{product_type_code}{name_letters}'
-
+            # update company (safe side)
+            product.com_id = user_profile.com_id
             product.save()
+
+            # product type
+            product_type = product.product_type
+
+            # same logic as create view
+            words = product.product_name.split()
+            name_letters = ''.join([w[0] for w in words if w]).upper()[:3]
+
+            # UNIQUE product code using pk
+            product.product_code = (
+                f"{user_profile.com_id.pk}"
+                f"{product_type}"
+                f"{name_letters}"
+                f"{product.pk}"
+            )
+
+            product.save(update_fields=['product_code'])
+
             messages.success(request, 'Product updated successfully!')
             return redirect('Product:product_list')
+
     else:
         form = ProductForm(instance=product)
 
-    return render(request, 'product//product/product_form.html', {'form': form, 'title': 'Update Product'})
+    return render(request, 'product/product/product_form.html', {
+        'form': form,
+        'title': 'Update Product'
+    })
 
 
 @login_required
@@ -278,6 +323,8 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from .models import CompanyReceivedInvoice
 from .forms import CompanyReceivedInvoiceForm
+from django.db import transaction
+
 
 @login_required
 def company_received_invoice_list(request):
@@ -288,10 +335,11 @@ def company_received_invoice_list(request):
         invoices = invoices.filter(
             Q(invoice_no__icontains=query) |
             Q(product_company__name__icontains=query) |
-            Q(received_by__icontains=query)
+            Q(received_by__icontains=query) |
+            Q(invoice__invoice_no__icontains=query)
         )
 
-    return render(request, 'product/product/company_received_invoice/list.html', {
+    return render(request, 'product/product/company_received_invoice/company_received_invoice_list.html', {
         'invoices': invoices,
         'query': query,
     })
@@ -306,37 +354,56 @@ def company_received_invoice_detail(request, pk):
 
 
 @login_required
+@transaction.atomic
 def company_received_invoice_create(request):
-    if request.method == 'POST':
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_emp = user_profile.login_emp
+    user_byear = user_profile.byear  # Byear instance
+    
+    
+    if request.method == "POST":
         form = CompanyReceivedInvoiceForm(request.POST)
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Invoice created successfully!')
-            return redirect('product:company_received_invoice_list_func')
+            invoice = form.save(commit=False)
+            invoice.created_by = user_emp
+            invoice.byear = user_byear
+            invoice.save()
+            messages.success(request, "Invoice created successfully!")
+            return redirect("product:company_received_invoice_list")
     else:
         form = CompanyReceivedInvoiceForm()
 
-    return render(request, 'product/product/company_received_invoice/form.html', {
-        'form': form,
-        'title': 'Add Invoice'
+    return render(request, "product/product/company_received_invoice/company_received_invoice_form.html", {
+        "form": form,
+        "title": "Add Invoice"
     })
 
 
 @login_required
+@transaction.atomic
 def company_received_invoice_update(request, pk):
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_emp = user_profile.login_emp
+    user_byear = user_profile.byear  # Byear instance
+    print(f"User Byear: {user_byear}")
+
     invoice = get_object_or_404(CompanyReceivedInvoice, pk=pk)
-    if request.method == 'POST':
+
+    if request.method == "POST":
         form = CompanyReceivedInvoiceForm(request.POST, instance=invoice)
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Invoice updated successfully!')
-            return redirect('product:company_received_invoice_detail_func', pk=invoice.pk)
+            invoice = form.save(commit=False)
+            invoice.created_by = user_emp
+            invoice.byear = user_byear
+            invoice.save()
+            messages.success(request, "Invoice updated successfully!")
+            return redirect("product:company_received_invoice_list")
     else:
         form = CompanyReceivedInvoiceForm(instance=invoice)
 
-    return render(request, 'product/product/company_received_invoice/form.html', {
-        'form': form,
-        'title': 'Update Invoice'
+    return render(request, "product/product/company_received_invoice/company_received_invoice_form.html", {
+        "form": form,
+        "title": "Update Invoice"
     })
 
 
@@ -346,7 +413,7 @@ def company_received_invoice_delete(request, pk):
     if request.method == 'POST':
         invoice.delete()
         messages.success(request, 'Invoice deleted successfully!')
-        return redirect('product:company_received_invoice_list_func')
+        return redirect('product:company_received_invoice_list')
     return render(request, 'product/product/company_received_invoice/confirm_delete.html', {
         'invoice': invoice
     })
@@ -382,16 +449,20 @@ from account.models import Company
 # FUNCTION-BASED VIEWS
 # ==============================================
 
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q, Sum
+from django.shortcuts import render
+from product.models import ProductReceived, Product, Company
+from product.models import CompanyReceivedInvoice
+
 @login_required
 def product_received_list(request):
-    """
-    Function-based list view with pagination
-    """
-    receipts = ProductReceived.objects.all().select_related(
-        'invoice', 'product', 'com_id', 'invoice__product_company'
+    receipts = ProductReceived.objects.select_related(
+        'invoice', 'product', 'com_id', 'invoice__byear', 'invoice__product_company'
     ).order_by('-receive_date', '-id')
-    
-    # Search
+
+    # --- Filters ---
     search_query = request.GET.get('search', '')
     if search_query:
         receipts = receipts.filter(
@@ -399,39 +470,35 @@ def product_received_list(request):
             Q(product__product_name__icontains=search_query) |
             Q(note__icontains=search_query)
         )
-    
-    # Date filter
+
     date_from = request.GET.get('date_from')
     date_to = request.GET.get('date_to')
     if date_from:
         receipts = receipts.filter(receive_date__gte=date_from)
     if date_to:
         receipts = receipts.filter(receive_date__lte=date_to)
-    
-    # Company filter
+
     company_id = request.GET.get('company')
     if company_id:
         receipts = receipts.filter(com_id_id=company_id)
-    
-    # Product filter
+
     product_id = request.GET.get('product')
     if product_id:
         receipts = receipts.filter(product_id=product_id)
-    
-    # Invoice filter
+
     invoice_id = request.GET.get('invoice')
     if invoice_id:
         receipts = receipts.filter(invoice_id=invoice_id)
-    
-    # Pagination
+
+    # --- Pagination ---
     paginator = Paginator(receipts, 20)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
-    
-    # Summary
+
+    # --- Summary ---
     total_quantity = receipts.aggregate(Sum('product_quantity'))['product_quantity__sum'] or 0
-    total_count = receipts.count()
-    
+    total_price = receipts.aggregate(Sum('total_price'))['total_price__sum'] or 0
+
     context = {
         'page_obj': page_obj,
         'receipts': page_obj.object_list,
@@ -445,10 +512,11 @@ def product_received_list(request):
         'products': Product.objects.all().order_by('product_name'),
         'invoices': CompanyReceivedInvoice.objects.all().order_by('-invoice_date'),
         'total_quantity': total_quantity,
-        'total_count': total_count,
+        'total_price': total_price,
+        'total_count': receipts.count(),
     }
-    
-    return render(request, 'product/product/product_received/list.html', context)
+
+    return render(request, 'product/product/product_received/received_list.html', context)
 
 
 # @login_required
@@ -488,46 +556,105 @@ def product_received_list(request):
 #     return render(request, 'product/product/product_received/form.html', context)
 
 
-from django.db import transaction
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from .models import ProductReceived, ProductStock
-from .forms import ProductReceivedForm
+
+
+
+
+
 from .utils import update_stock_on_receipt, adjust_stock_on_update, adjust_stock_on_delete
 
 # -------------------------
 # Create Product Receipt
 # -------------------------
+
+from django.http import JsonResponse
+from .models import CompanyReceivedInvoice
+
+def get_invoice_products(request, invoice_id):
+    invoice = CompanyReceivedInvoice.objects.filter(id=invoice_id).first()
+
+    if not invoice:
+        return JsonResponse({'products': []})
+
+    # যদি invoice এর সাথে related products থাকে (assumption: ProductReceived)
+    products = invoice.product_receives.select_related('product').all()
+
+    data = [
+        {
+            'id': r.product.id,
+            'name': r.product.product_name
+        }
+        for r in products
+    ]
+
+    return JsonResponse({'products': data})
+
+
+import re
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.db import transaction
+from django.contrib.auth.decorators import login_required
+from .models import ProductReceived, ProductBill, CompanyReceivedInvoice,ProductStock
+from account.models import Company, UserProfile
+from .forms import ProductReceivedForm
+# from .views import increase_received_stock, update_stock_on_receipt  # adjust imports
+
 @login_required
 @transaction.atomic
 def product_received_create(request):
     user_profile = get_object_or_404(UserProfile, user=request.user)
     user_com = user_profile.com_id
-    user_emp = user_profile.login_emp
+    user_emp = user_profile.login_emp    
+    user_byear = user_profile.byear
 
     if request.method == 'POST':
-        form = ProductReceivedForm(
-            request.POST,
-            user_com=user_com,
-            user_emp=user_emp
-        )
-
-        # 🔑 VERY IMPORTANT
-        # validation এর আগেই com_id সেট করা
+        form = ProductReceivedForm(request.POST, user_com=user_com, user_emp=user_emp)
         form.instance.com_id = user_com
         form.instance.created_by = user_emp
+        form.instance.byear = user_byear
+
 
         if form.is_valid():
-            receipt = form.save()
+            receipt = form.save(commit=False)
+            # Compute total price
+            receipt.total_price = (receipt.product_quantity or 0) * (receipt.product_unit_price or 0)
+            receipt.save()
 
-            # 🔥 STOCK INCREASE
-            update_stock_on_receipt(receipt)
+            # Update stock
+            # increase_received_stock(product=receipt.product, com_id=user_com, quantity=receipt.product_quantity)
+            # update_stock_on_receipt(receipt)
 
-            messages.success(
-                request,
-                f'Product receipt for "{receipt.product.product_name}" created successfully!'
-            )
+            # 🔹 Safely fetch the invoice
+            invoice_record = None
+            product_company = None
+            if receipt.invoice:
+                invoice_no_str = getattr(receipt.invoice, 'invoice_no', '')
+                match = re.search(r'\d{8}-\d{4}', invoice_no_str)
+                invoice_no_only = match.group(0) if match else invoice_no_str.strip()
+                invoice_record = CompanyReceivedInvoice.objects.filter(invoice_no=invoice_no_only).first()
+                if invoice_record:
+                    product_company = invoice_record.product_company
+
+            if not invoice_record or not product_company:
+                messages.warning(request, "Warning: Could not find related invoice or product company for bill entry.")
+            else:
+                # 🔹 Create ProductBill
+                ProductBill.objects.create(
+                    pc_code=product_company,
+                    sfdate=receipt.receive_date,
+                    invoice=receipt.invoice,
+                    debt_bill=receipt.total_price,
+                    credit_bill=0,
+                    Descr=f"{receipt.note or ''} | Price: {receipt.product_unit_price or ''} | Qty: {receipt.product_quantity or ''} | Total: {receipt.total_price or ''}",
+                    com_id=receipt.com_id,
+                    entryperson=receipt.created_by,
+                    byear=user_byear,
+                    image=receipt.bill_image if hasattr(receipt, 'bill_image') else None
+                )
+                print(f"Product Company ID for bill entry: {product_company.prod_com_code}")
+
+            messages.success(request, f'Product receipt for "{receipt.product.product_name}" created successfully!')
 
             if 'save_and_add' in request.POST:
                 return redirect('product:product_received_create')
@@ -541,38 +668,107 @@ def product_received_create(request):
                     messages.error(request, f"{label}: {error}")
 
     else:
-        form = ProductReceivedForm(
-            user_com=user_com,
-            user_emp=user_emp
+        form = ProductReceivedForm(user_com=user_com, user_emp=user_emp)
+
+    return render(request, 'product/product/product_received/form.html', {
+        'form': form,
+        'title': 'Create New Product Receipt',
+        'submit_text': 'Create Receipt',
+        'show_save_and_add': True,
+    })
+    
+# ===============================
+# Admin Configuration
+
+from django.db.models import Q
+
+@login_required
+def bill_date_search(request):
+    from_date = request.GET.get('from_date')
+    to_date = request.GET.get('to_date')
+    search = request.GET.get('search', '')
+    search = search.strip()  # ✅ Remove leading/trailing spaces
+    
+    productbills = ProductBill.objects.all().order_by('bill_no')
+    
+    # Date range search           
+    if from_date and to_date:
+        productbills = productbills.filter(sfdate__range=[from_date,to_date])
+    
+    # Only from date    
+    elif from_date:
+       productbills = productbills.filter(sfdate__gte=from_date)
+        
+    elif to_date:
+        productbills = productbills.filter(sfdate__lte=to_date)   
+        
+    # Text search (Bill No / CG ID)
+    
+    if search:
+        productbills = productbills.filter(
+        Q(bill_no__icontains=search) |
+        Q(invoice__invoice_no__icontains=search) |
+        Q(pc_code__prod_com_code__icontains=search) |
+        Q(pc_code__name__icontains=search)
+    )   
+    totals = productbills.aggregate(
+    total_credit=Sum('credit_bill'),
+    total_debt=Sum('debt_bill')
+   )
+
+    total_credit = totals['total_credit'] or 0
+    total_debt = totals['total_debt'] or 0
+
+    dues = total_debt - total_credit
+        
+    return render(request, 'product/payment/bill_date_search.html',
+                  {'from_date' : from_date,
+                   'to_date' : to_date,
+                   'search' :  search,
+                   'productbills' : productbills,     
+                    'totals' : totals,
+                    'dues' : dues,
+                      })
+
+@login_required
+def invoice_search(request):
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id,
+    user_byear = user_profile.byear
+
+
+    search = request.GET.get('search', '')
+    search = search.strip()  # ✅ Remove leading/trailing spaces
+    
+    invoices = ProductReceived.objects.filter(com_id=user_com).order_by('-receive_date').order_by('-id')
+    
+    if search:
+        invoices = invoices.filter(
+            Q(invoice__invoice_no__icontains=search)|
+            Q(invoice__product_company__name__icontains=search)|
+            Q(invoice__product_company__product_name__icontains=search)
         )
-
-    return render(
-        request,
-        'product/product/product_received/form.html',
-        {
-            'form': form,
-            'title': 'Create New Product Receipt',
-            'submit_text': 'Create Receipt',
-            'show_save_and_add': True,
-        }
-    )
-
-
-
-# -------------------------
-# Update Product Receipt
-# -------------------------
+    
+    return render(request, 'product/payment/invoice_search.html', {
+        'invoices': invoices,
+        'search': search,
+    })  
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 
+from .stock_helpers import update_product_stock
+
+
 @login_required
 @transaction.atomic
 def product_received_update(request, pk):
+
     user_profile = get_object_or_404(UserProfile, user=request.user)
     user_com = user_profile.com_id
     user_emp = user_profile.login_emp
+    user_byear = user_profile.byear
 
     receipt = get_object_or_404(
         ProductReceived,
@@ -580,11 +776,11 @@ def product_received_update(request, pk):
         com_id=user_com
     )
 
-    # 🔒 old quantity (stock diff calculation)
-    old_qty = receipt.product_quantity
     old_product = receipt.product
+    old_qty = receipt.product_quantity
 
-    if request.method == 'POST':
+    if request.method == "POST":
+
         form = ProductReceivedForm(
             request.POST,
             instance=receipt,
@@ -592,62 +788,124 @@ def product_received_update(request, pk):
             user_emp=user_emp
         )
 
-        # 🔑 must set before validation
-        form.instance.com_id = user_com
-        form.instance.created_by = user_emp
-
         if form.is_valid():
+
             updated_receipt = form.save(commit=False)
+            updated_receipt.com_id = user_com
+            updated_receipt.created_by = user_emp
 
-            new_qty = updated_receipt.product_quantity
-            new_product = updated_receipt.product
+            # ---------------------------
+            # Assign Byear
+            # ---------------------------
+            invoice_obj = updated_receipt.invoice
 
-            # 🔁 CASE 1: Product changed
-            if old_product != new_product:
-                # rollback old product stock
-                rollback_received_stock(
-                    product=old_product,
-                    company=user_com,
-                    quantity=old_qty
-                )
-                # add new product stock
-                increase_received_stock(
-                    product=new_product,
-                    company=user_com,
-                    quantity=new_qty
-                )
-
-            # 🔁 CASE 2: Same product → quantity diff
+            if invoice_obj:
+                updated_receipt.byear = invoice_obj.byear
             else:
-                diff = new_qty - old_qty
-                if diff > 0:
-                    increase_received_stock(
-                        product=new_product,
-                        company=user_com,
-                        quantity=diff
-                    )
-                elif diff < 0:
-                    rollback_received_stock(
-                        product=new_product,
-                        company=user_com,
-                        quantity=abs(diff)
-                    )
+                updated_receipt.byear = user_byear
+
+            # ---------------------------
+            # Price Calculation
+            # ---------------------------
+            new_product = updated_receipt.product
+            new_qty = updated_receipt.product_quantity
+
+            unit_price = updated_receipt.product_unit_price or 0
+
+            updated_receipt.total_price = (
+                new_qty * unit_price
+            )
 
             updated_receipt.save()
 
+            # ---------------------------
+            # STOCK UPDATE
+            # ---------------------------
+            if old_product != new_product:
+
+                # Recalculate old product stock
+                update_product_stock(
+                    product=old_product,
+                    byear=user_byear,  # or invoice_obj.byear
+                    com_id=user_com
+                )
+
+                # Recalculate new product stock
+                update_product_stock(
+                    product=new_product,
+                    com_id=user_com,
+                    byear=user_byear  # or invoice_obj.byear
+                )
+
+            else:
+
+                # Same product, quantity edited
+                update_product_stock(
+                    product=new_product,
+                    com_id=user_com
+                )
+
+            # ---------------------------
+            # BILL ENTRY
+            # ---------------------------
+            product_company = invoice_obj.product_company
+
+            qs = ProductBill.objects.filter(
+                invoice=invoice_obj,
+                pc_code=product_company
+            )
+
+            bill_data = {
+                "sfdate": updated_receipt.receive_date,
+                "debt_bill": updated_receipt.total_price,
+                "credit_bill": 0,
+                "Descr": (
+                    f"{updated_receipt.note or ''} | "
+                    f"Unit Price: {unit_price} | "
+                    f"Qty: {new_qty} | "
+                    f"Total: {updated_receipt.total_price}"
+                ),
+                "com_id": user_com,
+                "entryperson": user_emp,
+                "byear": invoice_obj.byear
+            }
+
+            if qs.exists():
+                qs.update(**bill_data)
+            else:
+                ProductBill.objects.create(
+                    invoice=invoice_obj,
+                    pc_code=product_company,
+                    **bill_data
+                )
+
             messages.success(
                 request,
-                f'Receipt for "{updated_receipt.product.product_name}" updated successfully!'
+                f'Receipt for "{new_product.product_name}" updated successfully!'
             )
-            return redirect('product:product_received_list')
+
+            return redirect(
+                "product:product_received_list"
+            )
 
         else:
+
             for field, errors in form.errors.items():
-                label = form.fields[field].label if field in form.fields else field
+
+                label = (
+                    form.fields.get(field).label
+                    if field in form.fields
+                    else field
+                )
+
                 for error in errors:
-                    messages.error(request, f"{label}: {error}")
+                    messages.error(
+                        request,
+                        f"{label}: {error}"
+                    )
 
     else:
+
         form = ProductReceivedForm(
             instance=receipt,
             user_com=user_com,
@@ -656,12 +914,12 @@ def product_received_update(request, pk):
 
     return render(
         request,
-        'product/product/product_received/form.html',
+        "product/product/product_received/form.html",
         {
-            'form': form,
-            'title': 'Update Product Receipt',
-            'submit_text': 'Update Receipt',
-            'show_save_and_add': False,
+            "form": form,
+            "title": "Update Product Receipt",
+            "submit_text": "Update Receipt",
+            "show_save_and_add": False,
         }
     )
 
@@ -672,38 +930,57 @@ def product_received_update(request, pk):
 # -------------------------
 @login_required
 def product_received_delete(request, pk):
-    """
-    Delete a receipt only if it belongs to the logged-in user's company
-    """
+
     user_profile = get_object_or_404(UserProfile, user=request.user)
     user_com = user_profile.com_id
 
-    receipt = get_object_or_404(ProductReceived, pk=pk, com_id=user_com)
+    receipt = get_object_or_404(
+        ProductReceived,
+        pk=pk,
+        com_id=user_com
+    )
 
-    if request.method == 'POST':
-        adjust_stock_on_delete(receipt)
+    if request.method == "POST":
+
+        product = receipt.product
+        company = receipt.com_id
+        byear = receipt.byear   # ✅ ADD THIS
+
         receipt.delete()
-        messages.success(request, 'Product receipt deleted successfully!')
-        return redirect('product:product_received_list_func')
 
-    return render(request, 'product/product/product_received/confirm_delete.html', {
-        'receipt': receipt,
-        'title': 'Delete Product Receipt',
+        update_product_stock(
+            product=product,
+            com_id=company,
+            byear=byear
+        )
+
+        messages.success(
+            request,
+            "Product receipt deleted successfully!"
+        )
+
+        return redirect("product:product_received_list")
+
+    return render(request, "product/product/product_received/confirm_delete.html", {
+        "receipt": receipt,
+        "title": "Delete Product Receipt",
     })
-
+#==============================================================
 
 @login_required
 def product_received_detail(request, pk):
     """
     Function-based detail view
     """
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id
     receipt = get_object_or_404(ProductReceived, pk=pk)
     
     # Get stock information
     try:
         stock = ProductStock.objects.get(
             product=receipt.product,
-            company=receipt.com_id
+            com_id=user_com
         )
     except ProductStock.DoesNotExist:
         stock = None
@@ -713,8 +990,174 @@ def product_received_detail(request, pk):
         'stock': stock,
     }
     
-    return render(request, 'product_received/detail.html', context)
+    return render(request, 'product/product/product_received/detail.html', context)
 
+# def add_product_bill_entry(receipt):
+    # # collect Product Company ID for bill entry
+    # invoice_str = receipt.invoice.invoice_no                             
+    # import re
+    # match = re.search(r'\d{8}-\d{4}', invoice_str)
+    # if match:
+    #     invoice_no_only = match.group(0) # "20260210-0001"
+    # else:
+    #     invoice_no_only = invoice_str.strip()  
+              
+    # invoice_record = CompanyReceivedInvoice.objects.filter(
+    #     invoice_no=invoice_no_only
+    # ).first()
+                    
+    # product_company = invoice_record.product_company
+    # product_company_id = product_company.prod_com_code
+    
+    # print(f"Product Company ID for bill entry: {product_company_id}")
+    
+    # # bill added in bill table
+    # ProductBill.objects.create( 
+    #     pc_code = product_company,                                      
+    #     sfdate=receipt.receive_date,
+    #     invoice=receipt.invoice,                
+    #     debt_bill=receipt.total_price,
+    #     credit_bill=0,
+    #     Descr=f"{receipt.note} | Price: {receipt.product_unit_price or ''} | Qty: {receipt.product_quantity or ''} | Total: {receipt.total_price or ''}",
+    #     image=receipt.bill_image,
+    #     com_id=receipt.com_id,
+    #     entryperson=receipt.created_by,
+    #     byear=receipt.receive_date.year
+    # )
+# views.py
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.db import transaction
+from django.contrib.auth.decorators import login_required
+from .models import ProductBill, ProductReceived, ProductCompany 
+from account.models import Company, Employee_Info, UserProfile
+from .forms import ProductBillCreditForm
+
+@login_required
+@transaction.atomic
+def product_bill_create(request, receipt_id=None):
+    """
+    Create a new ProductBill entry linked to a ProductReceived receipt.
+    If receipt_id is provided, pre-fill some fields.
+    """
+    # Get user profile for company and employee
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id  # Company instance
+    user_emp = user_profile.login_emp  # Employee instance
+    user_byear = user_profile.byear
+
+    receipt = None
+    if receipt_id:
+        receipt = get_object_or_404(ProductReceived, id=receipt_id)
+
+    if request.method == "POST":
+        form = ProductBillCreditForm(request.POST, request.FILES, com_id=user_com)
+        if form.is_valid():
+            bill = form.save(commit=False)
+            bill.credit_bill = request.POST.get('credit_bill') or 0
+            bill.debt_bill = request.POST.get('debt_bill') or 0
+            bill.image = request.FILES.get('image')  # Handle file upload
+
+            # Auto-fill fields from receipt if provided
+            if receipt:
+                bill.invoice = receipt.invoice
+                bill.pc_code = receipt.invoice.product_company if receipt.invoice else None
+                # bill.debt_bill = receipt.total_price
+
+            # Always set these
+            bill.com_id = user_com
+            bill.entryperson = user_emp
+            bill.byear = user_byear
+            bill.save()
+
+            messages.success(request, f'Product Bill "{bill.bill_no}" created successfully!')
+            return redirect('product:bill_date_search')
+        else:
+            messages.error(request, "Please correct the errors below.")
+
+    else:
+        # Initial data when GET request
+        initial_data = {}
+        if receipt:
+            initial_data = {
+                'debt_bill': receipt.total_price,
+                'sfdate': receipt.receive_date,
+                'pc_code': receipt.invoice.product_company.pk if receipt.invoice else None,
+                'invoice': receipt.invoice.pk if receipt.invoice else None,
+            }
+
+        form = ProductBillCreditForm(initial=initial_data, com_id=user_com)
+
+    context = {
+        'form': form,
+        'receipt': receipt,
+        'title': 'Add Product Bill',
+        'submit_text': 'Create Bill',
+    }
+    return render(request, 'product/payment/add_bill.html', context)
+
+@login_required
+@transaction.atomic
+def product_bill_update(request, bill_no):
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id
+
+    """
+    Update an existing ProductBill.
+    """
+    bill = get_object_or_404(ProductBill, bill_no=bill_no)
+
+    if request.method == "POST":
+        form = ProductBillCreditForm(request.POST, request.FILES, instance=bill, com_id=user_com)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'Product Bill "{bill.bill_no}" updated successfully!')
+            return redirect('product:bill_date_search')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProductBillCreditForm(instance=bill, com_id=user_com)
+
+    context = {
+        'form': form,
+        'bill': bill,
+        'title': f'Update Product Bill: {bill.bill_no}',
+        'submit_text': 'Update Bill',
+    }
+    return render(request, 'product/payment/add_bill.html', context)
+
+@login_required
+def product_bill_delete(request, bill_no):
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id
+    """
+    Delete a ProductBill.
+    """
+    bill = get_object_or_404(ProductBill, bill_no=bill_no)
+
+    if request.method == "POST":
+        bill.delete()
+        messages.success(request, f'Product Bill "{bill.bill_no}" deleted successfully!')
+        return redirect('product:bill_date_search')
+
+    context = {
+        'bill': bill,
+        'title': f'Delete Product Bill: {bill.bill_no}',
+    }
+    return render(request, 'product/payment/confirm_delete.html', context)
+@login_required
+def product_bill_detail(request, bill_no):
+    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_com = user_profile.com_id
+    """
+    Detail view for a ProductBill.
+    """
+    bill = get_object_or_404(ProductBill, bill_no=bill_no)
+    context = {
+        'bill': bill,
+        'title': f'Product Bill Details: {bill.bill_no}',
+    }
+    return render(request, 'product/payment/detail.html', context)
 
 # ==============================================
 # AJAX/API VIEWS
@@ -747,6 +1190,21 @@ def ajax_get_invoices_by_company(request):
     
     return JsonResponse({'results': data})
 
+from django.http import JsonResponse
+from product.models import CompanyReceivedInvoice, Product
+
+def get_products_by_invoice(request):
+    invoice_id = request.GET.get('invoice_id')
+    if not invoice_id:
+        return JsonResponse([], safe=False)
+    try:
+        invoice = CompanyReceivedInvoice.objects.select_related('product_company').get(id=invoice_id)
+        products = Product.objects.filter(
+            prod_com_code=invoice.product_company
+        ).values('id', 'product_code', 'product_name')
+        return JsonResponse(list(products), safe=False)
+    except CompanyReceivedInvoice.DoesNotExist:
+        return JsonResponse([], safe=False)
 
 @login_required
 @require_GET
@@ -1000,43 +1458,66 @@ def export_receipts_pdf(request):
 # DASHBOARD/REPORT VIEWS
 # ==============================================
 
+
+
+from decimal import Decimal
 from django.db.models import Sum, Count
-from datetime import timedelta
+from django.db.models.functions import Coalesce
 from django.utils import timezone
+from datetime import timedelta
+from product.models import ProductReceived
+from django.db.models import Value, DecimalField
 
 @login_required
 def receipts_dashboard(request):
     today = timezone.now().date()
     start_of_month = today.replace(day=1)
-    
-    total_receipts = ProductReceived.objects.count()
-    total_quantity = ProductReceived.objects.aggregate(total=Sum('product_quantity'))['total'] or 0
-    monthly_receipts = ProductReceived.objects.filter(receive_date__gte=start_of_month).count()
-    monthly_quantity = ProductReceived.objects.filter(receive_date__gte=start_of_month).aggregate(total=Sum('product_quantity'))['total'] or 0
-    
-    recent_receipts = ProductReceived.objects.all().select_related('product', 'invoice').order_by('-receive_date')[:10]
-    
-    top_products = ProductReceived.objects.values('product__product_name').annotate(
-        total_quantity=Sum('product_quantity'),
+
+    base_qs = ProductReceived.objects.all()
+
+    total_receipts = base_qs.count()
+
+    total_quantity = base_qs.aggregate(
+        total=Coalesce(Sum('product_quantity'), Decimal('0'))
+    )['total']
+
+    monthly_qs = base_qs.filter(receive_date__gte=start_of_month)
+
+    monthly_receipts = monthly_qs.count()
+
+    monthly_quantity = monthly_qs.aggregate(
+        total=Coalesce(Sum('product_quantity'), Decimal('0'))
+    )['total']
+
+    recent_receipts = base_qs.select_related('product', 'invoice')[:10]
+
+    top_products = base_qs.values('product__product_name').annotate(
+        total_quantity=Coalesce(Sum('product_quantity'), Decimal('0')),
         count=Count('id')
     ).order_by('-total_quantity')[:10]
-    
-    # Monthly chart data
+
     monthly_data = []
     for i in range(6):
-        month_start = start_of_month - timedelta(days=i*30)
+        month_start = start_of_month - timedelta(days=i * 30)
         month_end = month_start + timedelta(days=30)
-        month_quantity = ProductReceived.objects.filter(
+
+        month_qs = base_qs.filter(
             receive_date__gte=month_start,
             receive_date__lt=month_end
-        ).aggregate(total=Sum('product_quantity'))['total'] or 0
+        )
+
+        month_quantity = month_qs.aggregate(
+            total=Coalesce(Sum('product_quantity'), Decimal('0'))
+        )['total']
+
         monthly_data.append({
             'month': month_start.strftime('%b %Y'),
             'quantity': float(month_quantity),
         })
+
     monthly_data.reverse()
-    
-    context = {
+
+    return render(request, 'product/product/product_received/dashboard.html', {
         'total_receipts': total_receipts,
         'total_quantity': float(total_quantity),
         'monthly_receipts': monthly_receipts,
@@ -1044,11 +1525,9 @@ def receipts_dashboard(request):
         'recent_receipts': recent_receipts,
         'top_products': top_products,
         'monthly_data': monthly_data,
-    }
+    })
     
-    return render(request, 'product/product/product_received/dashboard.html', context)
-
-
+    
 
 @login_required
 def stock_report(request):
@@ -1092,34 +1571,39 @@ def stock_report(request):
 # ==============================================
 
 def update_stock_on_receipt(receipt):
-    """Update stock when product is received"""
-    try:
-        stock, created = ProductStock.objects.get_or_create(
-            product=receipt.product,
-            company=receipt.com_id,
-            defaults={
-                'opening_stock': 0,
-                'received_stock': receipt.product_quantity,
-                'deliver_stock': 0,
-                'closing_stock': receipt.product_quantity,
-            }
-        )
-        
-        if not created:
-            stock.received_stock += receipt.product_quantity
-            stock.closing_stock = stock.opening_stock + stock.received_stock - stock.deliver_stock
-            stock.save()
-            
-    except Exception as e:
-        print(f"Error updating stock: {e}")
+    """
+    Update ProductStock when a product receipt is created or updated.
+    """
+    # Use filter().first() + create if needed
+    stock = ProductStock.objects.filter(
+        product=receipt.product,
+        com_id=receipt.com_id
+    ).first()
 
+    if not stock:
+        # create new stock row if doesn't exist
+        stock = ProductStock.objects.create(
+            product=receipt.product,
+            com_id=receipt.com_id,
+            opening_stock=0,
+            received_stock=receipt.product_quantity,
+            deliver_stock=0,
+            closing_stock=receipt.product_quantity
+        )
+    else:
+        # update existing stock
+        stock.received_stock += receipt.product_quantity
+        stock.closing_stock = stock.opening_stock + stock.received_stock - stock.deliver_stock
+        stock.save()
+
+    print(f"Stock updated: product={stock.product}, received={stock.received_stock}, closing={stock.closing_stock}")
 
 def adjust_stock_on_update(receipt, quantity_diff):
     """Adjust stock when receipt quantity changes"""
     try:
         stock = ProductStock.objects.get(
             product=receipt.product,
-            company=receipt.com_id
+            com_id=receipt.com_id
         )
         stock.received_stock += quantity_diff
         stock.closing_stock = stock.opening_stock + stock.received_stock - stock.deliver_stock
@@ -1128,7 +1612,7 @@ def adjust_stock_on_update(receipt, quantity_diff):
         # Create new if doesn't exist
         ProductStock.objects.create(
             product=receipt.product,
-            company=receipt.com_id,
+            com_id=receipt.com_id,
             opening_stock=0,
             received_stock=receipt.product_quantity,
             deliver_stock=0,
@@ -1153,7 +1637,7 @@ def adjust_stock_on_delete(receipt):
 # ==============================================  
 
 @login_required
-def company_received_invoice_list(request):
+def company_received_invoice_list_func(request):
     invoices = CompanyReceivedInvoice.objects.select_related('product_company')
 
     search = request.GET.get('search')
@@ -1172,74 +1656,21 @@ def company_received_invoice_list(request):
         {'invoices': invoices}
     )
  
-@login_required
-def company_received_invoice_create(request):
-    if request.method == 'POST':
-        form = CompanyReceivedInvoiceForm(request.POST)
 
-        if form.is_valid():
-            invoice = form.save(commit=False)
 
-            # Get logged-in user's profile
-            try:
-                user_profile = UserProfile.objects.get(user=request.user)
-                invoice.received_by = user_profile.login_emp
-            except UserProfile.DoesNotExist:
-                invoice.received_by = request.user.username  # fallback
+# @login_required
+# def company_received_invoice_list(request):
+#     invoices = CompanyReceivedInvoice.objects.select_related(
+#         'product_company'
+#     )
 
-            invoice.save()
-            messages.success(request, "Invoice received successfully!")
-            return redirect('product:company_received_invoice_list')
+#     return render(
+#         request,
+#         'product/product/company_received_invoice/company_received_invoice_list.html',
+#         {'invoices': invoices}
+#     )
 
-    else:
-        form = CompanyReceivedInvoiceForm()
 
-    return render(
-        request,
-        'product/product/company_received_invoice/company_received_invoice_form.html',
-        {'form': form}
-    )
-
-@login_required
-def company_received_invoice_list(request):
-    invoices = CompanyReceivedInvoice.objects.select_related(
-        'product_company'
-    )
-
-    return render(
-        request,
-        'product/product/company_received_invoice/company_received_invoice_list.html',
-        {'invoices': invoices}
-    )
-
-@login_required
-def company_received_invoice_update(request, pk):
-    invoice = CompanyReceivedInvoice.objects.get(pk=pk)
-
-    if request.method == 'POST':
-        form = CompanyReceivedInvoiceForm(request.POST, instance=invoice)
-
-        if form.is_valid():
-            updated_invoice = form.save(commit=False)
-
-            try:
-                user_profile = UserProfile.objects.get(user=request.user)
-                updated_invoice.received_by = user_profile.login_emp
-            except UserProfile.DoesNotExist:
-                pass
-
-            updated_invoice.save()
-            messages.success(request, "Invoice updated successfully!")
-            return redirect('product:company_received_invoice_list')
-
-    else:
-        form = CompanyReceivedInvoiceForm(instance=invoice)
-
-    return render(
-        request,
-        'product/product/company_received_invoice/company_received_invoice_form.html',
-        {'form': form}
-    )
 
 
 # ==============================================
@@ -1505,20 +1936,21 @@ def delivery_list(request):
         }
     )
 
-@login_required
-def product_received_list(request):
-    userprofile = get_object_or_404(UserProfile, user=request.user)
-    user_com = userprofile.com_id
+# @login_required
+# def product_received_list(request):
+#     userprofile = get_object_or_404(UserProfile, user=request.user)
+#     user_com = userprofile.com_id
 
-    receives = ProductReceived.objects.filter(
-        com_id=user_com
-    ).select_related('product', 'invoice')
+#     receives = ProductReceived.objects.filter(
+#         com_id=user_com
+#     ).select_related('product', 'invoice').order_by('-id')
+#     total_price = receives.aggregate(total=Sum('total_price'))['total'] or 0
+#     return render(
+#         request,
+#         'product/product/product_received/received_list.html',
+#         {'receives': receives, 'total_price': total_price}
+#     )
+  
+  
+  
 
-    return render(
-        request,
-        'product/product/product_received/received_list.html',
-        {'receives': receives}
-    )
-  
-  
-  

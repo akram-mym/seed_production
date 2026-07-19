@@ -14,9 +14,9 @@ admin.site.register(Company, CompanyAdmin)
 # -------------------------------
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user','login_emp','blockid','byear','com_id', 'created_at')
+    list_display = ('user','login_emp','blockid','byear','com_id','app_page', 'created_at')
     search_fields = ('user__username',)
-    list_filter = ('created_at',)
+    list_filter = ('created_at', 'app_page')
 
 
   

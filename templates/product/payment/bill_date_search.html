@@ -1,0 +1,128 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+{% block title %}{{ company.name }}{% endblock %}
+{% block content %}
+    {% include 'product/product_header.html' %}
+
+<div class="container mt-4">
+
+    <h4 class="mb-3">Bill List (Date Range Search)</h4>
+
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-md-3">
+            <label>From Date:</label>
+            <input type="date" name="from_date" class="form-control"
+                   value="{{ from_date }}" placeholder="From Date">
+        </div>
+
+        <div class="col-md-3">
+            <label>To Date:</label>
+            <input type="date" name="to_date" class="form-control"
+                   value="{{ to_date }}" placeholder="To Date">
+        </div>
+
+        <div class="col-md-3">
+            <label>Search(Bill No/ ID):</label>
+            <input type="text" name="search" class="form-control"
+                   value="{{ search }}" placeholder="Bill No / CG ID">
+        </div>
+
+        <div class="col-md-3">
+             <label></label>
+            <button class="btn btn-primary w-100">Search</button>
+        </div>
+    </form>
+
+    <div class="table-responsive mt-3">
+    <table class="table table-bordered table-sm align-middle financial-table">
+        <thead class="table-dark text-center">
+            <tr>
+                <th>#</th>
+                <th>Comany ID</th>   
+                <th>Bill No</th>
+                <th>Date</th>
+                <th>Invoice</th>
+                <th>Product Company</th>
+                <th>Description</th>
+                <th class="text-end">Debit (৳)</th>
+                <th class="text-end">Credit (৳)</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for bill in productbills %}
+            <tr>
+                <td class="text-center">{{ forloop.counter }}</td>
+                <td class="text-center">
+                    {{ bill.pc_code.prod_com_code }}
+                </td>
+                <td class="fw-semibold">
+                    {{ bill.bill_no|slice:"-4:" }}
+                </td>
+                <td class="text-center">
+                    {{ bill.sfdate|date:"Y-m-d" }}
+                </td>
+                <td>
+                    {{ bill.invoice.invoice_no }} 
+                </td>
+                <td>
+                    {{ bill.invoice.product_company.name }}
+                </td>
+                <td class="text-center">
+                    {{ bill.Descr|default:"-" }}
+                </td>
+                
+                <td class="text-end text-danger fw-semibold">
+                    {{ bill.debt_bill|floatformat:2 }}
+                </td>
+                <td class="text-end text-success fw-semibold">
+                    {{ bill.credit_bill|floatformat:2 }}
+                </td>
+                <td>
+                    {% if bill.bill_no %}
+                        <a href="{% url 'product:product_bill_update' bill.bill_no %}" class="btn btn-sm btn-warning">Edit</a>
+                        <a href="{% url 'product:product_bill_detail' bill.bill_no %}" class="btn btn-sm btn-primary">Detail</a>
+                        <a href="{% url 'product:product_bill_delete' bill.bill_no %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this bill?');">Delete</a>
+                    {% else %}
+                        <span class="text-muted">No Bill No</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center text-muted">
+                    No records found
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+
+        <!-- ===== TOTAL FOOTER ===== -->
+        <tfoot class="table-light fw-bold">
+            <tr>
+                <td colspan="7" class="text-end">TOTAL:</td>
+                <td class="text-end text-danger">
+                    {{ totals.total_debt|floatformat:2 }}
+                </td>
+                <td class="text-end text-success">
+                    {{ totals.total_credit|floatformat:2 }}
+                </td>
+            </tr>
+            <tr>
+                <td colspan="7" class="text-end">Dues:</td>                
+                <td colspan="2" class="text-end text-success">
+                    {{ dues|default:0 |floatformat:2 }}
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+
+</div>
+
+{% endblock %}

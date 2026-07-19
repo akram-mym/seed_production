@@ -9,7 +9,8 @@
     <tr><th>Invoice No</th><td>{{ invoice.invoice_no }}</td></tr>
     <tr><th>Company</th><td>{{ invoice.product_company.name }}</td></tr>
     <tr><th>Invoice Date</th><td>{{ invoice.invoice_date }}</td></tr>
-    <tr><th>Received By</th><td>{{ invoice.received_by }}</td></tr>
+    <tr><th>Received By</th><td>{{ invoice.received_by }}</td></tr>    
+    <tr><th>Byear</th><td>{{ invoice.byear|default:"-"}}</td></tr>
 </table>
 
 <a href="{% url 'product:company_received_invoice_update_func' invoice.pk %}" class="btn btn-warning">Edit</a>

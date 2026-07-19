@@ -1,0 +1,266 @@
+<!-- seed_send_to_sppc.html -->
+
+
+
+{% block content %}
+
+{% include "seed_growers/about/csg_info.html" %}
+
+<style>
+
+    .form-container{
+        width: 90%;
+        max-width: 950px;
+        margin: 30px auto;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0px 4px 15px rgba(0,0,0,0.12);
+    }
+
+    .form-title{
+        text-align: center;
+        color: #1b5e20;
+        margin-bottom: 25px;
+        font-size: 32px;
+        font-weight: bold;
+    }
+
+    .message-box p{
+        background: #d4edda;
+        color: #155724;
+        padding: 10px;
+        border-radius: 6px;
+        margin-bottom: 15px;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .form-grid{
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    .form-group{
+        display: flex;
+        flex-direction: column;
+    }
+
+    .form-group label{
+        margin-bottom: 7px;
+        font-weight: bold;
+        color: #333;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea{
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 15px;
+        transition: 0.3s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus{
+        border-color: #28a745;
+        outline: none;
+        box-shadow: 0px 0px 6px rgba(40,167,69,0.4);
+    }
+
+    .full-width{
+        grid-column: 1 / 3;
+    }
+
+    .btn-area{
+        text-align: center;
+        margin-top: 25px;
+    }
+
+    .btn{
+        padding: 12px 28px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        cursor: pointer;
+        margin: 5px;
+        transition: 0.3s;
+        font-weight: bold;
+    }
+
+    .submit-btn{
+        background: #28a745;
+        color: white;
+    }
+
+    .submit-btn:hover{
+        background: #1e7e34;
+    }
+
+    .reset-btn{
+        background: #dc3545;
+        color: white;
+    }
+
+    .reset-btn:hover{
+        background: #b52a37;
+    }
+
+    @media(max-width: 768px){
+
+        .form-grid{
+            grid-template-columns: 1fr;
+        }
+
+        .full-width{
+            grid-column: 1;
+        }
+
+        .form-container{
+            padding: 20px;
+        }
+
+    }
+
+</style>
+
+<div class="form-container">
+
+    <div class="form-title">
+        SPPC তে বীজ পাঠানো
+    </div>
+
+    <div class="message-box">
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    </div>
+
+    <form method="POST" enctype="multipart/form-data">
+
+        {% csrf_token %}
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label>CG List</label>
+                <select name="cc_list" required>
+
+                    <option value="">-- সিজি লিস্ট --</option>
+
+                    {% for cg in cg_list %}
+
+                        <option value="{{ cg.LLordID }}">
+                            {{ cg.LName }}---({{ cg.LLordID|slice:"-7:" }})
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+            </div>    
+
+            
+            <div class="form-group">
+                <label>Block Name</label>
+
+                <select name="bid" required>
+
+                    <option value="">-- ব্লকের নাম --</option>
+
+                    {% for block in blocks %}
+
+                        <option value="{{ block.b_id }}">
+                            {{ block.b_name }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Voucher No</label>
+                <input type="text" name="vno" required>
+            </div>
+
+            <div class="form-group">
+                <label>Picture File</label>
+                <input type="file" name="img_file">
+            </div>
+
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" name="adate" required>
+            </div>
+
+            <div class="form-group">
+                <label>Variety Name</label>
+
+                <select name="HVN" required>
+
+                    <option value="">-- জাতের নাম --</option>
+
+                    {% for variety in varieties %}
+
+                        <option value="{{ variety.variety_name }}">
+                            {{ variety.variety_name }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Seed Weight (Kg)</label>
+                <input type="number" step="0.01" name="sw" required>
+            </div>
+
+            <div class="form-group">
+                <label>Seed Moisture (%)</label>
+                <input type="number" step="0.01" name="sm" required>
+            </div>
+
+            <div class="form-group">
+                <label>Truck No</label>
+                <input type="text" name="TNO" required>
+            </div>
+
+            <div class="form-group">
+                <label>Driver Mobile</label>
+                <input type="text" name="dm" required>
+            </div>
+
+            <div class="form-group">
+                <label>Receiver Company</label>
+                <input type="text" name="rcom" required>
+            </div>
+
+            <div class="form-group full-width">
+                <label>Destination</label>
+                <input type="text" name="ds" required>
+            </div>
+
+            <div class="form-group full-width">
+                <label>Note</label>
+                <textarea name="note" rows="5" required></textarea>
+            </div>
+
+        </div>
+
+        <div class="btn-area">
+
+            <input type="submit" value="Send" class="btn submit-btn">
+
+            <input type="reset" value="Reset" class="btn reset-btn">
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

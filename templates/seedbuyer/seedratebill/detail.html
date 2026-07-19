@@ -1,0 +1,77 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "seedbuyer/header_sbc.html" %}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Seed Bill Detail</h5>
+            <a href="{% url 'seedbuyer:sbc_seed_rate_bill_list' %}" class="btn btn-outline-light btn-sm">Back to List</a>
+        </div>
+
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <strong>Bill No:</strong> {{ bill.bill_no }}
+                </div>
+                <div class="col-md-6">
+                    <strong>Farmer / Landlord:</strong> {{ bill.cc_ID }}
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <strong>Seed Type:</strong>
+                    {% if bill.seed_production %}
+                        {{ bill.seed_production.seed_type }}
+                    {% else %}
+                        {{ bill.seed_type }}
+                    {% endif %}
+                </div>
+                <div class="col-md-3">
+                    <strong>Seed Amount:</strong> {{ bill.seed_amount }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Seed Rate:</strong> {{ bill.seed_rate }}
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <strong>Total Bill:</strong> {{ bill.seed_bill }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Entry Person:</strong> {{ bill.entryperson }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Business Year:</strong> {{ bill.byear }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Company:</strong> {{ bill.com_id }}
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-12">
+                    <strong>Bill Image:</strong>
+                    <div class="mt-2">
+                        {% if bill.image %}
+                            <img src="{{ bill.image.url }}" alt="Bill Image" class="img-fluid rounded shadow" style="max-height:400px;">
+                        {% else %}
+                            <p class="text-muted">No image uploaded.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer text-end">
+            <a href="{% url 'seedbuyer:sbc_seed_rate_bill_update' bill.bill_no %}" class="btn btn-warning btn-sm">Edit</a>
+            <a href="{% url 'seedbuyer:sbc_seed_rate_bill_delete' bill.bill_no %}" class="btn btn-danger btn-sm">Delete</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

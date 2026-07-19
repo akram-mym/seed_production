@@ -1,0 +1,136 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}Worker Attendance List{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+
+<h2>Worker Attendance List</h2>
+<div class="d-flex justify-content-between align-items-end mb-3">
+
+    <!-- Add Attendance -->
+    <a href="{% url 'worker:add_worker_attendance' %}" class="btn btn-primary">
+        + Add Attendance
+    </a>
+    <a href="{% url 'worker:worker_attendance_search_list' %}" class="btn btn-primary">
+         Attendance Search List
+    </a>
+    <a href="{% url 'worker:mark_attendance_paid' %}" class="btn btn-primary">
+         Mark as Paid
+    </a>
+</div>
+
+
+    <!-- Filters -->
+    <form method="get" class="row g-2 align-items-end">
+
+        <!-- Search (ID / Name / Mobile) -->
+        <div class="col-auto">
+            <input type="text"
+                   name="q"
+                   class="form-control"
+                   placeholder="Worker ID / Name / Mobile"
+                   value="{{ request.GET.q }}">
+        </div>
+
+        <!-- Start Date -->
+        <div class="col-auto">
+            <input type="date"
+                   name="start_date"
+                   class="form-control"
+                   value="{{ request.GET.start_date }}">
+        </div>
+
+        <!-- End Date -->
+        <div class="col-auto">
+            <input type="date"
+                   name="end_date"
+                   class="form-control"
+                   value="{{ request.GET.end_date }}">
+        </div>
+
+        <!-- Submit -->
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">
+                Search
+            </button>
+        </div>
+
+        <!-- Reset -->
+        <div class="col-auto">
+            <a href="?" class="btn btn-outline-secondary">
+                Reset
+            </a>
+        </div>
+
+    </form>
+</div>
+
+<table class="table table-striped table-bordered mt-3">
+    <thead class="table-light">
+        <tr>
+            <th>Date</th>
+            <th>Worker ID</th>
+            <th>Worker Name</th>
+            <th>Present</th>
+            <th>Salary</th>
+            <th>Bill Status</th>
+            <th>Entry Person</th>
+            <th>Recorded At</th>
+            <th>Locked</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for attendance in attendances %}
+        <tr>
+            <td>{{ attendance.date }}</td>
+            <td>
+                    {% if attendance.worker.photo %}
+                        <img src="{{ attendance.worker.photo.url }}" alt="Photo"
+                            width="50" height="50"
+                            style="object-fit: cover; border-radius: 4px;">
+                    {% else %}
+                        -
+                    {% endif %}
+            </td>
+            <td>{{ attendance.worker.LName }}({{attendance.worker.LLordID|slice:'-4:'}})</td>
+            <td>
+                {% if attendance.present %}
+                    <span class="badge bg-success">Present</span>
+                {% else %}
+                    <span class="badge bg-danger">Absent</span>
+                {% endif %}
+            </td>
+            <td>{{ attendance.daily_salary }}</td>
+            <td>{{ attendance.bill_status }}
+
+           
+            <td>
+                {% if attendance.entryperson %}
+                    {{ attendance.entryperson.em_Name }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>{{ attendance.rtime|date:"Y-m-d H:i" }}</td>
+            <td>
+                {% if attendance.locked %}
+                    <span class="text-danger">Locked</span>
+                {% else %}
+                    <span class="text-success">Open</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7" class="text-center text-muted">
+                No attendance records found.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% include "worker/includes/pagination.html" with page_obj=attendances request=request page_sizes=page_sizes %}
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+
+{% block title %}{{ company.name }}{% endblock %}
+
+{% block content %}
+{% include 'product/product_header.html' %}
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>Company: {{ company.name }}</h4>
+        <a href="{% url 'product:company_received_invoice_create' %}" class="btn btn-primary btn-sm">Add Invoice</a>
+    </div>
+
+    <!-- Company Info -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Company Information</h5>
+            <p><strong>Name:</strong> {{ company.name }}</p>
+            <p><strong>Address:</strong> {{ company.address|default:"-" }}</p>
+            <p><strong>Contact:</strong> {{ company.contact_no|default:"-" }}</p>
+            <p><strong>Email:</strong> {{ company.email|default:"-" }}</p>
+        </div>
+    </div>
+
+    <!-- Invoices Table -->
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Invoice No</th>
+                            <th>Date</th>
+                            <th>Product Company</th>
+                            <th>Bill Type</th>
+                            <th>Status</th>
+                            <th>Byear</th>
+                            <th>Created By</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inv in invoices %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ inv.invoice_no }}</td>
+                            <td>{{ inv.invoice_date|date:"d M Y" }}</td>
+                            <td>{{ inv.product_company.name }}</td>
+                            <td>{{ inv.bill_type }}</td>
+                            <td>{{ inv.invoice_status }}</td>
+                            <td>{{ inv.byear.byear|default:"-" }}</td>
+                            <td>{{ inv.created_by.get_full_name|default:inv.created_by.username }}</td>
+                            <td>
+                                <a href="{% url 'product:company_received_invoice_update' inv.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                                <a href="{% url 'product:company_received_invoice_delete' inv.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this invoice?');">Delete</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">No invoices found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

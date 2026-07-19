@@ -1,0 +1,1 @@
+[{"model": "shareholder.primaryshareinvest", "pk": 1, "fields": {"landlord": "C01B0001BSH0001", "amount": "1000000.00", "received_date": "2026-01-29", "total_share_invest": "300000.00", "description": "Test"}}]

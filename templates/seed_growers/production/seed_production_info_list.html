@@ -1,0 +1,71 @@
+{% block content %}
+<!-- Include header info -->
+{% include "seed_growers/about/csg_info.html" %}
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+<div class="container mt-4">
+    <h4 class="mb-3">Seed Production Info List</h4>
+
+    <div class="mb-3">
+        <a href="{% url 'seed_growers:seed_production_info_add' %}" class="btn btn-primary">Add Production Info</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle">
+            <thead class="table-dark text-center">
+                    <tr>
+                        <th>#</th>
+                        <th>Landlord Name</th>
+                        <th>Seed Type</th>
+                        <th>Land Acreage</th>
+                        <th>Quantity</th>
+                        <th>Total Price</th>
+                        <th>Remarks</th>
+                        <th>Byear</th>
+                        <th colspan="2">Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for info in infos %}
+                    <tr>
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td>{{ info.person.LName }}({{info.person.LLordID|slice:'-4:'}})</td>
+                        <td class="text-center">{{ info.seed_type }}</td>
+                        <td class="text-end">{{ info.land_acreage }}</td>
+                        <td class="text-end">{{ info.quantity }}</td>
+                        <td class="text-end">{{ info.total_price }}</td>                        
+                        <td>{{ info.remarks }}</td>
+                        <td class="text-center">{{ info.byear }}</td>
+                        <td class="text-center">
+                            <a href="{% url 'seed_growers:seed_production_info_edit' info.id %}" class="btn btn-sm btn-warning">Edit</a>
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'seed_growers:seed_production_info_delete' info.id %}" class="btn btn-sm btn-danger">Delete</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center">No seed production info found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            <tr>
+                <td colspan="3" class="text-end"><strong>Total Land & Quantity:</strong></td>
+                <td class="text-end"><strong>{{ total_acre|floatformat:"2" }}</strong></td>
+                <td class="text-end"><strong>{{ total_quantity|floatformat:"2" }}</strong></td>                
+                <td class="text-end"><strong>{{ total_price|floatformat:"2" }}</strong><td>
+            </tr>
+        </table>
+    </div>
+</div>
+{% endblock %}  

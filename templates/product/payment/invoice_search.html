@@ -1,0 +1,65 @@
+{% extends 'common_code/account_base.html' %}
+
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+{% block title %}{{ company.name }}{% endblock %}
+{% block content %}
+    {% include 'product/product_header.html' %}
+    <div class="container mt-4">
+        <h4 class="mb-3">Invoice Search</h4>
+        <form method="get" class="row g-2 mb-4">
+            <div class="col-md-4">
+                <label>Search(Bill No/ Product Name/Invoice No):</label>
+                <input type="text" name="search" class="form-control"
+                       value="{{ search }}" placeholder="Bill No / Product Name / Invoice No">
+            </div>
+
+            <div class="col-md-4">
+                 <label></label>
+                <button class="btn btn-primary w-100">Search</button>
+            </div>
+        </form>
+        <div class="table-responsive mt-3">
+        <table class="table table-bordered table-sm align-middle financial-table">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th>#</th>
+                    <th>Invoice</th>
+                    <th>Date</th>                    
+                    <th>Product Company</th>
+                    <th>Product Name</th>
+                    <th>Description</th>
+                    <th class="text-end">Debit (৳)</th>
+                    <th class="text-end">Credit (৳)</th>                    
+                    
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for bill in invoices %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ bill.invoice.invoice_no }}</td>                    
+                    <td>{{ bill.invoice.invoice_date }}</td>                    
+                    <td>{{ bill.invoice.product_company.name }}</td>
+                    <td>{{ bill.invoice.product_company.product_name }}</td>
+                    <td class="text-center">{{ bill.note|default:"-" }}</td>
+                    <td class="text-end text-danger">{{ bill.total_price|default:0 |floatformat:2 }}</td>
+                    <td class="text-end text-success">{{ bill.Credit|default:0 |floatformat:2 }}</td>
+                    
+                  
+                </tr>
+                {% endfor %}
+                <tr>
+                    <td colspan="6" class="text-end">Dues:</td>                    
+                    <td colspan="2" class="text-end text-success">
+                        {{ dues|default:0 |floatformat:2 }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

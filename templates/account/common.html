@@ -1,0 +1,38 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+</head>
+<body>  
+
+    {% comment %} <p>Welcome {{ user.username }}</p>
+<p>Company: {{ current_company }}</p>
+<p>Financial Year: {{ current_byear }}</p> {% endcomment %}
+
+{% if user.profile.role == "manager" %}
+    {% include "account/manager_home.html" %}
+
+{% elif user.profile.role == "admin" %}
+    {% include "common_code/account_base.html" %}
+
+{% elif user.profile.role == "employee" %}
+    {% include "account/manager_home.html" %}
+
+{% elif user.profile.role == "sales" %}
+    {% include "account/sales_home.html" %}
+
+{% elif user.profile.role == "Seed-growers" %}
+    {% include "account/seed_growers_home.html" %}    
+
+{% else %}
+    <p>Role: Not Role</p>
+{% endif %}
+
+    
+
+</body>
+</html>
+
+

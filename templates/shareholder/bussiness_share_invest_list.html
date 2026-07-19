@@ -1,0 +1,81 @@
+{% block content %}
+{% include 'shareholder/header_shareholder.html' %}
+
+<div class="container mt-5">
+
+    <!-- Header + Add New button -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Business Share Investments</h3>
+        <a href="{% url 'shareholder:create_business_share_invest' %}" class="btn btn-primary">
+            + Add New
+        </a>
+    </div>
+
+    <!-- Investments Table -->
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <table class="table table-striped table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Landlord</th>
+                        <th>Amount</th>
+                        <th>Received Date</th>
+                        <th>Duration</th>
+                        <th>Total Interest</th>
+                        <th>Note</th>
+                        <th>Byear</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for obj in business_share_investments %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ obj.landlord }}</td>
+                            <td class="text-end">{{ obj.amount|floatformat:2 }}</td>
+                            <td>
+                                {% if obj.received_date %}
+                                    {{ obj.received_date|date:"d-m-Y" }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td class="text-end:">{{ obj.invest_duration|default:"—" }}</td>
+                            <td class="text-end">{{ obj.total_interest|default:"—" }}</td>
+                            
+                            <td>{{ obj.note|default:"—" }}</td>
+                            <td>{{ obj.byear }}</td>
+                            <td>
+                                <a href="{% url 'shareholder:update_bussiness_share_invest' obj.pk %}" class="btn btn-sm btn-warning me-1">
+                                    Update
+                                </a>
+                                <a href="{% url 'shareholder:delete_bussiness_share_invest' obj.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this investment?');">
+                                    Delete
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No business share investments found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+
+                    <!-- Total Amount row -->
+                    <tr>
+                        <td colspan="5" class="text-center fw-bold py-3 text-muted">
+                            Total Amount: {{ total_amount|floatformat:2 }}
+                        </td>
+                        <td colspan="1" class="text-center fw-bold py-3 text-muted"> Total Interest: {{ total_interest|floatformat:2 }} </td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

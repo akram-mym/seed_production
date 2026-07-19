@@ -1,3 +1,4 @@
+from sqlite3 import IntegrityError
 from django.shortcuts import render
 
 from account.models import Landlord, UserProfile
@@ -328,8 +329,8 @@ def landmeasure_print(request, pk):
     })
 
 from django.shortcuts import get_object_or_404, render, redirect
-from .models import Landmeasure
-from .forms import LandOwnerBillForm, LandmeasureForm
+from .models import LandOwnerPayment, Landmeasure
+from .forms import  LandmeasureForm
 from django.db.models import Sum
 
 from django.contrib.auth.decorators import login_required
@@ -346,7 +347,7 @@ def land_measure_list(request):
     # 🔹 Logged-in user profile
     user_profile = request.user.profile
     company = user_profile.com_id
-    blockid = user_profile.blockid
+    blockid = user_profile.blockid.b_id
 
     # 🔹 User block অনুযায়ী landlord list
     landlords = Landlord.objects.filter(
@@ -358,12 +359,14 @@ def land_measure_list(request):
     measures = Landmeasure.objects.filter(
         com_id=company,
         landlord__in=landlords
-    ).select_related('landlord').order_by('-measure_date')
+    ).select_related('landlord').order_by('-measure_date') 
+    print("land measures",measures)
 
     # 🔹 Optional landlord filter (GET)
     landlord_id = request.GET.get('landlord')
     if landlord_id:
         measures = measures.filter(landlord_id=landlord_id)
+        
 
     context = {
         'measures': measures,
@@ -383,7 +386,7 @@ def plot_to_plot(request):
     # 🔹 Logged-in user profile
     user_profile = request.user.profile
     company = user_profile.com_id
-    bid = user_profile.blockid
+    bid = user_profile.blockid.b_id
 
     # 🔹 User block অনুযায়ী landlord list
     landlords = Landlord.objects.filter(
@@ -419,7 +422,7 @@ def plot_to_plot(request):
 def search_landlord_land(request):
     user_profile = request.user.profile
     company = user_profile.com_id
-    blockid = str(user_profile.blockid)  # 🔹 make sure string
+    blockid = str(user_profile.blockid.b_id)  # 🔹 make sure string
 
     landlord_id = request.GET.get('landlord')
 
@@ -458,7 +461,7 @@ from django.db.models import F, Sum, DecimalField, ExpressionWrapper
 def search_landlord_land_bill(request):
     user_profile = request.user.profile
     company = user_profile.com_id
-    blockid = str(user_profile.blockid)  # 🔹 make sure string
+    blockid = str(user_profile.blockid.b_id)  # 🔹 make sure string
     perdecimal_rate = (user_profile.per_decimal or 0)
     landlord_id = request.GET.get('landlord')
 
@@ -502,32 +505,121 @@ def search_landlord_land_bill(request):
 
 
 def landmeasure_detail(request, pk):
-    
-    # 🔹 Logged-in user profile
-    user_profile = request.user.profile
-    company = user_profile.com_id
-    bid = user_profile.blockid
-    
-    landmeasure = get_object_or_404(Landmeasure, pk=pk, com_id=company)
-    
-    pass
+    user_profile = get_object_or_404(UserProfile, user=request.user)
 
+    company = user_profile.com_id
+    block = user_profile.blockid.b_id  # BlockName instance
+    bid = str(block)
+
+    if not block:
+        return render(request, "account/error.html", {
+            "message": "Block is not assigned to your profile."
+        })
+
+    # bid = block.b_id  # "B0001"
+
+    landmeasure = get_object_or_404(
+        Landmeasure,
+        pk=pk,
+        com_id=company,
+        # b_id=bid   # 🔐 extra security (optional but recommended)
+    )
+
+    return render(request, "land/detail.html", {
+        "landmeasure": landmeasure,
+        "bid": bid,
+    })
+
+
+
+
+from django.db.models import Sum
+from django.contrib import messages
+from django.shortcuts import render, redirect, get_object_or_404
+from account.models import Byear
+from .models import Landmeasure, LandOwnerPayment
 
 def landmeasure_create(request):
+    per_decimal_rate = request.user.profile.per_decimal or 0
+
     if request.method == 'POST':
         form = LandmeasureForm(request.POST, user=request.user)
+        # form1 = LandOwnerPaymentForm(request.POST)
+        # if form.is_valid() and form1.is_valid():
+            
         if form.is_valid():
-            obj = form.save(commit=False)
-            obj.com_id = request.user.profile.com_id
-            obj.save()
+            # ----------- Prepare Landmeasure instance -----------
+            landmeasure = form.save(commit=False)
+            landmeasure.com_id = request.user.profile.com_id
+            landlord = form.cleaned_data['landlord']
+            plot_no = form.cleaned_data['plot_no']
+
+            # ----------- Duplicate Landmeasure check -----------
+            if Landmeasure.objects.filter(
+                plot_no=plot_no,
+                landlord=landlord,
+                com_id=request.user.profile.com_id
+            ).exists():
+                messages.error(request, "This land measure already exists!")
+                return redirect('land:land_measure_list')
+
+            # ----------- Save Landmeasure -----------
+            landmeasure.save()
+
+            # ----------- Calculate total land in decimal -----------
+            total_decimal = Landmeasure.objects.filter(
+                com_id=request.user.profile.com_id,
+                landlord=landlord
+            ).aggregate(total=Sum('area_acres'))['total'] or 0
+
+            # ----------- Get Byear instance -----------
+            # byear_obj = get_object_or_404(Byear, byear=request.user.profile.byear)
+            # print("byear =", request.user.profile.byear)
+
+            # ----------- Duplicate LandOwnerPayment check -----------
+            # if LandOwnerPayment.objects.filter(
+            #     Landlord=landlord,
+            #     byear=byear_obj,
+            #     com_id = request.user.profile.com_id
+            # ).exists():
+            #     messages.error(request, "Payment already exists for this landlord in this year.")
+            #     return redirect('land:land_measure_list')
+
+            # # ----------- Save Payment -----------
+            # payment = form1.save(commit=False)
+            # payment.Landlord = landlord
+            # payment.land_area_decimal = total_decimal
+            # payment.land_bill_tk = total_decimal * per_decimal_rate * 100
+            # payment.com_id = request.user.profile.com_id
+            # payment.byear = byear_obj
+            # payment.save()
+
+            messages.success(request, "Land measure and payment saved successfully.")
             return redirect('land:land_measure_list')
+
+        # Form validation errors
+        messages.error(request, "Please correct the errors below.")
+
     else:
-         form = LandmeasureForm(user=request.user)
-    deci = Landmeasure.objects.filter(com_id=request.user.profile.com_id) 
-    total_land = deci.aggregate(total=Sum('area_acres'))['total'] or 0   
-    
-    return render(request, 'land/landmeasure_form.html', 
-                  {'form': form, 'deci': deci, 'total_land': total_land})
+        form = LandmeasureForm(user=request.user)        
+
+    # ----------- Summary for template -----------
+    land = Landmeasure.objects.filter(com_id=request.user.profile.com_id)
+    total_land = land.aggregate(total=Sum('area_acres'))['total'] or 0
+
+    return render(
+        request,
+        'land/landmeasure_form.html',
+        {
+            'form': form,           
+            'land': land,
+            'total_land': total_land
+        }
+    )
+
+
+
+
 
 
 
@@ -552,7 +644,21 @@ def landmeasure_update(request, pk):
         'is_edit': True,
         'object': obj
     })
+    
+def landmeasure_delete(request, plot_no):
+    objs = Landmeasure.objects.filter(plot_no=plot_no)
 
+    if request.method == "POST":
+        objs.delete()
+        return redirect('land:land_measure_list')
+
+    return render(request, 'land/landmeasure_confirm_delete.html', {
+        'object': objs
+    })
+    
+
+    
+    
 #=========================================================
 # Land Owner Bill Views
 #=========================================================
@@ -561,7 +667,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .models import LandOwnerBill, Landlord, Landmeasure, Byear
-from .forms import LandOwnerBillForm
+
 from django.db.models import Sum
 
 # List all bills
@@ -626,6 +732,41 @@ def land_owner_bill_form(request, pk=None):
         form = LandOwnerBillForm(instance=bill, user=request.user)
 
     return render(request, 'land/land_owner_bill/form.html', {'form': form})
+# add bill for landmeasure
+@login_required
+def add_landmeasure_bill(request, pk):
+    profile = request.user.profile
+    company = profile.com_id
+    blockid = profile.blockid.b_id
+
+    landlord = get_object_or_404(
+        Landlord,
+        LLordID=pk,
+        com_id=company
+    )
+
+    if request.method == 'POST':
+        form = LandOwnerBillForm(request.POST, user=request.user)
+        if form.is_valid():
+            bill = form.save(commit=False)
+            bill.landlord = landlord
+            bill.com_id = company
+            bill.byear = blockid
+            bill.save()
+
+            messages.success(request, "Bill added successfully!")
+            return redirect('land:land_owner_bill_list')
+    else:
+        form = LandOwnerBillForm(user=request.user)
+
+    return render(
+        request,
+        'land/land_owner_bill/add_bill_form.html',
+        {'form': form, 'landlord': landlord}
+    )
+
+# la
+
 
 # Delete bill
 @login_required

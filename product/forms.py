@@ -1,41 +1,49 @@
 from django import forms
-from .models import Product, ProductCompany
+from .models import ProductCompany,Product
+
 
 class ProductCompanyForm(forms.ModelForm):
+
     class Meta:
         model = ProductCompany
-        exclude = ('com_id',)  # automatically includes all other fields
-        
+
+        # exclude auto / FK field
+        exclude = ('com_id','prod_com_code')
+
         widgets = {
             'name': forms.TextInput(attrs={
-                'class': 'form-control', 
+                'class': 'form-control',
                 'placeholder': 'Enter company name',
                 'autocomplete': 'organization'
             }),
+
             'address': forms.Textarea(attrs={
-                'class': 'form-control', 
-                'rows': 3, 
+                'class': 'form-control',
+                'rows': 3,
                 'placeholder': 'Enter company address',
                 'autocomplete': 'street-address'
             }),
+
             'contract_person': forms.TextInput(attrs={
-                'class': 'form-control', 
+                'class': 'form-control',
                 'placeholder': 'Enter contact person name',
                 'autocomplete': 'name'
             }),
+
             'contact_number': forms.TextInput(attrs={
-                'class': 'form-control', 
+                'class': 'form-control',
                 'placeholder': 'Enter contact number',
                 'autocomplete': 'tel'
             }),
+
             'email': forms.EmailInput(attrs={
-                'class': 'form-control', 
+                'class': 'form-control',
                 'placeholder': 'Enter email address',
                 'autocomplete': 'email'
             }),
+
             'status': forms.Select(attrs={
-                'class': 'form-control',
-                'placeholder': 'Select status'
+                'class': 'form-select'
             }),
         }
 
@@ -57,39 +65,50 @@ class ProductCompanyForm(forms.ModelForm):
                 'invalid': 'Please enter a valid email address.',
             },
         }
-    
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
         # Add required field indicators
         for field_name, field in self.fields.items():
             if field.required:
                 field.widget.attrs['required'] = 'required'
                 field.label = f'{field.label} *'
-        
-        # Set default status to 'ON' for new records
+
+        # Set default status = ON for new records
         if not self.instance.pk:
             self.fields['status'].initial = 'ON'
-    
+
     def clean_contact_number(self):
         contact_number = self.cleaned_data.get('contact_number')
+
         if contact_number:
-            # Remove non-digit characters for validation
             digits = ''.join(filter(str.isdigit, contact_number))
+
             if len(digits) < 10:
-                raise forms.ValidationError("Please enter a valid contact number with at least 10 digits.")
+                raise forms.ValidationError(
+                    "Please enter a valid contact number with at least 10 digits."
+                )
+
         return contact_number
-    
+
     def clean_email(self):
         email = self.cleaned_data.get('email')
+
         if email:
-            # Check if email already exists (for new records only)
             if self.instance.pk is None:
+                # new record
                 if ProductCompany.objects.filter(email=email).exists():
-                    raise forms.ValidationError("This email is already registered with another company.")
+                    raise forms.ValidationError(
+                        "This email is already registered with another company."
+                    )
             else:
-                # For updates, check if email exists for other companies
+                # update record
                 if ProductCompany.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
-                    raise forms.ValidationError("This email is already registered with another company.")
+                    raise forms.ValidationError(
+                        "This email is already registered with another company."
+                    )
+
         return email
     
     
@@ -97,16 +116,21 @@ class ProductCompanyForm(forms.ModelForm):
 class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
-        fields = ['product_name', 'product_type', 'status']
+        fields = ['prod_com_code', 'product_name', 'product_type', 'status', 'describe']
         widgets = {
+            'prod_com_code': forms.Select(attrs={'class': 'form-control'}),
             'product_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter product name'}),
             'product_type': forms.Select(attrs={'class': 'form-control'}),
             'status': forms.Select(attrs={'class': 'form-control'}),
+            'describe': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Enter product description'}),
+            
         }
         labels = {
+            'prod_com_code': 'Product Company',
             'product_name': 'Product Name',
             'product_type': 'Product Type',
             'status': 'Status',
+            'describe': 'Product Description',
         }
         
         
@@ -256,38 +280,83 @@ class CompanyDeliveryInvoiceForm(forms.ModelForm):
     
 from django import forms
 from django.utils import timezone
-from .models import ProductReceived, CompanyReceivedInvoice
-from product.models import Product, ProductCompany
+from decimal import Decimal, InvalidOperation
+
+from .models import (
+    ProductReceived,
+    CompanyReceivedInvoice,
+    Product,
+    ProductCompany
+)
+
 
 class ProductReceivedForm(forms.ModelForm):
+
     class Meta:
         model = ProductReceived
-        fields = ['receive_date', 'invoice', 'product', 'product_quantity', 'note']
-        exclude = ('com_id',)  # com_id will be set in view
+        fields = [
+            'receive_date',
+            'invoice',
+            'product',
+            'product_unit_price',
+            'product_quantity',
+            'note'
+        ]
+
         widgets = {
-            'receive_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'invoice': forms.Select(attrs={'class': 'form-control select2'}),
-            'product': forms.Select(attrs={'class': 'form-control select2'}),
-            'product_quantity': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
-            'note': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'receive_date': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date'
+            }),
+
+            'invoice': forms.Select(attrs={
+                'class': 'form-control select2'
+            }),
+
+            'product': forms.Select(attrs={
+                'class': 'form-control select2'
+            }),
+
+            'product_quantity': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'step': '0.01',
+                'min': '0.01'
+            }),
+
+            'product_unit_price': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'step': '0.01',
+                'min': '0'
+            }),
+
+            'note': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3
+            }),
         }
 
     def __init__(self, *args, **kwargs):
-        # extra kwargs pop করে parent class-এ না পাঠানো
         self.user_com = kwargs.pop('user_com', None)
         self.user_emp = kwargs.pop('user_emp', None)
+        self.user_byear = kwargs.pop('user_byear', None)
+
         super().__init__(*args, **kwargs)
 
-        # Required field indicator
-        for field_name in ['receive_date', 'invoice', 'product', 'product_quantity']:
-            self.fields[field_name].widget.attrs['required'] = 'required'
-            self.fields[field_name].label = f"{self.fields[field_name].label} *"
+        for field in [
+            'receive_date',
+            'invoice',
+            'product',
+            'product_quantity',
+            'product_unit_price'
+        ]:
+            self.fields[field].widget.attrs['required'] = 'required'
+            if self.fields[field].label:
+                self.fields[field].label = f"{self.fields[field].label} *"
 
-        # Default receive date
         if not self.instance.pk:
             self.fields['receive_date'].initial = timezone.now().date()
 
-        # Filter products by company
+        # Product queryset
         if self.user_com:
             self.fields['product'].queryset = Product.objects.filter(
                 com_id=self.user_com,
@@ -296,18 +365,47 @@ class ProductReceivedForm(forms.ModelForm):
         else:
             self.fields['product'].queryset = Product.objects.none()
 
-        # Filter invoices by company & employee
+        # Invoice queryset
         if self.user_com and self.user_emp:
-            product_companies = ProductCompany.objects.filter(com_id=self.user_com)
-            self.fields['invoice'].queryset = CompanyReceivedInvoice.objects.filter(
+
+            product_companies = ProductCompany.objects.filter(
+                com_id=self.user_com
+            )
+
+            qs = CompanyReceivedInvoice.objects.filter(
                 product_company__in=product_companies,
-                received_by=self.user_emp
-            ).order_by('-invoice_date')
+                created_by=self.user_emp,
+                bill_type='Credit'
+            )
+
+            if not self.instance.pk:
+                qs = qs.filter(invoice_status='Pending')
+
+            if self.instance.pk and self.instance.invoice:
+                qs = qs | CompanyReceivedInvoice.objects.filter(
+                    pk=self.instance.invoice.pk
+                )
+
+            self.fields['invoice'].queryset = qs.distinct().order_by('-invoice_date')
+
         else:
             self.fields['invoice'].queryset = CompanyReceivedInvoice.objects.none()
 
     # -----------------------------
-    # Field level validations
+    # Safe Decimal converter
+    # -----------------------------
+    def _to_decimal(self, value, field_name):
+        if value in [None, '', ' ']:
+            return Decimal('0')
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, TypeError, ValueError):
+            raise forms.ValidationError({
+                field_name: "Invalid number format."
+            })
+
+    # -----------------------------
+    # Receive date validation
     # -----------------------------
     def clean_receive_date(self):
         receive_date = self.cleaned_data.get('receive_date')
@@ -321,43 +419,68 @@ class ProductReceivedForm(forms.ModelForm):
                 raise forms.ValidationError(
                     f"Receive date cannot be before invoice date ({invoice.invoice_date})."
                 )
+
         return receive_date
 
+    # -----------------------------
+    # Quantity validation
+    # -----------------------------
     def clean_product_quantity(self):
         quantity = self.cleaned_data.get('product_quantity')
-        if quantity is not None and quantity <= 0:
+        quantity = self._to_decimal(quantity, 'product_quantity')
+
+        if quantity <= 0:
             raise forms.ValidationError("Quantity must be greater than 0.")
+
         return quantity
+
+    # -----------------------------
+    # Unit price validation
+    # -----------------------------
+    def clean_product_unit_price(self):
+        price = self.cleaned_data.get('product_unit_price')
+        price = self._to_decimal(price, 'product_unit_price')
+
+        if price < 0:
+            raise forms.ValidationError("Unit price cannot be negative.")
+
+        return price
 
     # -----------------------------
     # Cross-field validation
     # -----------------------------
     def clean(self):
         cleaned_data = super().clean()
+
         product = cleaned_data.get('product')
         invoice = cleaned_data.get('invoice')
+        receive_date = cleaned_data.get('receive_date')
 
-        # Ensure invoice belongs to user's company
         if invoice and self.user_com:
             if invoice.product_company.com_id != self.user_com:
-                self.add_error('invoice', 'Selected invoice does not belong to your company.')
+                self.add_error(
+                    'invoice',
+                    'Selected invoice does not belong to your company.'
+                )
 
-        # Prevent duplicate receipts
-        if all([product, invoice, self.user_com, cleaned_data.get('receive_date')]):
+        if all([product, invoice, receive_date, self.user_com]):
             qs = ProductReceived.objects.filter(
                 product=product,
-                com_id=self.user_com,
                 invoice=invoice,
-                receive_date=cleaned_data['receive_date']
+                receive_date=receive_date,
+                com_id=self.user_com
             )
+
             if self.instance.pk:
                 qs = qs.exclude(pk=self.instance.pk)
+
             if qs.exists():
-                self.add_error(None, 'A receipt for this product with the same invoice and date already exists.')
+                self.add_error(
+                    None,
+                    'A receipt with this product, invoice and date already exists.'
+                )
 
         return cleaned_data
-
-
             
 
 
@@ -374,43 +497,41 @@ from product.models import ProductCompany
 import datetime
 
 class CompanyReceivedInvoiceForm(forms.ModelForm):
+    
     class Meta:
         model = CompanyReceivedInvoice
-        fields = ['product_company', 'invoice_no', 'invoice_date', 'received_by']
+        fields = '__all__'
+
         widgets = {
-            'product_company': forms.Select(attrs={
-                'class': 'form-control select2',
-                'placeholder': 'Select Product Company',
-                'data-placeholder': 'Select a product company...',
+            'invoice': forms.Select(attrs={
+                'id': 'id_invoice',
+                'class': 'form-select'
             }),
-            'invoice_no': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Enter invoice number',
-                'autocomplete': 'off'
+            'product': forms.Select(attrs={
+                'id': 'id_product',
+                'class': 'form-select'
             }),
-            'invoice_date': forms.DateInput(attrs={
-                'class': 'form-control datepicker',
+            'receive_date': forms.DateInput(attrs={
                 'type': 'date',
-                'placeholder': 'Select invoice date'
+                'class': 'form-control'
             }),
-            'received_by': forms.TextInput(attrs={
+            'product_quantity': forms.NumberInput(attrs={
+                'class': 'form-control'
+            }),
+            'product_unit_price': forms.NumberInput(attrs={
+                'class': 'form-control'
+            }),
+            'note': forms.Textarea(attrs={
                 'class': 'form-control',
-                'placeholder': 'Enter received by (optional)',
-                'autocomplete': 'off'
+                'rows': 3
             }),
-        }
-        labels = {
-            'product_company': 'Product Company',
-            'invoice_no': 'Invoice Number',
-            'invoice_date': 'Invoice Date',
-            'received_by': 'Received By',
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Required field indicators
-        for field_name in ['product_company', 'invoice_no', 'invoice_date']:
+        for field_name in ['product_company', 'invoice_no', 'invoice_date', 'invoice_status', 'bill_type']:
             self.fields[field_name].widget.attrs['required'] = 'required'
             self.fields[field_name].label = f'{self.fields[field_name].label} *'
 
@@ -429,10 +550,8 @@ class CompanyReceivedInvoiceForm(forms.ModelForm):
                 invoice_date = invoice_date.date()
 
             today = timezone.localdate()
-
             if invoice_date > today:
-                raise forms.ValidationError("Invoice date cannot be in the future.")
-
+                raise ValidationError("Invoice date cannot be in the future.")
         return invoice_date
 
     def clean_invoice_no(self):
@@ -443,24 +562,15 @@ class CompanyReceivedInvoiceForm(forms.ModelForm):
             if self.instance.pk:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
-                raise forms.ValidationError(f"Invoice {invoice_no} already exists.")
+                raise ValidationError(f"Invoice {invoice_no} already exists.")
         return invoice_no
-
-    def clean_received_by(self):
-        received_by = self.cleaned_data.get('received_by')
-        if received_by:
-            received_by = received_by.strip()
-            if len(received_by) < 2:
-                raise forms.ValidationError("Received by name is too short.")
-            if len(received_by) > 255:
-                raise forms.ValidationError("Received by name is too long.")
-        return received_by
 
     def clean(self):
         cleaned_data = super().clean()
         product_company = cleaned_data.get('product_company')
         invoice_date = cleaned_data.get('invoice_date')
 
+        # Ensure one invoice per company per date
         if product_company and invoice_date:
             qs = CompanyReceivedInvoice.objects.filter(
                 product_company=product_company,
@@ -482,54 +592,54 @@ class CompanyReceivedInvoiceForm(forms.ModelForm):
 # New Form for CompanyReceivedInvoice
 #========================
 
-from django import forms
-from django.utils import timezone
-from django.core.exceptions import ValidationError
-import datetime
+# from django import forms
+# from django.utils import timezone
+# from django.core.exceptions import ValidationError
+# import datetime
 
-from .models import CompanyReceivedInvoice
+# from .models import CompanyReceivedInvoice
 
 
-class CompanyReceivedInvoiceForm(forms.ModelForm):
+# class CompanyReceivedInvoiceForm(forms.ModelForm):
 
-    class Meta:
-        model = CompanyReceivedInvoice
-        fields = [
-            'product_company',
-            'invoice_no',
-            'invoice_date',
+#     class Meta:
+#         model = CompanyReceivedInvoice
+#         fields = [
+#             'product_company',
+#             'invoice_no',
+#             'invoice_date',
             
-        ]
+#         ]
 
-        widgets = {
-            'product_company': forms.Select(
-                attrs={'class': 'form-select'}
-            ),
-            'invoice_no': forms.TextInput(
-                attrs={
-                    'class': 'form-control',
-                    'placeholder': 'Enter Invoice Number'
-                }
-            ),
-            'invoice_date': forms.DateInput(
-                attrs={
-                    'class': 'form-control',
-                    'type': 'date'
-                }
-            ),
+#         widgets = {
+#             'product_company': forms.Select(
+#                 attrs={'class': 'form-select'}
+#             ),
+#             'invoice_no': forms.TextInput(
+#                 attrs={
+#                     'class': 'form-control',
+#                     'placeholder': 'Enter Invoice Number'
+#                 }
+#             ),
+#             'invoice_date': forms.DateInput(
+#                 attrs={
+#                     'class': 'form-control',
+#                     'type': 'date'
+#                 }
+#             ),
             
-        }
+#         }
 
-    def clean_invoice_date(self):
-        """Extra safety validation at form level"""
-        invoice_date = self.cleaned_data.get('invoice_date')
+#     def clean_invoice_date(self):
+#         """Extra safety validation at form level"""
+#         invoice_date = self.cleaned_data.get('invoice_date')
 
-        if invoice_date:
-            today = timezone.localdate()
-            if invoice_date > today:
-                raise ValidationError("Invoice date cannot be in the future.")
+#         if invoice_date:
+#             today = timezone.localdate()
+#             if invoice_date > today:
+#                 raise ValidationError("Invoice date cannot be in the future.")
 
-        return invoice_date
+#         return invoice_date
 
 #========================
 # New Form for CompanyDeliveryInvoice
@@ -633,3 +743,101 @@ class ProductDeliveryForm(forms.ModelForm):
             raise ValidationError(f"Insufficient stock. Available: {stock.closing_stock}")
 
         return cleaned_data
+
+
+# forms.py
+
+from decimal import Decimal, InvalidOperation
+from django import forms
+from .models import ProductBill, ProductCompany, CompanyReceivedInvoice
+
+class ProductBillCreditForm(forms.ModelForm):
+    sfdate = forms.DateField(
+        input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d')
+    )
+
+    pc_code = forms.ModelChoiceField(
+        queryset=ProductCompany.objects.none(),
+        required=True,
+        empty_label="-- Select Product Company --",
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+
+    invoice = forms.ModelChoiceField(
+        queryset=CompanyReceivedInvoice.objects.none(),
+        required=True,
+        empty_label="-- Select Invoice --",
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+
+    debt_bill = forms.DecimalField(
+        initial=0,
+        max_digits=18,
+        decimal_places=2,
+        min_value=0,
+        widget=forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control','readonly': 'readonly'})
+    )
+
+    credit_bill = forms.DecimalField(
+        initial=0,
+        max_digits=18,
+        decimal_places=2,
+        min_value=0,        
+        widget=forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control', })
+    )
+
+    Descr = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 2, 'class': 'form-control'})
+    )
+
+    image = forms.ImageField(
+        required=True,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control'})
+    )
+
+    class Meta:
+        model = ProductBill
+        fields = ["sfdate", "pc_code", "invoice", "debt_bill", "credit_bill", "Descr", "image"]
+
+    def __init__(self, *args, **kwargs):
+        com_id = kwargs.pop('com_id', None)  # Company instance must be passed
+        super().__init__(*args, **kwargs)
+
+        # 🔹 ProductCompany dropdown filtered by company
+        if com_id:
+            self.fields['pc_code'].queryset = ProductCompany.objects.filter(com_id=com_id).order_by('name')
+        else:
+            self.fields['pc_code'].queryset = ProductCompany.objects.none()
+
+        # 🔹 Invoice dropdown filtered by company
+        if com_id:
+            self.fields['invoice'].queryset = CompanyReceivedInvoice.objects.filter(
+                product_company__com_id=com_id,
+                invoice_status='Pending',
+                bill_type='Debit'
+            ).order_by('-invoice_no')
+        else:
+            self.fields['invoice'].queryset = CompanyReceivedInvoice.objects.none()
+
+        # 🔹 Ensure selected invoice is always in queryset (for edit forms)
+        if self.instance and self.instance.pk and self.instance.invoice:
+            self.fields['invoice'].queryset = self.fields['invoice'].queryset | CompanyReceivedInvoice.objects.filter(
+                pk=self.instance.invoice.pk
+            )
+
+    def clean_credit_bill(self):
+        value = self.cleaned_data.get('credit_bill')
+        return self._validate_decimal(value, "Credit bill")
+
+    def clean_debt_bill(self):
+        value = self.cleaned_data.get('debt_bill')
+        return self._validate_decimal(value, "Debt bill")
+
+    def _validate_decimal(self, value, label):
+        """Reusable decimal validator."""
+        try:
+            return Decimal(value)
+        except (InvalidOperation, TypeError):
+            raise forms.ValidationError(f"{label} must be a decimal number.")

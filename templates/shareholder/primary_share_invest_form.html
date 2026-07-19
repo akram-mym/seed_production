@@ -1,0 +1,169 @@
+{% load widget_tweaks %}
+{% block content %}
+{% include "shareholder/header_shareholder.html" %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-primary">
+            <i class="bi bi-building me-2"></i>
+            {% if update %}
+                Update Primary Share Investment
+            {% else %}
+                Create Primary Share Investment
+            {% endif %}
+        </h3>
+        <a href="{% url 'shareholder:primary_share_invest_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to List
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="mb-0 fw-bold">
+                        <i class="bi bi-file-earmark-plus me-2"></i>
+                        {% if update %}Edit Investment Details{% else %}New Investment Entry{% endif %}
+                    </h5>
+                </div>
+
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <!-- Landlord -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-success">
+                                <i class="bi bi-person-badge-fill me-1"></i>Investor/Landlord
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-success text-white">
+                                    <i class="bi bi-person"></i>
+                                </span>
+                                {{ form.landlord|add_class:"form-select form-select-lg" }}
+                            </div>
+                            {% for error in form.landlord.errors %}
+                                <div class="alert alert-danger small mt-2">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="row">
+                            <!-- Amount -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold text-danger">
+                                    <i class="bi bi-cash-stack me-1"></i>Investment Amount
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-danger text-white">₹</span>
+                                    {{ form.amount|add_class:"form-control form-control-lg" }}
+                                </div>
+                                {% for error in form.amount.errors %}
+                                    <div class="alert alert-danger small mt-2">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Total Share Invest -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold text-purple">
+                                    <i class="bi bi-graph-up-arrow me-1"></i>Total Share Invest
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-purple text-white">₹</span>
+                                    {{ form.total_share_invest|add_class:"form-control bg-light" }}
+                                </div>
+
+                                <!-- Remaining -->
+                                <div class="mt-2">
+                                    <small class="text-muted">
+                                        Remaining Investment:
+                                        <strong id="remaining_invest">₹ 0.00</strong>
+                                    </small>
+                                </div>
+
+                                {% for error in form.total_share_invest.errors %}
+                                    <div class="alert alert-danger small mt-2">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Date -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-info">
+                                <i class="bi bi-calendar-date-fill me-1"></i>Received Date
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-info text-white">
+                                    <i class="bi bi-calendar"></i>
+                                </span>
+                                {{ form.received_date|add_class:"form-control form-control-lg" }}
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-secondary">
+                                <i class="bi bi-card-text me-1"></i>Description
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-secondary text-white">
+                                    <i class="bi bi-pencil"></i>
+                                </span>
+                                {{ form.description|add_class:"form-control" }}
+                            </div>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="d-flex justify-content-between pt-3 border-top">
+                            <button type="reset" class="btn btn-outline-danger">Reset</button>
+                            <button type="submit" class="btn btn-success px-4">
+                                {% if update %}Update{% else %}Save{% endif %}
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.text-purple { color:#6f42c1; }
+.bg-purple { background:#6f42c1; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const amountField = document.querySelector('input[name="amount"]');
+    const totalField = document.querySelector('input[name="total_share_invest"]');
+    const remainingEl = document.getElementById('remaining_invest');
+
+    function updateRemaining() {
+        if (!amountField || !totalField || !remainingEl) return;
+
+        let amount = parseFloat(amountField.value) || 0;
+        let total = parseFloat(totalField.value) || 0;
+
+        let remaining = amount - total;
+        remainingEl.textContent = '₹ ' + remaining.toFixed(2);
+    }
+
+    if (amountField) {
+        amountField.addEventListener('input', updateRemaining);
+    }
+
+    updateRemaining();
+
+    // Auto date (create only)
+    const receivedDate = document.querySelector('input[name="received_date"]');
+    const isUpdate = {% if update %}true{% else %}false{% endif %};
+
+    if (receivedDate && !receivedDate.value && !isUpdate) {
+        receivedDate.value = new Date().toISOString().split('T')[0];
+    }
+
+});
+</script>
+
+{% endblock %}

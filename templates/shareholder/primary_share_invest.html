@@ -1,0 +1,441 @@
+{% load widget_tweaks %}
+{% block content %}
+{% include "shareholder/header_shareholder.html" %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-primary">
+            <i class="bi bi-building me-2"></i>
+            {% if update %}
+                Update Primary Share Investment
+            {% else %}
+                Create Primary Share Investment
+            {% endif %}
+        </h3>
+        <a href="{% url 'shareholder:primary_share_invest_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to List
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="mb-0 fw-bold">
+                        <i class="bi bi-file-earmark-plus me-2"></i>
+                        {% if update %}
+                            Edit Investment Details
+                        {% else %}
+                            New Investment Entry
+                        {% endif %}
+                    </h5>
+                </div>
+
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <!-- Investor Selection -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-success">
+                                <i class="bi bi-person-badge-fill me-1"></i>{{ form.landlord.label }}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-success text-white">
+                                    <i class="bi bi-person"></i>
+                                </span>
+                                {{ form.landlord }}
+                            </div>
+                            {% if form.landlord.help_text %}
+                                <div class="form-text text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>{{ form.landlord.help_text }}
+                                </div>
+                            {% endif %}
+                            {% for error in form.landlord.errors %}
+                                <div class="alert alert-danger small mt-2 py-2">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                                </div>
+                            {% endfor %}
+                            <div id="investor-info"></div>
+                        </div>
+
+                        <div class="row">
+                            <!-- Amount Field -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold text-danger">
+                                    <i class="bi bi-cash-stack me-1"></i>{{ form.amount.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-danger text-white">₹</span>
+                                    {{ form.amount }}
+                                </div>
+
+                                {% if form.amount.help_text %}
+                                    <div class="form-text text-muted mt-1">
+                                        <i class="bi bi-info-circle me-1"></i>{{ form.amount.help_text }}
+                                    </div>
+                                {% endif %}
+
+                                {% for error in form.amount.errors %}
+                                    <div class="alert alert-danger small mt-2 py-2">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+
+                            <!-- Total Share Invest -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold text-purple">
+                                    <i class="bi bi-graph-up-arrow me-1"></i>{{ form.total_share_invest.label }}
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-purple text-white">₹</span>
+                                    {{ form.total_share_invest }}
+                                </div>
+                                {% if form.total_share_invest.help_text %}
+                                    <div class="form-text text-muted mt-1">
+                                        <i class="bi bi-calculator me-1"></i>{{ form.total_share_invest.help_text }}
+                                    </div>
+                                {% endif %}
+                                {% for error in form.total_share_invest.errors %}
+                                    <div class="alert alert-danger small mt-2 py-2">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Received Date -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-info">
+                                <i class="bi bi-calendar-date-fill me-1"></i>{{ form.received_date.label }}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-info text-white">
+                                    <i class="bi bi-calendar"></i>
+                                </span>
+                                {{ form.received_date }}
+                            </div>
+                            {% if form.received_date.help_text %}
+                                <div class="form-text text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>{{ form.received_date.help_text }}
+                                </div>
+                            {% endif %}
+                            {% for error in form.received_date.errors %}
+                                <div class="alert alert-danger small mt-2 py-2">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-secondary">
+                                <i class="bi bi-card-text me-1"></i>{{ form.description.label }}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-secondary text-white">
+                                    <i class="bi bi-pencil"></i>
+                                </span>
+                                {{ form.description }}
+                            </div>
+                            {% if form.description.help_text %}
+                                <div class="form-text text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>{{ form.description.help_text }}
+                                </div>
+                            {% endif %}
+                            {% for error in form.description.errors %}
+                                <div class="alert alert-danger small mt-2 py-2">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                                </div>
+                            {% endfor %}
+                            <div id="char-count" class="form-text text-end"></div>
+                        </div>
+
+                        <!-- Summary Alert -->
+                        <div class="alert alert-info border-info mb-4">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-lightbulb-fill fs-4 me-3 text-info"></i>
+                                <div>
+                                    <h6 class="mb-1 fw-bold">
+                                        <i class="bi bi-journal-check me-1"></i>Investment Summary
+                                    </h6>
+                                    <p class="mb-0 small">
+                                        This primary share investment will be recorded under the selected investor. 
+                                        The total share investment is automatically calculated based on previous investments.
+                                        {% if not update %}
+                                            Make sure to verify all details before saving.
+                                        {% else %}
+                                            Review and update the investment details as needed.
+                                        {% endif %}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                            <div class="form-text text-muted">
+                                <i class="bi bi-shield-check me-1"></i>Secured Transaction
+                            </div>
+                            <div class="d-flex gap-3">
+                                <button type="reset" class="btn btn-outline-danger">
+                                    <i class="bi bi-x-circle me-1"></i>Reset
+                                </button>
+                                <button type="submit" class="btn btn-success px-4">
+                                    {% if update %}
+                                        <i class="bi bi-check-circle me-1"></i>Update Investment
+                                    {% else %}
+                                        <i class="bi bi-save me-1"></i>Save Investment
+                                    {% endif %}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom CSS -->
+<style>
+    .text-purple {
+        color: #6f42c1 !important;
+    }
+    
+    .bg-purple {
+        background-color: #6f42c1 !important;
+    }
+    
+    .form-control, .form-select {
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        border-radius: 0.5rem;
+    }
+    
+    .input-group-text {
+        border-radius: 0.5rem 0 0 0.5rem;
+        border: none;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+    }
+    
+    .card {
+        border-radius: 1rem;
+        overflow: hidden;
+    }
+    
+    .card-header {
+        border-bottom: 3px solid rgba(255, 255, 255, 0.2) !important;
+    }
+    
+    .form-label {
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    
+    .alert-info {
+        background-color: rgba(13, 202, 240, 0.1);
+        border-left: 4px solid #0dcaf0;
+        border-radius: 0.75rem;
+    }
+    
+    textarea.form-control {
+        resize: vertical;
+        min-height: 120px;
+        border-radius: 0 0.5rem 0.5rem 0 !important;
+    }
+    
+    .btn-success {
+        background: linear-gradient(135deg, #20c997 0%, #198754 100%);
+        border: none;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(32, 201, 151, 0.3);
+    }
+    
+    .btn-outline-danger:hover {
+        background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%);
+        color: white;
+    }
+    
+    .bg-light {
+        background-color: #f8f9fa !important;
+    }
+    
+    .form-text.text-danger {
+        font-weight: 500;
+    }
+</style>
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+
+<!-- JavaScript -->
+<script>
+// Format currency with Indian number format
+function formatCurrency(input) {
+    let value = input.value.replace(/[^\d]/g, '');
+    
+    if (value) {
+        // Store raw value in data attribute
+        input.setAttribute('data-raw-value', value);
+        
+        // Format with commas (Indian style)
+        value = parseInt(value).toLocaleString('en-IN');
+        input.value = value;
+    }
+}
+
+// Update investor details when selection changes
+function updateInvestorDetails(selectElement) {
+    const selectedOption = selectElement.options[selectElement.selectedIndex];
+    const investorId = selectElement.value;
+    const infoDiv = document.getElementById('investor-info');
+    
+    if (investorId && infoDiv) {
+        infoDiv.innerHTML = `
+            <div class="alert alert-success mt-2 p-2">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <strong>Selected:</strong> ${selectedOption.text}
+            </div>
+        `;
+        
+        // You can add AJAX call here to fetch investor details
+        // fetchInvestorDetails(investorId);
+    } else if (infoDiv) {
+        infoDiv.innerHTML = '';
+    }
+}
+
+// Character counter for description
+function setupCharCounter() {
+    const descriptionField = document.querySelector('textarea[name="description"]');
+    const charCountDiv = document.getElementById('char-count');
+    
+    if (descriptionField && charCountDiv) {
+        function updateCharCount() {
+            const length = descriptionField.value.length;
+            charCountDiv.textContent = `${length} / 500 characters`;
+            
+            if (length > 450) {
+                charCountDiv.className = 'form-text text-end text-warning';
+            } else if (length > 490) {
+                charCountDiv.className = 'form-text text-end text-danger';
+            } else {
+                charCountDiv.className = 'form-text text-end text-muted';
+            }
+        }
+        
+        descriptionField.addEventListener('input', updateCharCount);
+        updateCharCount(); // Initial call
+    }
+}
+
+// Initialize form enhancements
+document.addEventListener('DOMContentLoaded', function() {
+    // Setup character counter
+    setupCharCounter();
+    
+    // Auto-format amount field on blur
+    const amountField = document.querySelector('input[name="amount"]');
+    if (amountField) {
+        amountField.addEventListener('blur', function() {
+            formatCurrency(this);
+        });
+        
+        amountField.addEventListener('focus', function() {
+            const rawValue = this.getAttribute('data-raw-value');
+            if (rawValue) {
+                this.value = rawValue;
+            }
+        });
+    }
+    
+    // Date validation
+    const dateField = document.querySelector('input[type="date"]');
+    if (dateField && !dateField.value) {
+        const today = new Date().toISOString().split('T')[0];
+        dateField.value = today;
+    }
+    
+    // Initialize tooltips if Bootstrap is available
+    if (typeof bootstrap !== 'undefined') {
+        const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+        tooltips.forEach(tooltip => {
+            new bootstrap.Tooltip(tooltip);
+        });
+    }
+    
+    // Form validation on submit
+    const form = document.querySelector('form');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const amountField = this.querySelector('input[name="amount"]');
+            const landlordField = this.querySelector('select[name="landlord"]');
+            
+            // Basic validation
+            if (landlordField && !landlordField.value) {
+                e.preventDefault();
+                alert('Please select an investor');
+                landlordField.focus();
+                return false;
+            }
+            
+            if (amountField && !amountField.value) {
+                e.preventDefault();
+                alert('Please enter an investment amount');
+                amountField.focus();
+                return false;
+            }
+            
+            return true;
+        });
+    }
+});
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const landlordSelect = document.querySelector('select[name="landlord"]');
+    const totalShareInput = document.querySelector('input[name="total_share_invest"]');
+
+    if (landlordSelect && totalShareInput) {
+        landlordSelect.addEventListener('change', function() {
+            const landlordId = this.value;
+            if (!landlordId) {
+                totalShareInput.value = 0;
+                return;
+            }
+
+            fetch(`/your-app/ajax/total-share/${landlordId}/`)
+                .then(response => response.json())
+                .then(data => {
+                    totalShareInput.value = data.total_share_invest.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                })
+                .catch(error => {
+                    console.error('Error fetching total share:', error);
+                    totalShareInput.value = 0;
+                });
+        });
+
+        // Trigger change on page load if a landlord is pre-selected
+        if (landlordSelect.value) {
+            landlordSelect.dispatchEvent(new Event('change'));
+        }
+    }
+});
+</script>
+
+
+</script>
+
+{% endblock %}

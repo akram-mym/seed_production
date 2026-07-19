@@ -1,0 +1,280 @@
+
+{% block content %}
+{% include 'shareholder/header_shareholder.html' %}
+{% load widget_tweaks %}
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-primary">
+            <i class="bi bi-graph-up-arrow me-2"></i>Create Business Share Investment
+        </h3>
+        <a href="{% url 'shareholder:list_business_share_invest' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to List
+        </a>
+    </div>
+
+    <div class="card shadow-lg border-0">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-file-earmark-plus me-2"></i>Investment Details</h5>
+        </div>
+        <div class="card-body p-4">
+            <form method="POST">
+                {% csrf_token %}
+                
+                <div class="row">
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-success">
+                            Investor 
+                        </label>
+
+                        {{ form.primary_share }}
+
+                        {% if form.primary_share.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ form.primary_share.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Amount Field -->
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-danger">
+                            <i class="bi bi-cash-coin me-1"></i>Investment Amount
+                        </label>
+                        {{ form.amount|add_class:"form-control form-control-lg"|attr:"placeholder:Enter amount" }}
+                        {% if form.amount.errors %}
+                            <div class="text-danger small mt-1">{{ form.amount.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row">
+                    <!-- Received Date -->
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-info">
+                            <i class="bi bi-calendar-check-fill me-1"></i>Received Date
+                        </label>
+                        {{ form.received_date|add_class:"form-control form-control-lg" }}
+                        {% if form.received_date.errors %}
+                            <div class="text-danger small mt-1">{{ form.received_date.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Payable Date -->
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-warning">
+                            <i class="bi bi-calendar-x-fill me-1"></i>Payable Date
+                        </label>
+                        {{ form.payable_date|add_class:"form-control form-control-lg" }}
+                        {% if form.payable_date.errors %}
+                            <div class="text-danger small mt-1">{{ form.payable_date.errors }}</div>
+                        {% endif %}
+                        <div class="form-text text-muted">
+                            <i class="bi bi-clock-history me-1"></i>Expected payment due date
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <!-- Rate Field -->
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-purple">
+                            <i class="bi bi-percent me-1"></i>Interest Rate (%)
+                        </label>
+                        {{ form.rate|add_class:"form-control form-control-lg"|attr:"placeholder:Enter interest rate" }}
+                        {% if form.rate.errors %}
+                            <div class="text-danger small mt-1">{{ form.rate.errors }}</div>
+                        {% endif %}
+                        <div class="form-text text-muted">
+                            <i class="bi bi-calculator me-1"></i>Annual interest rate percentage
+                        </div>
+                    </div>
+
+                    <!-- Note Field -->
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold text-secondary">
+                            <i class="bi bi-card-text me-1"></i>Terms & Notes
+                        </label>
+                        {{ form.note|add_class:"form-control"|attr:"rows:4" }}
+                        {% if form.note.errors %}
+                            <div class="text-danger small mt-1">{{ form.note.errors }}</div>
+                        {% endif %}
+                        <div class="form-text text-muted">
+                            <i class="bi bi-pencil-square me-1"></i>Any remarkable terms or special conditions
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Card -->
+                <div class="alert alert-info border-info mb-4">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-exclamation-circle-fill fs-4 me-3 text-info"></i>
+                        <div>
+                            <h6 class="mb-1 fw-bold">Investment Summary</h6>
+                            <p class="mb-0 small">
+                                This investment will be recorded under the selected investor's profile with the specified 
+                                interest rate. Make sure all dates and amounts are accurate before saving.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                    <div class="form-text text-muted">
+                        <i class="bi bi-shield-lock me-1"></i>All information is secured and encrypted
+                    </div>
+                    <div class="d-flex gap-3">
+                        <button type="reset" class="btn btn-outline-danger">
+                            <i class="bi bi-x-circle me-1"></i>Clear Form
+                        </button>
+                        <button type="submit" class="btn btn-success px-4">
+                            <i class="bi bi-check-circle me-1"></i>Save Investment
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Custom CSS -->
+<style>
+    .text-purple {
+        color: #6f42c1 !important;
+    }
+    
+    .form-control-lg {
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        border-radius: 0.5rem;
+    }
+    
+    .form-select.form-control-lg {
+        padding: 0.75rem 2.25rem 0.75rem 1rem;
+    }
+    
+    .card {
+        border-radius: 1rem;
+        overflow: hidden;
+    }
+    
+    .card-header {
+        border-radius: 0 !important;
+        padding: 1.25rem 1.5rem;
+    }
+    
+    .form-label {
+        margin-bottom: 0.75rem;
+        font-size: 0.95rem;
+    }
+    
+    .alert {
+        border-left: 4px solid #0dcaf0;
+        border-radius: 0.75rem;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+        transform: translateY(-1px);
+        transition: all 0.2s ease;
+    }
+    
+    textarea.form-control {
+        resize: vertical;
+        min-height: 120px;
+    }
+    
+    .btn-success {
+        background: linear-gradient(135deg, #20c997 0%, #198754 100%);
+        border: none;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(32, 201, 151, 0.3);
+    }
+</style>
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+
+<!-- Date Picker Enhancement Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add today's date as default for received_date if empty
+    const receivedDate = document.querySelector('input[name="received_date"]');
+    const payableDate = document.querySelector('input[name="payable_date"]');
+    
+    if (receivedDate && !receivedDate.value) {
+        const today = new Date().toISOString().split('T')[0];
+        receivedDate.value = today;
+    }
+    
+    // Validate that payable date is after received date
+    if (receivedDate && payableDate) {
+        payableDate.addEventListener('change', function() {
+            if (receivedDate.value && this.value) {
+                if (new Date(this.value) < new Date(receivedDate.value)) {
+                    alert('⚠️ Payable date should be after the received date!');
+                    this.value = '';
+                }
+            }
+        });
+    }
+    
+    const form = document.querySelector('form');
+
+        if (form) {
+            // Format with commas on blur
+            const amountField = form.querySelector('input[name="amount"]');
+            if (amountField) {
+                amountField.addEventListener('blur', function() {
+                    if (this.value) {
+                        const value = parseFloat(this.value.replace(/,/g, ''));
+                        if (!isNaN(value)) {
+                            this.value = value.toLocaleString('en-US');
+                        }
+                    }
+                });
+
+                // Remove commas before submit
+                form.addEventListener('submit', function() {
+                    if (amountField.value) {
+                        amountField.value = amountField.value.replace(/,/g, '');
+                    }
+                });
+            }
+        }
+
+        
+        amountField.addEventListener('focus', function() {
+            this.value = this.value.replace(/,/g, '');
+        });
+    }
+    
+    // Rate field validation
+    const rateField = document.querySelector('input[name="rate"]');
+    if (rateField) {
+        rateField.addEventListener('change', function() {
+            const rate = parseFloat(this.value);
+            if (rate < 0 || rate > 100) {
+                alert('⚠️ Interest rate should be between 0% and 100%');
+                this.value = '';
+                this.focus();
+            }
+        });
+    }
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+{% block content %}
+  <!-- Include header info -->
+  {% include "land/land_header.html" %}
+
+  <div class="container mt-4">
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Land Measure Details</h5>
+        </div>
+
+        <div class="card-body">
+            <table class="table table-bordered">
+                <tbody>
+                    <tr>
+                        <th style="width: 30%;">Block ID</th>
+                        <td>{{ bid }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Landlord</th>
+                        <td>{{ landmeasure.landlord }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Plot No</th>
+                        <td>{{ landmeasure.plot_no|slice:"-4:" }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Area (Acres)</th>
+                        <td>{{ landmeasure.area_acres }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Company</th>
+                        <td>{{ landmeasure.com_id.cname }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Created At</th>
+                        <td>{{ landmeasure.created_at|date:"d M Y" }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Updated At</th>
+                        <td>{{ landmeasure.updated_at|date:"d M Y" }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="mt-3">
+                <a href="{% url 'land:land_measure_list' %}" class="btn btn-secondary">
+                    ⬅ Back to List
+                </a>
+
+                <a href="{% url 'land:landmeasure_update' landmeasure.pk %}" class="btn btn-warning">
+                    ✏ Edit
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+  
+ 
+ {% endblock %} 

@@ -33,13 +33,13 @@
                 <tr>
                     <td class="text-center">{{ forloop.counter }}</td>
                     <td>{{ m.plot_no|slice:"-4:" }}</td>
-                    <td>{{ m.landlord }}</td>
+                    <td>{{ m.landlord }}</td>                    
                     <td>{{ m.plot_owner_id }}</td>
                     <td class="text-end fw-bold">{{ m.area_acres|multiply:100|floatformat:2 }}</td>
                     <td class="text-end fw-bold">{{ m.area_acres|floatformat:4 }}</td>
                     <td><a href="{% url 'land:landmeasure_detail' m.id %}" class="btn btn-sm btn-info">View</a></td>
                     <td><a href="{% url 'land:landmeasure_update' m.id %}" class="btn btn-sm btn-warning">Edit</a></td>
-                </tr>
+                    <td><a href="{% url 'land:add_landmeasure_bill' m.landlord.LLordID %}" class="btn btn-sm btn-danger" >add Bill</a></td>
                 {% endfor %}
             </tbody>
         </table>

@@ -142,7 +142,9 @@
                                 <th>Date</th>
                                 <th>Invoice</th>
                                 <th>Product</th>
+                                <th>Rate</th>
                                 <th>Quantity</th>
+                                <th>Total Price</th>
                                 <th>Company</th>
                                 <th>Status</th>
                             </tr>
@@ -158,9 +160,19 @@
                                 <td>
                                     <span class="badge bg-success">{{ receipt.product_quantity|floatformat:2 }}</span>
                                 </td>
-                                <td>{{ receipt.com_id.name }}</td>
+                                <td> <span class="badge bg-success">{{ receipt.product_unit_price|floatformat:2|intcomma }}</span>
+                                </td>   
+                                <td>
+                                    <span class="badge bg-secondary">{{ receipt.total_price|floatformat:2 }}</span>
+                                </td>
+                                <td>{{ receipt.invoice.product_company.name }}</td>
                                 <td>
                                     <span class="badge bg-success">Received</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'product:product_received_detail' receipt.id %}" 
+                                    class="btn btn-sm btn-outline-primary">Details</a>
+                                    
                                 </td>
                             </tr>
                             {% endfor %}

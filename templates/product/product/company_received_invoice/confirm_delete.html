@@ -10,6 +10,6 @@
 <form method="post">
     {% csrf_token %}
     <button type="submit" class="btn btn-danger">Yes, Delete</button>
-    <a href="{% url 'product:company_received_invoice_list_func' %}" class="btn btn-secondary">Cancel</a>
+    <a href="{% url 'product:company_received_invoice_list' %}" class="btn btn-secondary">Cancel</a>
 </form>
 {% endblock %}

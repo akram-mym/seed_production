@@ -1,0 +1,40 @@
+{% extends "common_code/account_base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<h2>{{ title }}</h2>
+<a href="{% url 'worker:worker_list' %}" class="btn btn-primary">Worker List</a>
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    
+    <div class="mb-3">
+        <label class="form-label">Last Name</label>
+        {{ form.LName }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label">First Name</label>
+        {{ form.FName }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Mobile</label>
+        {{ form.LMobile }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Address</label>
+        {{ form.Address }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Photo</label>
+        {{ form.photo }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Category</label>
+        {{ form.category }}
+    </div>
+
+    <button type="submit" class="btn btn-success">Save Worker</button>
+</form>
+{% endblock %}

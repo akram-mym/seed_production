@@ -21,6 +21,7 @@ path('land-measure/add/', views.landmeasure_create, name='landmeasure_create'),
 path('land-measure/<int:pk>/edit/', views.landmeasure_update, name='landmeasure_update'),
 path('land-measure/<int:pk>/print/', views.landmeasure_print, name='landmeasure_print'),
 path('land-measures/', views.land_measure_list, name='land_measure_list'),
+path('land-measures/<str:plot_no>/delete/', views.landmeasure_delete, name='landmeasure_delete'),
 path('land-measures/plot-to-plot/', views.plot_to_plot, name='plot_to_plot'),
 path('land-measure/<int:pk>/', views.landmeasure_detail, name='landmeasure_detail'),
 path('search-landlord-land/', views.search_landlord_land, name='search_landlord_land'),
@@ -30,5 +31,8 @@ path('land-owner-bills/', views.land_owner_bill_list, name='land_owner_bill_list
 path('land-owner-bill/add/', views.land_owner_bill_form, name='land_owner_bill_add'),
 path('land-owner-bill/<int:pk>/edit/', views.land_owner_bill_form, name='land_owner_bill_edit'),
 path('land-owner-bill/<int:pk>/delete/', views.land_owner_bill_delete, name='land_owner_bill_delete'),
+
+#try to add bill
+path('land-measure/<str:pk>/add-bill/', views.add_landmeasure_bill, name='add_landmeasure_bill'),
 
 ]

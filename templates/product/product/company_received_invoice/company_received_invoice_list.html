@@ -1,8 +1,18 @@
-{% extends "common_code/account_base.html" %}
+{% extends 'common_code/account_base.html' %}
+{% block extra_head %}
+    {% include 'common_code/product_base.html' %}
+{% endblock %}
+{% block title %}{{ company.name }}{% endblock %}
 {% block content %}
+    {% include 'product/product_header.html' %}
+
 
 <div class="container mt-4">
     <h4>Received Invoice List</h4>
+    <div class="d-flex justify-content-end mb-3">
+    <a href="{% url 'product:company_received_invoice_create' %}"
+       class="btn btn-success">Add New</a>
+    </div>
 
     <form method="get" class="row g-2 mb-3">
         <div class="col">
@@ -22,6 +32,7 @@
             <button class="btn btn-primary">Search</button>
         </div>
     </form>
+    
 
     <table class="table table-bordered">
         <thead>
@@ -30,8 +41,11 @@
                 <th>Company</th>
                 <th>Invoice No</th>
                 <th>Date</th>
+                <th>Invoice Status</th>
+                <th>Bill Type</th>
                 <th>Received By</th>
-                <th>Action</th>
+                <th>Byear</th>
+                <th colspan="2" class="text-center">Action</th>
             </tr>
         </thead>
         <tbody>
@@ -41,10 +55,16 @@
                 <td>{{ inv.product_company.name }}</td>
                 <td>{{ inv.invoice_no }}</td>
                 <td>{{ inv.invoice_date }}</td>
-                <td>{{ inv.received_by }}</td>
+                <td>{{ inv.invoice_status }}</td>
+                <td>{{ inv.bill_type }}</td>
+                <td>{{ inv.created_by }}</td>
+                <td>{{ inv.byear.byear|default:"-"}}</td>
                 <td>
                     <a href="{% url 'product:company_received_invoice_update' inv.id %}"
                        class="btn btn-sm btn-warning">Edit</a>
+                </td>
+                <td> <a href="{% url 'product:company_received_invoice_delete' inv.id %}"
+                       class="btn btn-sm btn-danger">Delete</a>
                 </td>
             </tr>
             {% empty %}
@@ -55,8 +75,7 @@
         </tbody>
     </table>
 
-    <a href="{% url 'product:company_received_invoice_create' %}"
-       class="btn btn-success">Add New</a>
+    
 </div>
 
 {% endblock %}

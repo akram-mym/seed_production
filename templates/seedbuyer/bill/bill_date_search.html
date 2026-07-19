@@ -3,7 +3,15 @@
 
 {% block content %}
 {% include "seedbuyer/header_sbc.html" %}
-
+<!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
 <div class="container mt-4">
 
     <h3 class="mb-3">Search Bills by Date</h3>
@@ -35,6 +43,10 @@
                 Search
             </button>
         </div>
+        <!-- Reset -->
+        <div class="col-auto">
+            <a href="?" class="btn btn-outline-secondary">Reset</a>
+        </div>
 
     </form>
 
@@ -51,6 +63,7 @@
                     <th class="text-end">Credit</th>
                     <th>Description</th>
                     <th>Entry Person</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
 
@@ -64,6 +77,14 @@
                     <td class="text-end">{{ bill.credit_bill|default:"0" }}</td>
                     <td>{{ bill.Descr|default:"-" }}</td>
                     <td>{{ bill.entryperson|default:"-" }}</td>
+                    <td>
+                        <a href="{% url 'seedbuyer:sbc_bill_edit' bill.bill_no %}"
+                           class="btn btn-sm btn-primary">Edit</a>
+                        <a href="{% url 'seedbuyer:sbc_bill_delete' bill.bill_no%}" 
+                           class="btn btn-sm btn-danger"> Delete</a>
+                    </td>
+
+
                 </tr>
             {% empty %}
                 <tr>
@@ -78,14 +99,14 @@
             <tfoot class="table-light fw-semibold">
                 <tr>
                     <td colspan="3" class="text-end">Totals</td>
-                    <td class="text-end">{{ totals.total_debt|default:"0" }}</td>
-                    <td class="text-end">{{ totals.total_credit|default:"0" }}</td>
+                    <td class="text-end">{{ totals.total_debt|default:"0"|floatformat:2 }}</td>
+                    <td class="text-end">{{ totals.total_credit|default:"0"|floatformat:2 }}</td>
                     <td colspan="2"></td>
                 </tr>
                 <tr>
                     <td colspan="3" class="text-end">Due</td>
                     <td colspan="2" class="text-end text-danger">
-                        {{ dues|default:"0" }}
+                        {{ dues|default:"0"|floatformat:2 }}
                     </td>
                 </tr>
             </tfoot>

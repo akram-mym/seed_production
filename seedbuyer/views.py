@@ -1,14 +1,18 @@
 from gettext import translation
 import profile
 
+from django.forms import FloatField
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from account.models import Landlord, UserProfile, Category  # Make sure Category exists
 
+from account.models import BasicExpanseOffice, CommonExpense, Landlord, UserProfile, Category
+from seed_growers.models import CgBill, SeedProductionInfo
+from shareholder.models import BussinessShareInvest  # Make sure Category exists
+from django.db.models import Q
 
 @login_required
 def seed_buyer_company_list(request):
@@ -22,13 +26,19 @@ def seed_buyer_company_list(request):
     else:
         seed_buyers_qs = Landlord.objects.filter(
             com_id=com_id,
-            category_id=8   # ✅ Seed Buyer Company
-        ).order_by('LName')
+            category_id=4   # ✅ Seed Buyer Company
+        ).order_by('LLordID')
 
     # Search
     search_query = request.GET.get('q', '').strip()
     if search_query:
-        seed_buyers_qs = seed_buyers_qs.filter(LName__icontains=search_query)
+        seed_buyers_qs = seed_buyers_qs.filter(
+        Q(LName__icontains=search_query) |
+        Q(LLordID__icontains=search_query) |
+        Q(Address__icontains=search_query) |
+        Q(LMobile__icontains=search_query) |
+        Q(FName__icontains=search_query)
+    )
 
     # Pagination
     paginator = Paginator(seed_buyers_qs, 25)
@@ -43,14 +53,18 @@ def seed_buyer_company_list(request):
     return render(request, 'seedbuyer/about/sbc_list.html', context)
 
 
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
+
 @login_required
 @require_POST
 def sbc_edit_ajax(request):
     """
     AJAX view to edit a Seed Buyer Company
-    Expects POST data: LLordID, LName, FName, Address, LMobile, category_id
-    Returns JSON with updated info or error
     """
+
     llord_id = request.POST.get('LLordID')
     lname = request.POST.get('LName', '').strip()
     fname = request.POST.get('FName', '').strip()
@@ -58,9 +72,15 @@ def sbc_edit_ajax(request):
     lmobile = request.POST.get('LMobile', '').strip()
     category_id = request.POST.get('category_id')
 
+    # Validate required ID
     if not llord_id:
-        return JsonResponse({'success': False, 'error': 'LLordID missing.'})
+        return JsonResponse({'success': False, 'error': 'LLordID missing.'}, status=400)
 
+    # Optional: basic validation
+    if not lname:
+        return JsonResponse({'success': False, 'error': 'Name is required.'}, status=400)
+
+    # Get object safely
     grower = get_object_or_404(Landlord, LLordID=llord_id)
 
     # Update fields
@@ -72,15 +92,19 @@ def sbc_edit_ajax(request):
     # Update category safely
     if category_id:
         try:
-            category_obj = Category.objects.get(id=category_id)
-            grower.category = category_obj
-        except Category.DoesNotExist:
-            grower.category = None
+            grower.category = Category.objects.get(id=category_id)
+        except (Category.DoesNotExist, ValueError):
+            return JsonResponse({'success': False, 'error': 'Invalid category.'}, status=400)
     else:
         grower.category = None
 
-    grower.save()
+    # Save with error handling
+    try:
+        grower.save()
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
+    # Response
     data = {
         'success': True,
         'updated_grower': {
@@ -119,7 +143,9 @@ from django.db.models import Q, Sum
 @login_required
 def bill_date_search(request):
     com_id = get_user_com_id(request.user)
-    bills = SBCBill.objects.filter(com_id=com_id).order_by('-bill_date')
+    byear = request.user.profile.byear
+
+    bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_no')
 
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
@@ -169,7 +195,8 @@ def bill_date_search(request):
 @login_required
 def sbc_bill_list(request):
     com_id = get_user_com_id(request.user)
-    bills = SBCBill.objects.filter(com_id=com_id).order_by('-bill_date')
+    byear = request.user.profile.byear
+    bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_date')
     return render(request, 'seedbuyer/bill/bill_list.html', {'bills': bills})
 
 
@@ -183,7 +210,7 @@ from .forms import SBCBillForm
 from .models import SBCBill
 from account.models import UserProfile
 from django.utils import timezone
-
+from django.db.models import Sum, F, FloatField, ExpressionWrapper
 from django.contrib import messages
 
 
@@ -208,6 +235,7 @@ def sbc_bill_create(request):
             bill.byear = profile.byear
             bill.com_id = profile.com_id
             bill.rtime = timezone.now()
+            
 
             bill.save()
             messages.success(request, "SBC Bill সফলভাবে সংরক্ষণ করা হয়েছে।")
@@ -243,7 +271,143 @@ def sbc_bill_edit(request, bill_no):
 
     return render(request, 'seedbuyer/bill/bill_form.html', {'form': form})
 
+from django.db.models import (
+    Sum, F, FloatField, ExpressionWrapper,
+    Count, Case, When, Value
+)
+from decimal import Decimal
 
+def sbc_total_bill(request):
+    com_id = get_user_com_id(request.user)
+    byear = request.user.profile.byear
+    bills = SBCBill.objects.filter(
+        cc_ID__category=4,
+        com_id=com_id,
+        byear=byear,
+    )
+
+    # Group by Landlord
+    landlord_totals = (
+        bills
+        .values('cc_ID', 'cc_ID__LName')
+        .annotate(
+            total_debt=Sum('debt_bill'),
+            total_credit=Sum('credit_bill'),
+
+            total_due=ExpressionWrapper(
+                Sum('debt_bill') - Sum('credit_bill'),
+                output_field=FloatField()
+            ),
+
+            credit_bill_percentage=Case(
+                When(
+                    total_debt__gt=0,
+                    then=ExpressionWrapper(
+                        Sum('credit_bill') * 100.0 / Sum('debt_bill'),
+                        output_field=FloatField()
+                    )
+                ),
+                default=Value(0.0),
+                output_field=FloatField()
+            ),
+
+            bill_count=Count('bill_no'),
+        )
+        .order_by('cc_ID__LName')
+    )
+
+    # Grand totals (ONLY ONCE)
+    grand_totals = bills.aggregate(
+        total_debt=Sum('debt_bill'),
+        total_credit=Sum('credit_bill'),
+    )
+
+    # Grand total due
+    grand_total_due = (
+        (grand_totals['total_debt'] or 0)
+        - (grand_totals['total_credit'] or 0)
+    )
+
+    # Grand credit percentage
+    if grand_totals['total_debt']:
+        grand_totals['credit_percentage'] = (
+            grand_totals['total_credit'] * Decimal('100.0')
+            / grand_totals['total_debt']
+        )
+    else:
+        grand_totals['credit_percentage'] = Decimal('0.0')
+
+    context = {
+        'landlord_totals': landlord_totals,
+        'grand_totals': grand_totals,
+        'grand_total_due': grand_total_due,
+    }
+
+    return render(
+        request,
+        'seedbuyer/bill/sbc_total_bill.html',
+        context
+    )
+
+from decimal import Decimal
+
+@login_required
+def sbc_buyer_bill_detail(request, buyer_id):
+    # Get the Landlord object
+    buyer = get_object_or_404(Landlord, LLordID=buyer_id)
+
+    com_id = get_user_com_id(request.user)
+    byear = getattr(request.user.profile, 'byear', None)
+
+    # Fetch bills as QuerySet
+    bills_qs = SBCBill.objects.filter(
+        cc_ID__category=4,
+        com_id=com_id,
+        byear=byear,
+        cc_ID=buyer
+    )  # Ensure ordering
+
+    # Aggregate totals from QuerySet
+    grand_totals = bills_qs.aggregate(
+        total_debt=Sum('debt_bill'),
+        total_credit=Sum('credit_bill'),
+    )
+
+    grand_total_due = (grand_totals['total_debt'] or 0) - (grand_totals['total_credit'] or 0)
+    if grand_totals['total_debt']:
+        grand_totals['credit_percentage'] = (grand_totals['total_credit'] * Decimal('100.0') / grand_totals['total_debt'])
+    else:
+        grand_totals['credit_percentage'] = Decimal('0.0')
+
+    # Get the last bill efficiently as a model instance
+    last_bill = bills_qs.last()
+
+    if last_bill:
+        # Calculate due and paid_percent for last_bill
+        last_bill.due = (last_bill.debt_bill or Decimal('0.0')) - (last_bill.credit_bill or Decimal('0.0'))
+        last_bill.bill_date = last_bill.bill_date
+        last_bill.credit_bill = last_bill.credit_bill or Decimal('0.0')
+
+        if last_bill.debt_bill:
+            last_bill.paid_percent = (last_bill.credit_bill / last_bill.debt_bill) * 100
+        else:
+            last_bill.paid_percent = 0
+
+        bills = [last_bill]  # only include the last bill in the template
+    else:
+        bills = []
+
+    context = {
+    'buyer': buyer,
+    'bills': bills,
+    'grand_totals': grand_totals,
+    'grand_total_due': grand_total_due,
+    'last_bill_date': last_bill.bill_date if last_bill else None,
+    'last_bill_due': last_bill.due if last_bill else None,
+    'last_bill_credit': last_bill.credit_bill if last_bill else None,
+}
+
+    return render(request, 'seedbuyer/bill/bill_detail.html', context)
 
 # =========================
 # Bill Delete
@@ -258,3 +422,212 @@ def sbc_bill_delete(request, bill_no):
         return redirect('seedbuyer:sbc_bill_list')
 
     return render(request, 'seedbuyer/bill/bill_confirm_delete.html', {'bill': bill})
+
+
+#==================================
+# Seed Rate Bill
+#===================================
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.db.models import Max, Avg, Sum
+from .forms import SBCSeedRateBillForm
+from .models import SBCSeedRateBill
+
+# Create bill
+def sbc_seed_rate_bill_create(request):
+    user_profile = request.user.profile
+    user_com_id = user_profile.com_id
+    user_byear = user_profile.byear 
+    user_eid = user_profile.login_emp
+
+    if request.method == 'POST':
+        form = SBCSeedRateBillForm(request.POST, request.FILES)
+        if form.is_valid():
+            bill = form.save(commit=False)
+            bill.entryperson = user_eid
+            bill.com_id = user_com_id
+            bill.byear = user_byear
+
+            # # Auto-generate bill_no
+            # if not bill.bill_no:
+            #     last_bill = SBCSeedRateBill.objects.aggregate(Max('bill_no'))['bill_no__max']
+            # if last_bill:
+            #     try:
+            #         last_num = int(last_bill.split('-')[-1])
+            #     except:
+            #         last_num = 0
+            #     new_num = last_num + 1
+            # else:
+            #     new_num = 1
+
+            # # Use IDs or str
+            # year = str(bill.byear) if bill.byear else "0000"
+            # com_id = str(bill.com_id) if bill.com_id else "COM"
+            # bill.bill_no = f"{com_id}-{year}-{new_num:04d}"
+
+            # Calculate seed_bill
+            if bill.seed_amount and bill.seed_rate:
+                bill.seed_bill = bill.seed_amount * bill.seed_rate
+
+            bill.save()
+            messages.success(request, "Seed bill created successfully.")
+            return redirect('seedbuyer:sbc_seed_rate_bill_list')
+        else:
+            print(form.errors)
+            messages.error(request, "Form is invalid.")
+    else:
+        form = SBCSeedRateBillForm()
+
+    return render(request, 'seedbuyer/seedratebill/form.html', {'form': form})
+
+def sbc_seed_rate_bill_update(request, bill_no):
+    # Existing bill object
+    bill = get_object_or_404(SBCSeedRateBill, bill_no=bill_no)
+
+    if request.method == 'POST':
+        form = SBCSeedRateBillForm(request.POST, request.FILES, instance=bill)
+        if form.is_valid():
+            updated_bill = form.save(commit=False)
+
+            # Auto calculate total bill
+            if updated_bill.seed_amount and updated_bill.seed_rate:
+                updated_bill.seed_bill = updated_bill.seed_amount * updated_bill.seed_rate
+
+            updated_bill.save()
+            messages.success(request, f"Seed Bill {bill_no} updated successfully.")
+            return redirect('seedbuyer:sbc_seed_rate_bill_detail', bill_no=bill_no)
+        else:
+            print(form.errors)
+            messages.error(request, "Form is invalid. Please check the fields.")
+    else:
+        form = SBCSeedRateBillForm(instance=bill)
+
+    context = {
+        'form': form,
+        'bill': bill,
+    }
+
+    return render(request, 'seedbuyer/seedratebill/form.html', context)
+
+
+# List all bills
+def sbc_seed_rate_bill_list(request):
+    user_profile = request.user.profile
+    user_com_id = user_profile.com_id
+    user_byear = user_profile.byear
+    billss = SBCSeedRateBill.objects.filter(
+        com_id=user_com_id,
+        byear=user_byear
+    )
+    bills = billss.order_by('-bill_no')  # latest first
+    total_seed=billss.aggregate(total_seed=Sum('seed_amount'))['total_seed'] or 0
+    total_rate=billss.aggregate(total_rate=Avg('seed_rate'))['total_rate'] or 0
+    total_amount=billss.aggregate(total_amount=Sum('seed_bill'))['total_amount'] or 0
+    avg_rate= (total_amount / total_seed)  if total_seed > 0 else 0
+
+    context = {
+        'bills': bills,        
+        'total_seed':total_seed,
+        'total_rate':total_rate,
+        'total_amount':total_amount,
+        'avg_rate':avg_rate,
+    }
+    return render(request, 'seedbuyer/seedratebill/list.html', context)
+
+
+# Detail view
+def sbc_seed_rate_bill_detail(request, bill_no):
+    bill = get_object_or_404(SBCSeedRateBill, bill_no=bill_no)
+    return render(request, 'seedbuyer/seedratebill/detail.html', {'bill': bill})
+
+
+# Delete view
+def sbc_seed_rate_bill_delete(request, bill_no):
+    bill = get_object_or_404(SBCSeedRateBill, bill_no=bill_no)
+    if request.method == 'POST':
+        bill.delete()
+        messages.success(request, f"Seed Bill {bill_no} deleted successfully.")
+        return redirect('seedbuyer:sbc_seed_rate_bill_list')
+    return render(request, 'seedbuyer/seedratebill/delete_confirm.html', {'bill': bill})
+
+
+# Profit from seed sale and buy
+from django.db.models import Sum
+from django.shortcuts import render
+
+def seed_loss_profit_info(request):
+    user_profile = request.user.profile
+    user_com_id = user_profile.com_id
+    user_byear = user_profile.byear
+    
+    
+    # Basic Expenses
+    total_basic_expenses = BasicExpanseOffice.objects.filter(
+        com_id=user_com_id,
+        byear=user_byear
+    ).aggregate(total=Sum('amount'))['total'] or 0
+    
+    business_share_investments = BussinessShareInvest.objects.filter(
+        landlord__landlord__com_id=user_com_id,byear=user_byear
+    ).select_related('landlord')   
+    total_interest = business_share_investments.aggregate(total=Sum('total_interest'))['total'] or 0
+    total_basic_expenses += total_interest
+    
+    # Seed Purchase Bills
+    billss = SBCSeedRateBill.objects.filter(
+        com_id=user_com_id,
+        byear=user_byear
+    )
+    bills = billss.order_by('-bill_no')
+    totals = billss.aggregate(
+        total_seed=Sum('seed_amount'),
+        total_amount=Sum('seed_bill')
+    )
+    total_seed = totals['total_seed'] or 0
+    total_amount = totals['total_amount'] or 0
+    avg_rate = total_amount / total_seed if total_seed > 0 else 0
+
+    # Seed Production Info
+    landlords = Landlord.objects.filter(com_id=user_com_id, category_id=3 )
+    total_SeedProductionInfo = SeedProductionInfo.objects.filter(
+        person__in = landlords,   # FIXED (lowercase landlord)
+        byear=user_byear,
+    )
+    total_info = total_SeedProductionInfo.aggregate(
+        total_seed=Sum('quantity'),
+        total_price=Sum('total_price')
+    )
+    total_seed_info = total_info['total_seed'] or 0
+    total_price_info = total_info['total_price'] or 0
+    total_rate_info = total_price_info / total_seed_info if total_seed_info > 0 else 0
+    
+    avg_basic_expenses_interest = total_basic_expenses / total_seed_info if total_seed_info > 0 else 0
+    
+    total_cost = (total_price_info+total_basic_expenses)
+    profit_loss = (total_amount - total_cost)
+    business_percntage =( profit_loss / total_cost) * 100 if total_cost > 0 else 0
+    total_purchase_cost_rate =(total_rate_info + avg_basic_expenses_interest)
+    P_L_rate = (avg_rate - total_purchase_cost_rate) if total_purchase_cost_rate > 0 else 0
+    unsale_seed = (total_seed_info - total_seed) if total_seed_info > total_seed else 0
+    
+    
+
+    context = {
+        'bills': bills,
+        'total_seed': total_seed,
+        'total_amount': total_amount,
+        'avg_rate': avg_rate,
+        'total_seed_info': total_seed_info,
+        'total_rate_info': total_rate_info,
+        'total_price_info': total_price_info,
+        'profit_loss': profit_loss,                        
+        'total_basic_expenses': total_basic_expenses,
+        'business_percntage': business_percntage,
+        'avg_basic_expenses_interest': avg_basic_expenses_interest,
+        'total_purchase_cost_rate': total_purchase_cost_rate,
+        'P_L_rate': P_L_rate,
+        'unsale_seed': unsale_seed,
+
+
+    }
+    return render(request, 'seedbuyer/seedratebill/loss_profit_info.html', context)

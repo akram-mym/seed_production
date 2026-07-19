@@ -1,0 +1,220 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/farmer_production_detail/farmer_production_detail_header.html' %}
+
+<div class="container mt-4">
+    <h2>{{ title }}: {{farmer.name}}</h2>
+    <p>Farmer Code: {{ farmer.farmer_code }}</p>
+
+    <form method="post" id="production-form">
+        {% csrf_token %}
+        {{ formset.management_form }}
+
+        <div class="table-responsive">
+            <table class="table table-bordered" id="formset-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>Crop Name</th>
+                        <th>Land (Decimal)</th>
+                        <th>Sowing / Plantation Time</th>
+                        <th>Yield Details</th>
+                        <th>Note</th>
+                        <th>Delete</th>
+                    </tr>
+                </thead>
+                <tbody id="formset-container">
+                    {% for form in formset %}
+                    <tr class="formset-row">
+                        <td>{{ form.crop_name }}</td>
+                        <td>{{ form.land_decimal }}</td>
+                        <td>{{ form.ps_time }}</td>
+                        <td>{{ form.yield_detail }}</td>
+                        <td>{{ form.note }}</td>
+                        <td class="text-center">
+                            {% if form.instance.pk %}
+                                {{ form.DELETE }}
+                            {% else %}
+                                <button type="button" class="btn btn-sm btn-danger remove-row" {% if forloop.first %}disabled{% endif %}>
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            {% endif %}
+                        </td>
+
+                        {% for hidden in form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+                        {% if not form.com_id %}
+                        <input type="hidden" name="form-{{ forloop.counter0 }}-com_id" value="{{ com_id }}">
+                        {% endif %}
+                        {% if not form.farmer %}
+                        <input type="hidden" name="form-{{ forloop.counter0 }}-farmer" value="{{ farmer.id }}">
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <button type="button" id="add-more" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-plus-circle"></i> Add Another Product
+                </button>
+                <button type="button" id="clear-empty" class="btn btn-outline-warning btn-sm ms-2">
+                    <i class="fas fa-broom"></i> Clear Empty Rows
+                </button>
+            </div>
+            <div class="text-muted">
+                <small id="row-counter">Rows: 0</small>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button type="submit" class="btn btn-success">
+                <i class="fas fa-save"></i> Save
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Empty row template -->
+<script type="text/template" id="empty-form-template">
+<tr class="formset-row">
+    <td><input type="text" name="form-__prefix__-crop_name" class="form-control form-control-sm"></td>
+    <td><input type="number" step="0.01" name="form-__prefix__-land_decimal" class="form-control form-control-sm"></td>
+    <td><textarea name="form-__prefix__-ps_time" class="form-control form-control-sm" rows="2"></textarea></td>
+    <td><textarea name="form-__prefix__-yield_detail" class="form-control form-control-sm" rows="2"></textarea></td>
+    <td><textarea name="form-__prefix__-note" class="form-control form-control-sm" rows="2"></textarea></td>
+    <td class="text-center">
+        <button type="button" class="btn btn-sm btn-danger remove-row"><i class="fas fa-trash"></i></button>
+    </td>
+    <input type="hidden" name="form-__prefix__-com_id" value="{{ com_id }}">
+    <input type="hidden" name="form-__prefix__-farmer" value="{{ farmer.id }}">
+</tr>
+</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const container = document.getElementById('formset-container');
+    const addBtn = document.getElementById('add-more');
+    const clearBtn = document.getElementById('clear-empty');
+    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+    const rowCounter = document.getElementById('total-rows');
+    const emptyTemplate = document.getElementById('empty-form-template').innerHTML;
+    const form = document.getElementById('production-form');
+    const globalComId = document.getElementById('global-com-id').value;
+    const farmerId = '{{ farmer.id }}';
+
+    // Update all indices and remove button states
+    function updateIndices() {
+        const rows = container.querySelectorAll('.formset-row');
+        totalForms.value = rows.length;
+
+        rows.forEach((row, index) => {
+            row.querySelectorAll('input, textarea, select').forEach(field => {
+                if (field.name) {
+                    const oldName = field.name;
+                    field.name = oldName.replace(/form-\d+-/, `form-${index}-`);
+                    field.id = `id_${field.name}`;
+
+                    // Set com_id and farmer hidden fields
+                    if (field.name.includes('com_id') && !field.value) field.value = globalComId;
+                    if (field.name.includes('farmer') && !field.value) field.value = farmerId;
+                }
+            });
+
+            const removeBtn = row.querySelector('.remove-row');
+            if (removeBtn) removeBtn.disabled = index === 0;
+        });
+
+        rowCounter.textContent = `${rows.length} product(s)`;
+    }
+
+    // Add new row
+    function addRow() {
+        const template = document.createElement('template');
+        template.innerHTML = emptyTemplate.replace(/__prefix__/g, totalForms.value);
+        const newRow = template.content.firstElementChild;
+
+        // Attach remove button
+        const removeBtn = newRow.querySelector('.remove-row');
+        removeBtn.addEventListener('click', function() {
+            newRow.remove();
+            updateIndices();
+        });
+
+        container.appendChild(newRow);
+        updateIndices();
+    }
+
+    addBtn.addEventListener('click', addRow);
+
+    // Clear empty rows
+    clearBtn.addEventListener('click', function() {
+        container.querySelectorAll('.formset-row').forEach(row => {
+            const hasData = Array.from(row.querySelectorAll('input:not([type="hidden"]), textarea'))
+                            .some(field => field.value.trim() !== '');
+            if (!hasData) row.remove();
+        });
+        updateIndices();
+    });
+
+    // Attach remove button events for existing rows
+    container.querySelectorAll('.remove-row').forEach(btn => {
+        const row = btn.closest('.formset-row');
+        btn.addEventListener('click', function() {
+            row.remove();
+            updateIndices();
+        });
+    });
+
+    // Auto-add empty row if typing in last row
+    container.addEventListener('input', function() {
+        const rows = container.querySelectorAll('.formset-row');
+        const lastRow = rows[rows.length - 1];
+        if (lastRow) {
+            const hasData = Array.from(lastRow.querySelectorAll('input:not([type="hidden"]), textarea'))
+                            .some(field => field.value.trim() !== '');
+            if (hasData) addRow();
+        }
+    });
+
+    // Form submit validation
+    form.addEventListener('submit', function(e) {
+        let valid = true;
+        container.querySelectorAll('.formset-row').forEach(row => {
+            row.querySelectorAll('input:not([type="hidden"]), textarea').forEach(field => {
+                field.classList.remove('is-invalid');
+                if (field.value.trim() === '') {
+                    field.classList.add('is-invalid');
+                    valid = false;
+                }
+            });
+        });
+
+        if (!valid) {
+            e.preventDefault();
+            alert('Please fill all required fields highlighted in red.');
+            const firstError = container.querySelector('.is-invalid');
+            if (firstError) firstError.focus();
+        }
+    });
+
+    // Initialize existing rows
+    updateIndices();
+});
+</script>
+
+<style>
+.is-invalid {
+    border: 1px solid #dc3545 !important;
+    background-color: #f8d7da;
+}
+</style>
+{% endblock %}

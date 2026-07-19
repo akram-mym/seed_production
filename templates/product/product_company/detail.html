@@ -27,9 +27,14 @@
                 <h5 class="mb-3">Company Information</h5>
                 <table class="table table-bordered">
                     <tr>
+                        <th style="width: 40%">Company ID:</th>
+                        <td>{{ company.prod_com_code }}</td>
+                    </tr>
+                    <tr>
                         <th style="width: 40%">Company Name:</th>
                         <td>{{ company.name }}</td>
                     </tr>
+
                     {% if company.contract_person %}
                     <tr>
                         <th>Contact Person:</th>

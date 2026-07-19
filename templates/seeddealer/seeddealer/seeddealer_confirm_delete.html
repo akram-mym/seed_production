@@ -1,0 +1,17 @@
+{% extends 'common_code/account_base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% include 'seeddealer/seeddealer/seeddealer_header.html' %} 
+
+<div class="container mt-4">
+    <h2>{{ title }}</h2>
+
+    <form method="post" id="seeddealer-form">
+        {% csrf_token %}
+        <p>Are you sure you want to delete the Seed Dealer: <strong>{{ seeddealer.proprietor }}</strong>?</p>
+        <button type="submit" class="btn btn-danger">Confirm Delete</button> 
+        <a href="{% url 'seeddealer:seeddealer_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

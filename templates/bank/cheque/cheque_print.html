@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Print Cheque #{{ cheque.cheque_number }}</title>
+    <style>
+        /* Print-specific styles */
+        @media print {
+            @page {
+                size: A4;
+                margin: 1.5cm;
+            }
+            
+            body {
+                background: white;
+                font-family: 'Arial', sans-serif;
+                line-height: 1.4;
+                color: #000;
+            }
+            
+            .no-print {
+                display: none !important;
+            }
+            
+            .print-only {
+                display: block !important;
+            }
+            
+            /* Ensure colors print properly */
+            * {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+
+        /* Screen styles */
+        @media screen {
+            body {
+                background: #f0f2f5;
+                font-family: 'Arial', sans-serif;
+                padding: 30px;
+                margin: 0;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+            }
+            
+            .print-wrapper {
+                max-width: 900px;
+                margin: 0 auto;
+            }
+            
+            .print-actions {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+            
+            .print-btn {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                border: none;
+                padding: 15px 40px;
+                border-radius: 50px;
+                font-size: 1.1rem;
+                font-weight: 600;
+                cursor: pointer;
+                box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.4);
+                transition: all 0.3s;
+                display: inline-flex;
+                align-items: center;
+                gap: 10px;
+            }
+            
+            .print-btn:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 20px 35px -5px rgba(102, 126, 234, 0.5);
+            }
+            
+            .print-btn i {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* Common styles */
+        .print-only {
+            display: none;
+        }
+
+        .cheque-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .company-header {
+            background: linear-gradient(135deg, #1a2a4f 0%, #2c3e66 100%);
+            color: white;
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid #ffd700;
+        }
+
+        .company-logo h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .company-logo p {
+            margin: 5px 0 0;
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .document-title {
+            text-align: right;
+        }
+
+        .document-title h2 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .document-title p {
+            margin: 5px 0 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        /* Cheque Layout */
+        .cheque-layout {
+            padding: 40px;
+            background: #fff;
+        }
+
+        /* Bank Section */
+        .bank-section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px dashed #e0e0e0;
+        }
+
+        .bank-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .bank-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 30px;
+        }
+
+        .bank-details {
+            flex: 1;
+        }
+
+        .bank-name {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1a2a4f;
+            margin-bottom: 5px;
+        }
+
+        .bank-address {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .bank-contact {
+            color: #888;
+            font-size: 13px;
+        }
+
+        /* Account Info */
+        .account-info {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8faff;
+            border-radius: 15px;
+        }
+
+        .account-item {
+            flex: 1;
+        }
+
+        .account-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #666;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+
+        .account-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a2a4f;
+        }
+
+        /* Main Cheque Section */
+        .cheque-main {
+            margin-bottom: 30px;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 25px;
+            position: relative;
+            background: white;
+        }
+
+        .cheque-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .cheque-number-label {
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .cheque-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1a2a4f;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+        }
+
+        .cheque-date {
+            text-align: right;
+        }
+
+        .date-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .date-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a2a4f;
+        }
+
+        /* Payee Section */
+        .payee-section {
+            margin-bottom: 25px;
+        }
+
+        .payee-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .payee-name {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1a2a4f;
+            border-bottom: 2px dashed #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        /* Amount Section */
+        .amount-section {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 25px;
+        }
+
+        .amount-box {
+            flex: 2;
+        }
+
+        .amount-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .amount-figure {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1a2a4f;
+            font-family: 'Courier New', monospace;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+
+        .amount-words-box {
+            flex: 3;
+        }
+
+        .amount-words {
+            font-size: 18px;
+            font-weight: 500;
+            color: #1a2a4f;
+            text-transform: capitalize;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+            min-height: 40px;
+        }
+
+        /* Signature Section */
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 40px;
+        }
+
+        .authorized-signature {
+            text-align: center;
+            width: 200px;
+        }
+
+        .signature-line {
+            border-bottom: 2px solid #1a2a4f;
+            margin-bottom: 5px;
+            height: 30px;
+        }
+
+        .signature-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .account-holder {
+            text-align: right;
+        }
+
+        .holder-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a2a4f;
+        }
+
+        .holder-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        /* Footer */
+        .cheque-footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+            font-size: 11px;
+            color: #999;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 15px;
+        }
+
+        .status-available {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-used {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .status-cancelled {
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+
+        .status-pending {
+            background: #feebc8;
+            color: #7b341e;
+        }
+
+        /* Watermark */
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 100px;
+            font-weight: 700;
+            color: rgba(0, 0, 0, 0.03);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+            text-transform: uppercase;
+        }
+
+        /* Info Grid */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .info-item {
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+
+        .info-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        .info-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1a2a4f;
+        }
+
+        /* Notes Section */
+        .notes-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #666;
+            border-left: 4px solid #667eea;
+        }
+
+        .notes-label {
+            font-weight: 600;
+            color: #1a2a4f;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* MICR Line */
+        .micr-line {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 2px solid #333;
+            font-family: 'MICR', 'Courier New', monospace;
+            font-size: 24px;
+            color: #333;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        /* Print Footer */
+        .print-footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 10px;
+            color: #999;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .cheque-layout {
+                padding: 20px;
+            }
+            
+            .amount-section {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .signature-section {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 20px;
+            }
+            
+            .bank-info {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="print-wrapper">
+        <!-- Print Actions (Screen Only) -->
+        <div class="print-actions no-print">
+            <button class="print-btn" onclick="window.print()">
+                <i class="fas fa-print"></i>
+                Print Cheque
+            </button>
+            <button class="print-btn" onclick="window.close()" style="background: linear-gradient(135deg, #8e9aaf 0%, #a8b5c9 100%); margin-left: 15px;">
+                <i class="fas fa-times"></i>
+                Close
+            </button>
+        </div>
+
+        <!-- Cheque Document -->
+        <div class="cheque-container">
+            <!-- Company Header -->
+            <div class="company-header">
+                <div class="company-logo">
+                    <h1>{{ company.name|default:"Your Company Name" }}</h1>
+                    <p>{{ company.address|default:"Company Address" }}</p>
+                </div>
+                <div class="document-title">
+                    <h2>CHEQUE</h2>
+                    <p>Original Copy</p>
+                </div>
+            </div>
+
+            <!-- Cheque Layout -->
+            <div class="cheque-layout">
+                <!-- Watermark based on status -->
+                {% if cheque.status == 'used' %}
+                <div class="watermark">PAID</div>
+                {% elif cheque.status == 'cancelled' %}
+                <div class="watermark">CANCELLED</div>
+                {% endif %}
+
+                <!-- Bank Section -->
+                <div class="bank-section">
+                    <div class="bank-info">
+                        <div class="bank-icon">
+                            <i class="fas fa-university"></i>
+                        </div>
+                        <div class="bank-details">
+                            <div class="bank-name">{{ cheque.bank.bank_name }}</div>
+                            <div class="bank-address">{{ cheque.bank.address|default:"Bank Address" }}</div>
+                            <div class="bank-contact">
+                                {% if cheque.bank.br_email %}Email: {{ cheque.bank.br_email }} | {% endif %}
+                                {% if cheque.bank.bank_mobile %}Tel: {{ cheque.bank.bank_mobile }}{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Account Information -->
+                <div class="account-info">
+                    <div class="account-item">
+                        <div class="account-label">Account Title</div>
+                        <div class="account-value">{{ cheque.bank.ac_title|default:"Account Title" }}</div>
+                    </div>
+                    <div class="account-item">
+                        <div class="account-label">Account Number</div>
+                        <div class="account-value">{{ cheque.bank.account_no|default:"XXXX-XXXX-XXXX" }}</div>
+                    </div>
+                    {% if cheque.bank.router_no %}
+                    <div class="account-item">
+                        <div class="account-label">Routing Number</div>
+                        <div class="account-value">{{ cheque.bank.router_no }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Main Cheque Area -->
+                <div class="cheque-main">
+                    <!-- Cheque Header -->
+                    <div class="cheque-header">
+                        <div>
+                            <div class="cheque-number-label">Cheque Number</div>
+                            <div class="cheque-number">{{ cheque.cheque_number }}</div>
+                        </div>
+                        <div class="cheque-date">
+                            <div class="date-label">Date</div>
+                            <div class="date-value">{{ cheque.issue_date|date:"d M Y"|default:"______________" }}</div>
+                        </div>
+                    </div>
+
+                    <!-- Payee -->
+                    <div class="payee-section">
+                        <div class="payee-label">Pay to the order of</div>
+                        <div class="payee-name">{{ cheque.issued_to|default:"______________________________" }}</div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="amount-section">
+                        <div class="amount-box">
+                            <div class="amount-label">Amount (₹)</div>
+                            <div class="amount-figure">
+                                {% if cheque.amount %}
+                                    ₹ {{ cheque.amount|floatformat:2 }}
+                                {% else %}
+                                    _______________
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="amount-words-box">
+                            <div class="amount-label">Amount in Words</div>
+                            <div class="amount-words">
+                                {% if cheque.amount %}
+                                    {{ cheque.amount_in_words|default:cheque.amount }} Rupees Only
+                                {% else %}
+                                    ______________________________________________
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Signature and Account Holder -->
+                    <div class="signature-section">
+                        <div class="authorized-signature">
+                            <div class="signature-line"></div>
+                            <div class="signature-label">Authorized Signature</div>
+                        </div>
+                        <div class="account-holder">
+                            <div class="holder-name">{{ cheque.bank.ac_title|default:"Account Holder" }}</div>
+                            <div class="holder-label">Account Holder</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Additional Information Grid -->
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Issue Date</div>
+                        <div class="info-value">{{ cheque.issue_date|date:"d M Y"|default:"Not specified" }}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Status</div>
+                        <div class="info-value">
+                            <span class="status-badge status-{{ cheque.status }}">
+                                {{ cheque.get_status_display }}
+                            </span>
+                        </div>
+                    </div>
+                    {% if cheque.used_date %}
+                    <div class="info-item">
+                        <div class="info-label">Used Date</div>
+                        <div class="info-value">{{ cheque.used_date|date:"d M Y" }}</div>
+                    </div>
+                    {% endif %}
+                    <div class="info-item">
+                        <div class="info-label">Branch</div>
+                        <div class="info-value">{{ cheque.bank.branch|default:"Main Branch" }}</div>
+                    </div>
+                </div>
+
+                <!-- Notes Section -->
+                {% if cheque.notes %}
+                <div class="notes-section">
+                    <div class="notes-label">
+                        <i class="fas fa-sticky-note"></i>
+                        Notes
+                    </div>
+                    {{ cheque.notes|linebreaks }}
+                </div>
+                {% endif %}
+
+                <!-- MICR Line (simulated) -->
+                <div class="micr-line">
+                    {{ cheque.bank.router_no|default:"0123456789" }} {{ cheque.bank.account_no|default:"123456789" }} {{ cheque.cheque_number }}
+                </div>
+
+                <!-- Footer -->
+                <div class="cheque-footer">
+                    <span>Generated on: {% now "d M Y H:i" %}</span>
+                    <span>This is a computer generated cheque</span>
+                    <span>Page 1 of 1</span>
+                </div>
+
+                <!-- Print Footer -->
+                <div class="print-footer print-only">
+                    This document was printed from the banking system. 
+                    Generated by: {{ request.user.get_full_name|default:request.user.username }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Font Awesome (for screen only) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" class="no-print">
+
+    <!-- Print Scripts -->
+    <script class="no-print">
+        // Auto-print when page loads (optional - uncomment if needed)
+        // window.onload = function() {
+        //     window.print();
+        // };
+
+        // Handle print dialog close
+        window.onafterprint = function() {
+            console.log('Print dialog closed');
+        };
+
+        // Add keyboard shortcut (Ctrl+P)
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'p') {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
+
+    <!-- Amount to Words Converter (simple version) -->
+    <script class="no-print">
+        function numberToWords(num) {
+            if (num === null || num === undefined || num === '') return '';
+            
+            const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+                         'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+                         'Seventeen', 'Eighteen', 'Nineteen'];
+            const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+            
+            function convertLessThanThousand(n) {
+                if (n === 0) return '';
+                if (n < 20) return ones[n];
+                if (n < 100) return tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : '');
+                return ones[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' ' + convertLessThanThousand(n%100) : '');
+            }
+            
+            let amount = Math.floor(num);
+            let paise = Math.round((num - amount) * 100);
+            
+            let words = '';
+            if (amount >= 10000000) {
+                words += convertLessThanThousand(Math.floor(amount/10000000)) + ' Crore ';
+                amount %= 10000000;
+            }
+            if (amount >= 100000) {
+                words += convertLessThanThousand(Math.floor(amount/100000)) + ' Lakh ';
+                amount %= 100000;
+            }
+            if (amount >= 1000) {
+                words += convertLessThanThousand(Math.floor(amount/1000)) + ' Thousand ';
+                amount %= 1000;
+            }
+            words += convertLessThanThousand(amount);
+            
+            words = words.trim() + ' Rupees';
+            if (paise > 0) {
+                words += ' and ' + convertLessThanThousand(paise) + ' Paise';
+            }
+            words += ' Only';
+            
+            return words;
+        }
+
+        // Update amount in words if amount exists
+        document.addEventListener('DOMContentLoaded', function() {
+            const amountElement = document.querySelector('.amount-figure');
+            const wordsElement = document.querySelector('.amount-words');
+            
+            {% if cheque.amount %}
+            const amount = {{ cheque.amount|default:0 }};
+            if (amount > 0 && wordsElement && wordsElement.innerText.includes('______________')) {
+                wordsElement.innerText = numberToWords(amount);
+            }
+            {% endif %}
+        });
+    </script>
+
+    <style>
+        /* Additional print optimizations */
+        @media print {
+            .cheque-container {
+                box-shadow: none;
+                border-radius: 0;
+            }
+            
+            .company-header {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .bank-icon {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .status-badge {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .watermark {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                opacity: 0.1;
+            }
+            
+            .no-print {
+                display: none !important;
+            }
+            
+            .print-only {
+                display: block !important;
+            }
+            
+            /* Ensure borders print */
+            .cheque-main {
+                border: 2px solid #000 !important;
+            }
+            
+            .signature-line {
+                border-bottom: 2px solid #000 !important;
+            }
+            
+            /* Font adjustments for print */
+            body {
+                font-size: 12pt;
+            }
+            
+            .cheque-number {
+                font-size: 24pt;
+            }
+            
+            .amount-figure {
+                font-size: 20pt;
+            }
+            
+            .amount-words {
+                font-size: 14pt;
+            }
+            
+            /* Page break prevention */
+            .cheque-layout {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</body>
+</html>
