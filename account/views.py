@@ -2572,7 +2572,10 @@ from django.db import models
 from .models import EmpPermition
 from account.models import Byear, UserProfile  # Adjust import based on your actual app structure
 from datetime import timedelta
-
+def abc (request):
+    return 
+    
+    
 @login_required
 def emp_permition_create(request):
     # Get all employees and B years for dropdowns
