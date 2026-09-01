@@ -1,0 +1,153 @@
+/* রুট ভেরিয়েবল */
+:root {
+    --primary: #4a90e2;
+    --secondary: #f39c12;
+    --danger: #e74c3c;
+    --success: #2ecc71;
+    --info: #3498db;
+}
+
+/* জেনারেল */
+body {
+    background: #f0f2f5;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* হেডার */
+.header-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px 30px;
+    border-radius: 15px;
+    color: white;
+}
+
+.header-section h1 {
+    color: white !important;
+}
+
+.header-section .text-muted {
+    color: rgba(255,255,255,0.8) !important;
+}
+
+/* ফিল্টার */
+.filter-section {
+    background: white;
+    border-radius: 15px;
+    border: none;
+}
+
+.filter-section .form-control,
+.filter-section .form-select {
+    border-radius: 10px;
+    border: 1px solid #e1e5eb;
+    padding: 10px 15px;
+}
+
+.filter-section .form-control:focus,
+.filter-section .form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+}
+
+/* কার্ড স্ট্যাটস */
+.card-stats {
+    border: none;
+    border-radius: 15px;
+    transition: transform 0.3s ease;
+}
+
+.card-stats:hover {
+    transform: translateY(-5px);
+}
+
+.icon-circle {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+
+.bg-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+.bg-success { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+.bg-info { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+.bg-warning { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+
+/* চার্ট */
+.card {
+    border: none;
+    border-radius: 15px;
+}
+
+.card-header {
+    border-bottom: 1px solid #e1e5eb;
+    padding: 15px 20px;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.card-body img {
+    max-height: 400px;
+    width: 100%;
+    object-fit: contain;
+}
+
+/* টেবিল */
+.table {
+    margin-bottom: 0;
+}
+
+.table thead th {
+    border-bottom: 2px solid #2c3e50;
+    font-weight: 600;
+}
+
+.table tbody tr:hover {
+    background: #f8f9fa;
+}
+
+.badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+/* চার্ট টাইপ রেডিও */
+.chart-type-group .form-check {
+    margin-right: 15px;
+}
+
+.chart-type-group .form-check-input {
+    margin-right: 5px;
+}
+
+/* খালি স্টেট */
+.empty-state {
+    padding: 60px 20px;
+}
+
+.empty-state i {
+    color: #d1d8e0;
+}
+
+/* রেসপন্সিভ */
+@media (max-width: 768px) {
+    .header-section {
+        padding: 15px;
+    }
+    
+    .header-section h1 {
+        font-size: 24px;
+    }
+    
+    .card-stats {
+        margin-bottom: 15px;
+    }
+    
+    .chart-type-group .form-check {
+        display: block;
+        margin-bottom: 5px;
+    }
+}

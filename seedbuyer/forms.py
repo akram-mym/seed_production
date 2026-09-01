@@ -1,6 +1,6 @@
 from django import forms
 from .models import SBCBill, SBCSeedRateBill
-from account.models import Landlord
+from account.models import Byear, Landlord
 
 
 class SBCBillForm(forms.ModelForm):
@@ -16,18 +16,18 @@ class SBCBillForm(forms.ModelForm):
             'Descr',
             'image',
             'sms_status',
+            'byear',
         ]
 
         labels = {
             'debt_bill': 'Total Seed Bill',
             'credit_bill': 'Partially Paid Bill by Seed Buyer',
-            'cc_ID' : 'Seed Buyer',
+            'cc_ID': 'Seed Buyer',
             'sms_status': 'Send SMS',
-            'image': ' Money Received Image',
+            'image': 'Money Received Image',
         }
 
         widgets = {
-
             'bill_date': forms.DateInput(attrs={
                 'class': 'form-control',
                 'type': 'date'
@@ -59,17 +59,67 @@ class SBCBillForm(forms.ModelForm):
             }),
 
             'sms_status': forms.Select(
-                choices=[('No', 'No'), ('Yes', 'Yes')],
+                choices=[
+                    ('No', 'No'),
+                    ('Yes', 'Yes')
+                ],
                 attrs={'class': 'form-select'}
             ),
         }
 
     def __init__(self, *args, **kwargs):
+
+        # Get company from view
+        self.company = kwargs.pop('company', None)
+
         super().__init__(*args, **kwargs)
 
-        self.fields['cc_ID'].queryset = Landlord.objects.filter(
-            category_id=4
+        # =====================================================
+        # Landlord / CC
+        # =====================================================
+
+        self.fields['cc_ID'].queryset = (
+            Landlord.objects
+            .filter(
+                catagory_id=3,
+                status='ON'
+            )
+            .order_by(
+                'FName',
+                'LName'
+            )
         )
+
+        # =====================================================
+        # Business Year
+        # =====================================================
+
+        if self.company:
+            self.fields['byear'].queryset = (
+                Byear.objects
+                .filter(
+                    com_id=self.company
+                )
+                .order_by('-byear')
+            )
+        else:
+            self.fields['byear'].queryset = Byear.objects.none()
+
+        # =====================================================
+        # Edit Form
+        # =====================================================
+
+        if self.instance and self.instance.pk:
+
+            self.fields['byear'].required = True
+
+            self.fields['byear'].label = "Business Year"
+
+            self.fields['byear'].widget.attrs.update({
+                'class': 'form-select',
+            })
+
+            
         
 from django import forms
 from .models import SBCSeedRateBill
@@ -101,3 +151,51 @@ class SBCSeedRateBillForm(forms.ModelForm):
         # Auto-calculate total bill
         cleaned_data["seed_bill"] = amount * rate
         return cleaned_data
+    
+    def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+    
+            self.fields['cc_ID'].queryset = Landlord.objects.filter(
+                catagory_id=3,
+                status = 'ON'
+            )
+
+
+from django import forms
+from .models import SBCBill, Landlord, Byear
+
+class BillAnalysisForm(forms.Form):
+    # তারিখ ফিল্টার
+    start_date = forms.DateField(
+        required=False, 
+        widget=forms.DateInput(attrs={'type': 'date'})
+    )
+    end_date = forms.DateField(
+        required=False, 
+        widget=forms.DateInput(attrs={'type': 'date'})
+    )
+    
+    # ল্যান্ডলর্ড ফিল্টার
+    landlord = forms.ModelChoiceField(
+        queryset=Landlord.objects.filter(catagory_id=3),
+        required=False,
+        empty_label="সব ল্যান্ডলর্ড"
+    )
+    
+    # অর্থবছর ফিল্টার
+    byear = forms.ModelChoiceField(
+        queryset=Byear.objects.all(),
+        required=False,
+        empty_label="সব অর্থবছর"
+    )
+    
+    # চার্ট টাইপ নির্বাচন
+    chart_type = forms.ChoiceField(
+        choices=[
+            ('line', 'লাইন চার্ট'),
+            ('bar', 'বার চার্ট'),
+            ('pie', 'পাই চার্ট'),
+        ],
+        initial='line',
+        widget=forms.RadioSelect
+    )            

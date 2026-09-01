@@ -1,0 +1,48 @@
+ {% extends "common_code/account_base.html" %}
+ {% comment %} {% extends 'permission_base.html' %} {% endcomment %}
+{% block content %}
+<div class="container mt-4">
+<h3>
+    Django Groups
+</h3>
+<a href="{% url 'permissions:group_create' %}"
+   class="btn btn-primary mb-3">
+    Add Group
+</a>
+
+
+<table class="table table-bordered">
+<tr>
+    <th>ID</th>
+    <th>Group Name</th>
+    <th>Action</th>
+</tr>
+{% for group in groups %}
+<tr>
+<td>
+{{ group.id }}
+</td>
+<td>
+{{ group.name }}
+</td>
+<td>
+<a href="{% url 'permissions:group_update' group.id %}"
+   class="btn btn-warning btn-sm">
+Edit
+</a>
+<a href="{% url 'permissions:group_delete' group.id %}"
+   class="btn btn-danger btn-sm">
+Delete
+</a>
+</td>
+</tr>
+{% empty %}
+<tr>
+<td colspan="3">
+No Group Found
+</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}

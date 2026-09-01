@@ -1,6 +1,6 @@
 {% extends "common_code/account_base.html" %}
 {% load static %}
-
+{% load widget_tweaks %}
 {% block content %}
 <div class="container mt-4">
     <!-- Messages Section with Better Styling -->
@@ -58,6 +58,10 @@
                     </label>
                     <div class="input-group">                       
                         {{ form.amount }}
+                        <small class="fw-bold text-warning">
+                        In Words:
+                        <span id="amount_words"></span>
+                    </small>
                     </div>
                     {% if form.amount.errors %}
                         <div class="invalid-feedback d-block mt-1">

@@ -1,248 +1,444 @@
 {% include "account/com_product/deliveries/deliveries_header.html" %}
-<h2>{{ title }}</h2>
+{% load humanize %}
 
 {% block content %}
-<div class="container-fluid py-4">
+
+<div class="container mt-4">
+
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
+
         <div>
-            <h1 class="h2 mb-0">Product Deliveries - Summary Report</h1>
-            <p class="text-muted mb-0">Total bill summary for all deliveries</p>
+            <h1 class="h2 mb-0">
+                Product Deliveries - Summary Report
+            </h1>
+
+            <p class="text-muted mb-0">
+                Total bill summary
+                {% if byear %}
+                    — Business Year: <strong>{{ byear }}</strong>
+                {% endif %}
+            </p>
         </div>
-        <div>
-            <a href="{% url 'account:com_product_delivery_list' %}" 
+
+        <div class="d-flex gap-2">
+
+            <a href="{% url 'account:com_product_delivery_list' %}"
                class="btn btn-outline-secondary">
-                <i class="fas fa-list"></i> View Detailed List
+
+                <i class="fas fa-list"></i>
+                Delivery List
+
             </a>
-            <button onclick="window.print()" class="btn btn-primary ms-2">
-                <i class="fas fa-print"></i> Print Report
+
+            <button onclick="window.print()"
+                    class="btn btn-primary">
+
+                <i class="fas fa-print"></i>
+                Print
+
             </button>
+
         </div>
+
     </div>
 
     <!-- Summary Cards -->
-    <div class="row mb-4">
+    <div class="row g-3 mb-4">
+
         <div class="col-md-4">
-            <div class="card bg-primary text-white">
+
+            <div class="card border-0 shadow-sm bg-primary text-white h-100">
+
                 <div class="card-body">
+
                     <div class="d-flex justify-content-between align-items-center">
+
                         <div>
-                            <h6 class="text-uppercase text-white-50">Total Quantity</h6>
-                            <h2 class="mb-0">{{ grand_totals.quantity|floatformat:2 }}</h2>
+
+                            <small class="text-uppercase">
+                                Total Quantity
+                            </small>
+
+                            <h2 class="mb-0 mt-2">
+                                {{ grand_totals.quantity|floatformat:2 }}
+                            </h2>
+
                         </div>
-                        <div class="icon-shape bg-white text-primary rounded-circle p-3">
-                            <i class="fas fa-boxes fa-2x"></i>
-                        </div>
+
+                        <i class="fas fa-boxes fa-2x opacity-75"></i>
+
                     </div>
+
                 </div>
+
             </div>
+
         </div>
-        
+
+
         <div class="col-md-4">
-            <div class="card bg-success text-white">
+
+            <div class="card border-0 shadow-sm bg-success text-white h-100">
+
                 <div class="card-body">
+
                     <div class="d-flex justify-content-between align-items-center">
+
                         <div>
-                            <h6 class="text-uppercase text-white-50">Total Amount</h6>
-                            <h2 class="mb-0">BDT {{ grand_totals.amount|floatformat:2 }}</h2>
+
+                            <small class="text-uppercase">
+                                Total Amount
+                            </small>
+
+                            <h2 class="mb-0 mt-2">
+                                BDT {{ grand_totals.amount|floatformat:2 }}
+                            </h2>
+
                         </div>
-                        <div class="icon-shape bg-white text-success rounded-circle p-3">
-                            <i class="fas fa-money-bill-wave fa-2x"></i>
-                        </div>
+
+                        <i class="fas fa-money-bill-wave fa-2x opacity-75"></i>
+
                     </div>
+
                 </div>
+
             </div>
+
         </div>
-        
+
+
         <div class="col-md-4">
-            <div class="card bg-info text-white">
+
+            <div class="card border-0 shadow-sm bg-info text-white h-100">
+
                 <div class="card-body">
+
                     <div class="d-flex justify-content-between align-items-center">
+
                         <div>
-                            <h6 class="text-uppercase text-white-50">Average Rate</h6>
-                            <h2 class="mb-0">BDT {{ grand_totals.avg_rate|floatformat:2 }}</h2>
+
+                            <small class="text-uppercase">
+                                Average Rate
+                            </small>
+
+                            <h2 class="mb-0 mt-2">
+                                BDT {{ grand_totals.avg_rate|floatformat:2 }}
+                            </h2>
+
                         </div>
-                        <div class="icon-shape bg-white text-info rounded-circle p-3">
-                            <i class="fas fa-chart-line fa-2x"></i>
-                        </div>
+
+                        <i class="fas fa-chart-line fa-2x opacity-75"></i>
+
                     </div>
+
                 </div>
+
             </div>
+
         </div>
+
     </div>
 
-    <!-- Detailed Summary Table -->
-    <div class="card">
-        <div class="card-header bg-light">
-            <h5 class="mb-0">Delivery Summary by Subhead</h5>
+
+    <!-- Subhead Summary -->
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-dark text-white">
+
+            <h5 class="mb-0">
+                Delivery Summary by Product
+            </h5>
+
         </div>
+
         <div class="card-body p-0">
+
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+
+                <table class="table table-bordered table-hover mb-0">
+
                     <thead class="table-light">
+
                         <tr>
-                            <th>Subhead Code</th>
-                            <th>Subhead Name</th>
-                            <th class="text-end">Total Quantity</th>
+
+                            <th>Code</th>
+                            <th>Product Name</th>
+                            <th class="text-end">Quantity</th>
                             <th class="text-end">Average Rate</th>
-                            <th class="text-end">Total Amount</th>
-                            <th class="text-end">Percentage</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">%</th>
+
                         </tr>
+
                     </thead>
+
                     <tbody>
+
                         {% for subhead in subhead_summary %}
+
                         <tr>
-                            <td><strong>{{ subhead.subhead__sub_code }}</strong></td>
-                            <td>{{ subhead.subhead__sub_name }}</td>
-                            <td class="text-end">{{ subhead.total_quantity|floatformat:2 }}</td>
-                            <td class="text-end">BDT {{ subhead.avg_rate|floatformat:2 }}</td>
-                            <td class="text-end">BDT {{ subhead.total_amount|floatformat:2 }}</td>
+
+                            <td>
+                                <strong>
+                                    {{ subhead.subhead__sub_code|default:"-" }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ subhead.subhead__sub_name|default:"-" }}
+                            </td>
+
                             <td class="text-end">
+                                {{ subhead.total_quantity|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+                                BDT {{ subhead.avg_rate|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end fw-semibold">
+                                BDT {{ subhead.total_amount|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+
                                 <span class="badge bg-primary">
                                     {{ subhead.percentage|floatformat:1 }}%
                                 </span>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="6" class="text-center py-4">
-                                <div class="text-muted">
-                                    <i class="fas fa-inbox fa-2x mb-2"></i>
-                                    <p class="mb-0">No delivery records found</p>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                        
-                        {% if subhead_summary %}
-                        <!-- Grand Totals Row -->
-                        <tr class="table-active fw-bold">
-                            <td colspan="2" class="text-end">GRAND TOTALS:</td>
-                            <td class="text-end">{{ grand_totals.quantity|floatformat:2 }}</td>
-                            <td class="text-end">BDT {{ grand_totals.avg_rate|floatformat:2 }}</td>
-                            <td class="text-end">BDT {{ grand_totals.amount|floatformat:2 }}</td>
-                            <td class="text-end">100%</td>
-                        </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 
-    <!-- Detailed Summary by Landlord -->
-    <div class="card mt-4">
-        <div class="card-header bg-light">
-            <h5 class="mb-0">Delivery Summary by Person/Landlord</h5>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Landlord ID</th>
-                            <th>Landlord Name</th>
-                            <th class="text-end">Total Quantity</th>
-                            <th class="text-end">Total Amount</th>
-                            <th class="text-end">Deliveries Count</th>
+                            </td>
+
                         </tr>
-                    </thead>
-                    <tbody>
-                        {% for landlord in landlord_summary %}
+
+                        {% empty %}
+
                         <tr>
-                            <td>{{ landlord.landlord__LLordID }}</td>
-                            <td>{{ landlord.landlord__LName }}</td>
-                            <td class="text-end">{{ landlord.total_quantity|floatformat:2 }}</td>
-                            <td class="text-end">BDT {{ landlord.total_amount|floatformat:2 }}</td>
+
+                            <td colspan="6"
+                                class="text-center text-muted py-4">
+
+                                No delivery records found.
+
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                    {% if subhead_summary %}
+
+                    <tfoot>
+
+                        <tr class="table-dark fw-bold">
+
+                            <td colspan="2"
+                                class="text-end">
+
+                                GRAND TOTAL
+
+                            </td>
+
                             <td class="text-end">
-                                <span class="badge bg-info">{{ landlord.delivery_count }}</span>
+
+                                {{ grand_totals.quantity|floatformat:2 }}
+
                             </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="5" class="text-center py-4">
-                                <div class="text-muted">
-                                    <i class="fas fa-users fa-2x mb-2"></i>
-                                    <p class="mb-0">No landlord records found</p>
-                                </div>
+
+                            <td class="text-end">
+
+                                BDT {{ grand_totals.avg_rate|floatformat:2 }}
+
                             </td>
+
+                            <td class="text-end">
+
+                                BDT {{ grand_totals.amount|floatformat:2 }}
+
+                            </td>
+
+                            <td class="text-end">
+                                100%
+                            </td>
+
                         </tr>
-                        {% endfor %}
-                    </tbody>
+
+                    </tfoot>
+
+                    {% endif %}
+
                 </table>
+
             </div>
+
         </div>
+
     </div>
 
-    <!-- Report Footer -->
-    <div class="mt-4 pt-4 border-top">
-        <div class="row">
-            <div class="col-md-6">
-                <p class="text-muted mb-1">
-                    <i class="fas fa-calendar-alt me-2"></i>
-                    Report Generated: {% now "F j, Y, g:i a" %}
-                </p>
-                <p class="text-muted mb-0">
-                    <i class="fas fa-database me-2"></i>
-                    Total Records: {{ deliveries.count }}
-                </p>
-            </div>
-            <div class="col-md-6 text-end">
-                <p class="text-muted mb-0">
-                    <i class="fas fa-user me-2"></i>
-                    Generated by: {{ request.user.get_full_name|default:request.user.username }}
-                </p>
-            </div>
+
+    <!-- Landlord Summary -->
+    <div class="card border-0 shadow-sm mt-4">
+
+        <div class="card-header bg-dark text-white">
+
+            <h5 class="mb-0">
+                Delivery Summary by Landlord
+            </h5>
+
         </div>
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-bordered table-hover mb-0">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th>Landlord ID</th>
+                            <th>Name</th>
+                            <th class="text-end">Quantity</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Deliveries</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for landlord in landlord_summary %}
+
+                        <tr>
+
+                            <td>
+                                {{ landlord.landlord__LLordID|default:"-" }}
+                            </td>
+
+                            <td>
+
+                                {{ landlord.landlord__FName|default:"" }}
+                                {{ landlord.landlord__LName|default:"" }}
+
+                            </td>
+
+                            <td class="text-end">
+
+                                {{ landlord.total_quantity|floatformat:2 }}
+
+                            </td>
+
+                            <td class="text-end fw-semibold">
+
+                                BDT {{ landlord.total_amount|floatformat:2 }}
+
+                            </td>
+
+                            <td class="text-end">
+
+                                <span class="badge bg-info">
+                                    {{ landlord.delivery_count }}
+                                </span>
+
+                            </td>
+
+                        </tr>
+
+                        {% empty %}
+
+                        <tr>
+
+                            <td colspan="5"
+                                class="text-center text-muted py-4">
+
+                                No landlord records found.
+
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
     </div>
+
+
+    <!-- Footer -->
+    <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+
+        <small class="text-muted">
+            Report Generated:
+            {% now "Y-m-d H:i" %}
+        </small>
+
+        <small class="text-muted">
+            Total Records:
+            {{ deliveries|length }}
+        </small>
+
+    </div>
+
 </div>
 
-<!-- Print Styles -->
+
 <style>
-    @media print {
-        .btn, .card-header, .bg-light, .table-light {
-            display: none !important;
-        }
-        
-        .card {
-            border: none !important;
-            box-shadow: none !important;
-        }
-        
-        .table {
-            border: 1px solid #dee2e6 !important;
-        }
-        
-        .table th, .table td {
-            border: 1px solid #dee2e6 !important;
-        }
-        
-        .table-active {
-            background-color: #f8f9fa !important;
-            -webkit-print-color-adjust: exact;
-        }
-        
-        .container-fluid {
-            padding: 0 !important;
-        }
-        
-        h1, h2, h5 {
-            color: #000 !important;
-        }
-        
-        .text-primary, .text-success, .text-info {
-            color: #000 !important;
-        }
-        
-        .bg-primary, .bg-success, .bg-info {
-            background-color: #fff !important;
-            color: #000 !important;
-            border: 1px solid #000 !important;
-        }
-        
-        .icon-shape {
-            display: none !important;
-        }
+
+@media print {
+
+    .btn {
+        display: none !important;
     }
+
+    body {
+        background: white !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+    }
+
+    .card-header {
+        background: #fff !important;
+        color: #000 !important;
+        border-bottom: 1px solid #000 !important;
+    }
+
+    .bg-primary,
+    .bg-success,
+    .bg-info {
+        background: white !important;
+        color: black !important;
+        border: 1px solid #000 !important;
+    }
+
+    .text-white {
+        color: #000 !important;
+    }
+
+    .badge {
+        border: 1px solid #000;
+        color: #000 !important;
+        background: white !important;
+    }
+
+    .table {
+        font-size: 12px;
+    }
+
+}
+
 </style>
+
 {% endblock %}

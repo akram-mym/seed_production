@@ -1,0 +1,396 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    /* ===== LANDLORD HEADER ===== */
+    .landlord-header {
+        background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 12px;
+        margin-bottom: 25px;
+        box-shadow: 0 4px 20px rgba(26, 35, 126, 0.3);
+    }
+    .landlord-header h2 {
+        margin: 0;
+        font-weight: 700;
+        font-size: 28px;
+    }
+    .landlord-header .subtitle {
+        opacity: 0.85;
+        font-size: 14px;
+        margin-top: 5px;
+    }
+    .landlord-header .badge-id {
+        background: rgba(255,255,255,0.2);
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 13px;
+    }
+    
+    /* ===== SUMMARY CARDS ===== */
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+    .summary-card {
+        background: white;
+        border-radius: 12px;
+        padding: 18px 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        border-left: 4px solid #3498db;
+        transition: all 0.3s ease;
+    }
+    .summary-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 25px rgba(0,0,0,0.12);
+    }
+    .summary-card .label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #7f8c8d;
+        font-weight: 600;
+    }
+    .summary-card .value {
+        font-size: 24px;
+        font-weight: 700;
+        margin-top: 5px;
+    }
+    .summary-card.primary { border-left-color: #3498db; }
+    .summary-card.success { border-left-color: #27ae60; }
+    .summary-card.danger { border-left-color: #e74c3c; }
+    .summary-card.warning { border-left-color: #f39c12; }
+    .summary-card .value.credit { color: #27ae60; }
+    .summary-card .value.debt { color: #e74c3c; }
+    .summary-card .value.net-positive { color: #27ae60; }
+    .summary-card .value.net-negative { color: #e74c3c; }
+    
+    /* ===== TABLE STYLES ===== */
+    .table-container {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        overflow: hidden;
+    }
+    .table-container .table-header {
+        padding: 18px 25px;
+        background: #f8f9fa;
+        border-bottom: 2px solid #e9ecef;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .table-container .table-header h5 {
+        margin: 0;
+        font-weight: 600;
+        color: #2c3e50;
+    }
+    .table-container .table-header .badge-count {
+        background: #1a237e;
+        color: white;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 13px;
+    }
+    .table-container table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .table-container table thead {
+        background: #1a237e;
+        color: white;
+    }
+    .table-container table thead th {
+        padding: 12px 15px;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-align: center;
+        border: none;
+    }
+    .table-container table tbody td {
+        padding: 10px 15px;
+        text-align: center;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 14px;
+    }
+    .table-container table tbody tr:hover {
+        background-color: #f8f9ff;
+        transition: background 0.2s;
+    }
+    .table-container table tbody tr:last-child td {
+        border-bottom: none;
+    }
+    .table-container table tfoot {
+        background: #f8f9fa;
+        font-weight: 700;
+        border-top: 2px solid #dee2e6;
+    }
+    .table-container table tfoot td {
+        padding: 12px 15px;
+        text-align: center;
+        font-size: 14px;
+    }
+    
+    /* ===== CHART SECTION ===== */
+    .chart-section {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        margin-top: 25px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        text-align: center;
+    }
+    .chart-section h5 {
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 15px;
+    }
+    .chart-section img {
+        max-width: 600px;
+        width: 100%;
+        height: auto;
+        border-radius: 8px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+    }
+    
+    /* ===== EMPTY STATE ===== */
+    .empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: #95a5a6;
+    }
+    .empty-state i {
+        font-size: 48px;
+        margin-bottom: 15px;
+        display: block;
+        color: #bdc3c7;
+    }
+    .empty-state h5 {
+        color: #7f8c8d;
+        margin-bottom: 5px;
+    }
+    
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+        .summary-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .summary-card .value {
+            font-size: 20px;
+        }
+        .landlord-header h2 {
+            font-size: 22px;
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        .chart-section img {
+            max-width: 280px;
+        }
+    }
+    @media (max-width: 480px) {
+        .summary-grid {
+            grid-template-columns: 1fr;
+        }
+        .landlord-header {
+            padding: 15px 20px;
+        }
+        .landlord-header h2 {
+            font-size: 18px;
+        }
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<div class="container-fluid py-3">
+
+    <!-- ===== LANDLORD HEADER ===== -->
+<div class="landlord-header">
+    <div class="d-flex flex-wrap justify-content-between align-items-start">
+        <div>
+            <h2>
+                <i class="fas fa-user-tie me-2"></i>
+                {% if selected_landlord %}
+                    {{ selected_landlord }}
+                {% else %}
+                    All Bills
+                {% endif %}
+                {% if selected_landlord and selected_landlord_id %}
+                    <small class="badge-id" style="font-size: 14px; background: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 20px; color: white;">
+                        ID: {{ selected_landlord_id|slice:'-4:' }}                        
+                    </small>
+                {% endif %}
+            </h2>
+            <div class="subtitle">
+                <i class="fas fa-calendar-alt me-1"></i>
+                {{ month_name }} {{ year }}
+                
+                {% if selected_landlord %}
+                    <span class="ms-3">
+                        <i class="fas fa-id-card me-1"></i>
+                        <span class="badge-id">{{ selected_landlord_id|slice:'-4:' }}</span>
+                    </span>
+                {% endif %}
+                
+                <span class="ms-3">
+                    <i class="fas fa-file-invoice me-1"></i>
+                    Total Bills: {{ bill_count|default:0 }}
+                </span>
+                
+                <span class="ms-3">
+                    <i class="fas fa-money-bill-wave me-1"></i>
+                    Total Amount: {{ total_credit|add:total_debt|floatformat:2 }}
+                </span>
+            </div>
+        </div>
+        <div class="mt-2 mt-md-0">
+            {% if selected_landlord_id %}
+                <a href="{% url 'bills:monthly_detail_landlord_pdf' year=year month=month cc_id=selected_landlord_id %}" 
+                   class="btn btn-danger btn-sm me-1">
+                    <i class="fas fa-file-pdf me-1"></i> PDF
+                </a>
+            {% else %}
+                <a href="{% url 'bills:monthly_detail_pdf' year=year month=month %}" 
+                   class="btn btn-danger btn-sm me-1">
+                    <i class="fas fa-file-pdf me-1"></i> PDF
+                </a>
+            {% endif %}
+            <a href="{% url 'bills:analysis' %}" class="btn btn-light btn-sm">
+                <i class="fas fa-arrow-left me-1"></i> Back
+            </a>
+        </div>
+    </div>
+</div>
+
+    <!-- ===== SUMMARY CARDS ===== -->
+    <div class="summary-grid">
+        <div class="summary-card primary">
+            <div class="label"><i class="fas fa-receipt me-1"></i> Total Bills</div>
+            <div class="value">{{ bill_count|default:0 }}</div>
+        </div>
+        <div class="summary-card success">
+            <div class="label"><i class="fas fa-arrow-up me-1"></i> Total Credit</div>
+            <div class="value credit">{{ total_credit|floatformat:2 }}</div>
+        </div>
+        <div class="summary-card danger">
+            <div class="label"><i class="fas fa-arrow-down me-1"></i> Total Debit</div>
+            <div class="value debt">{{ total_debt|floatformat:2 }}</div>
+        </div>
+        <div class="summary-card warning">
+            <div class="label"><i class="fas fa-balance-scale me-1"></i> Net Balance</div>
+            <div class="value {% if net_balance >= 0 %}net-positive{% else %}net-negative{% endif %}">
+                {{ net_balance|floatformat:2 }}
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== BILLS TABLE ===== -->
+<div class="table-container">
+    <div class="table-header">
+        <h5><i class="fas fa-list me-2"></i> Bills List</h5>
+        <span class="badge-count">{{ page_obj.paginator.count }} Bills</span>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>SeedBuyer</th>
+                    <th>Bill No</th>
+                    <th>Date</th>
+                    <th>Credit</th>
+                    <th>Debit</th>
+                    <th>Net</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bill in bills %}
+                <tr>
+                    <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
+                    <td>
+                        <strong>{{ bill.cc_ID.LName }}</strong>
+                        {% if bill.cc_ID.FName %}
+                            <small class="text-muted">(FN:{{ bill.cc_ID.FName }})</small>
+                        {% endif %}
+                    </td>
+                    <td><span class="fw-bold">{{ bill.bill_no|slice:'-4:' }}</span></td>
+                    <td>{{ bill.bill_date|date:"d/m/Y" }}</td>
+                    <td class="text-success fw-bold text-end">{{ bill.credit_bill|floatformat:2 }}</td>
+                    <td class="text-danger fw-bold text-end">{{ bill.debt_bill|floatformat:2 }}</td>
+                    <td class="text-end">
+                        {% with net=bill.credit_bill|add:bill.debt_bill %}
+                            {% if net >= 0 %}
+                                <span class="text-success fw-bold">{{ net|floatformat:2 }}</span>
+                            {% else %}
+                                <span class="text-danger fw-bold">{{ net|floatformat:2 }}</span>
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7">
+                        <div class="empty-state">
+                            <i class="fas fa-inbox"></i>
+                            <h5>No Bills Found</h5>
+                            <p class="text-muted">
+                                {% if selected_landlord %}
+                                    No bills found for {{ selected_landlord }} in {{ month_name }} {{ year }}
+                                {% else %}
+                                    No bills found for {{ month_name }} {{ year }}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if bills %}
+            <tfoot>
+                <tr>
+                    <td colspan="4" class="text-end fw-bold">TOTAL:</td>
+                    <td class="text-success fw-bold text-end">{{ total_credit|floatformat:2 }}</td>
+                    <td class="text-danger fw-bold text-end">{{ total_debt|floatformat:2 }}</td>
+                    <td class="{% if net_balance >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold text-end">
+                        {{ net_balance|floatformat:2 }}
+                    </td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+
+<!-- ================================================= -->
+<!-- PAGINATION -->
+<!-- ================================================= -->
+{% include 'pagination/pagination.html' %}
+
+    <!-- ===== CHART SECTION ===== -->
+    {% if monthly_chart %}
+    <div class="chart-section">
+        <h5><i class="fas fa-chart-line me-2"></i> Monthly Analysis</h5>
+        <img src="data:image/png;base64,{{ monthly_chart }}" alt="Monthly Chart">
+    </div>
+    {% endif %}
+
+    <!-- ===== FOOTER ===== -->
+    <div class="text-center text-muted mt-4" style="font-size: 12px;">
+        <i class="fas fa-clock me-1"></i> 
+        Generated: {% now "d/m/Y H:i" %} | 
+        <i class="fas fa-user me-1"></i> 
+        {{ request.user.get_full_name|default:"Guest" }}
+    </div>
+
+</div>
+{% endblock content %}

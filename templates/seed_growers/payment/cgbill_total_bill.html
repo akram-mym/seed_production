@@ -1,53 +1,183 @@
 {% block content %}
+
 {% include "seed_growers/about/csg_info.html" %}
 
+
 <div class="container mt-4">
-    <h2>CG Bills Summary (Grouped by Seed Growers)</h2>    
-<a href="{% url 'seed_growers:total_cg_export_pdf' %}?mode=all"
-       class="btn btn-danger btn-sm">
-        Export All PDF
-    </a>
+
+    <div class="d-flex justify-content-between align-items-center">
+
+        <h2>
+            CG Bills Summary (Grouped by Seed Growers)
+        </h2>
+
+        <a
+            href="{% url 'seed_growers:total_cg_export_pdf' %}?mode=all"
+            class="btn btn-danger btn-sm"
+        >
+            Export All PDF
+        </a>        
+    </div>
+
 </div>
-<div class="container mt-4">  
+
+
+<div class="container mt-4">
 
     {% if landlord_totals %}
-        <table class="table table-bordered table-striped mt-3">
-            <thead class="table-dark">
-                <tr>
-                    <th>Seed Growers</th>
-                    <th>Number of Bills</th>
-                    <th class="text-end">Total Debt</th>
-                    <th class="text-end">Total Credit</th>                    
-                    <th class="text-end"> Total Inputs</th>
-                    <th class="text-end">Total Due</th>
-                    <th class="text-center">Credit Bill %</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for l in landlord_totals %}
-                <tr>
-                    <td>{{ l.cc_ID__LName }}({{ l.cc_ID|slice:"-7:" }})</td>
-                    <td>{{ l.bill_count }}</td>
-                    <td class="text-end">{{ l.total_debt|floatformat:2 }}</td>
-                    <td class="text-end">{{ l.total_credit|floatformat:2 }}</td>
-                    <td class="text-end">{{ l.ComProductDelivery.amount|floatformat:2 }}</td>
-                    <td class="text-end">{{ l.total_due|floatformat:2 }}</td>
-                    <td class="text-center">{{ l.credit_bill_percentage|default:0|floatformat:2 }}%</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot class="table-light fw-bold">
-                <tr>
-                    <td colspan="2" class="text-end">Grand Total:</td>
-                    <td class="text-end">{{ grand_totals.total_debt|default:0|floatformat:2 }}</td>
-                    <td class="text-end">{{ grand_totals.total_credit|default:0|floatformat:2 }}</td>
-                    <td class="text-end">{{ grand_total_due|floatformat:2 }}</td>
-                    <td class="text-center">{{ grand_totals.total_credit_percentage|default:0|floatformat:2 }}%</td>
-                </tr>
-            </tfoot>
-        </table>
+
+        <div class="table-responsive">
+
+            <table class="table table-bordered table-striped mt-3">
+
+                <thead class="table-dark">
+
+                    <tr>
+
+                        <th>
+                            Seed Growers
+                        </th>
+
+                        <th>
+                            Number of Bills
+                        </th>
+
+                        <th class="text-end">
+                            Total Debt
+                        </th>
+
+                        <th class="text-end">
+                            Total Credit
+                        </th>
+
+                        <th class="text-end">
+                            Total Inputs
+                        </th>
+
+                        <th class="text-end">
+                            Total Due
+                        </th>
+
+                        <th class="text-center">
+                            Credit Bill %
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+                    {% for l in landlord_totals %}
+                        <tr>
+                            <!-- Seed Grower -->
+                            <td>
+                                {{ l.cc_ID__FName }} {{ l.cc_ID__LName }}
+                                ({{ l.cc_ID|slice:"-7:" }})
+                            </td>
+                            <!-- Number of Bills -->
+                            <td>
+                                {{ l.bill_count }}
+                            </td>
+                            <!-- Total Debt -->
+                            <td class="text-end">
+                                {{ l.total_debt|default:0|floatformat:2 }}
+                            </td>
+                            <!-- Total Credit -->
+                            <td class="text-end">
+                                {{ l.total_credit|default:0|floatformat:2 }}
+                            </td>
+                            <!-- Total Inputs -->
+                            <td class="text-end">
+                                {{ l.total_inputs|default:0|floatformat:2 }}
+                            </td>
+                            <!-- Total Due -->
+                            <td class="text-end">
+                                {{ l.total_due|default:0|floatformat:2 }}
+                            </td>
+                            <!-- Credit Percentage -->
+                            <td class="text-center">
+                                {{ l.credit_bill_percentage|default:0|floatformat:2 }}%
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+
+
+                <tfoot class="table-light fw-bold">
+
+                    <tr>
+
+                        <td colspan="2" class="text-end">
+
+                            Grand Total:
+
+                        </td>
+
+
+                        <!-- Grand Debt -->
+
+                        <td class="text-end">
+
+                            {{ grand_totals.total_debt|default:0|floatformat:2 }}
+
+                        </td>
+
+
+                        <!-- Grand Credit -->
+
+                        <td class="text-end">
+
+                            {{ grand_totals.total_credit|default:0|floatformat:2 }}
+
+                        </td>
+
+
+                        <!-- Grand Inputs -->
+
+                        <td class="text-end">
+
+                            {{ total_inputs|default:0|floatformat:2 }}
+
+                        </td>
+
+
+                        <!-- Grand Due -->
+
+                        <td class="text-end">
+
+                            {{ grand_total_due|default:0|floatformat:2 }}
+
+                        </td>
+
+
+                        <!-- Grand Percentage -->
+
+                        <td class="text-center">
+
+                            {{ grand_totals.credit_bill_percentage|default:0|floatformat:2 }}%
+
+                        </td>
+
+                    </tr>
+
+                </tfoot>
+
+            </table>
+
+        </div>
+
     {% else %}
-        <p class="alert alert-info mt-3">No CG Bills found for your company.</p>
+
+        <p class="alert alert-info mt-3">
+
+            No CG Bills found for your company.
+
+        </p>
+
     {% endif %}
+
 </div>
+
+
 {% endblock %}

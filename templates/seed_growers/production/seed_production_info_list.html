@@ -26,6 +26,8 @@
                         <th>Landlord Name</th>
                         <th>Seed Type</th>
                         <th>Land Acreage</th>
+                        <th>Row Seed</th>
+                        <th>GradingLoss(%)</th>
                         <th>Quantity</th>
                         <th>Total Price</th>
                         <th>Remarks</th>
@@ -41,6 +43,8 @@
                         <td>{{ info.person.LName }}({{info.person.LLordID|slice:'-4:'}})</td>
                         <td class="text-center">{{ info.seed_type }}</td>
                         <td class="text-end">{{ info.land_acreage }}</td>
+                        <td class="text-end">{{ info.row_quantity }}</td>
+                        <td class="text-end">{{ info.grad_loss }}</td>
                         <td class="text-end">{{ info.quantity }}</td>
                         <td class="text-end">{{ info.total_price }}</td>                        
                         <td>{{ info.remarks }}</td>
@@ -62,6 +66,8 @@
             <tr>
                 <td colspan="3" class="text-end"><strong>Total Land & Quantity:</strong></td>
                 <td class="text-end"><strong>{{ total_acre|floatformat:"2" }}</strong></td>
+                <td class="text-end"><strong>{{ total_row_quantity|floatformat:"2" }}</strong></td> 
+                <td class="text-end"><strong>{{ avg_loss|floatformat:"2" }}</strong></td> 
                 <td class="text-end"><strong>{{ total_quantity|floatformat:"2" }}</strong></td>                
                 <td class="text-end"><strong>{{ total_price|floatformat:"2" }}</strong><td>
             </tr>

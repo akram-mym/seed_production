@@ -1,2 +1,25 @@
 {
+    "python.analysis.extraPaths": [
+        "./"
+    ],
+
+    "files.associations": {
+        "*.html": "django-html"
+    },
+
+    "emmet.includeLanguages": {
+        "django-html": "html"
+    },
+
+    "python.languageServer": "Pylance",
+    "python.analysis.typeCheckingMode": "basic",
+
+    "mypy-type-checker.importStrategy": "fromEnvironment",
+    "mypy-type-checker.args": [
+        "--config-file=${workspaceFolder}/mypy.ini"
+    ],
+
+    "editor.codeActionsOnSave": {
+        "source.fixAll": "explicit"
+    }
 }

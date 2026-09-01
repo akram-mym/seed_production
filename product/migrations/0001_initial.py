@@ -29,7 +29,7 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('byear', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='account.byear')),
                 ('created_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='created_delivery_invoices', to=settings.AUTH_USER_MODEL)),
-                ('person', models.ForeignKey(limit_choices_to={'category_id': 3}, on_delete=django.db.models.deletion.CASCADE, related_name='delivery_invoices', to='account.landlord')),
+                ('person', models.ForeignKey(limit_choices_to={'catagory_id': 4}, on_delete=django.db.models.deletion.CASCADE, related_name='delivery_invoices', to='account.landlord')),
             ],
             options={
                 'verbose_name': 'Company Delivery Invoice',

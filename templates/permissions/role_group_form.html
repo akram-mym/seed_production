@@ -1,0 +1,503 @@
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block content %}
+
+<div class="container-fluid mt-4">
+    <div class="card shadow-lg border-0">
+        <div class="card-header" style="background: linear-gradient(135deg, #05079a 0%, #1a3c6e 100%); color: white; padding: 20px 25px;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0 fw-bold">
+                        <i class="bi {% if is_update %}bi-pencil-square{% else %}bi-plus-circle{% endif %} me-2"></i>
+                        {{ title }}
+                    </h3>
+                    <p class="mb-0 mt-1 opacity-75 small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        {% if is_update %}
+                            Editing role group: <strong>{{ role_group.display_name }}</strong>
+                        {% else %}
+                            Create a new role group
+                        {% endif %}
+                    </p>
+                </div>
+                <a href="{% url 'permissions:role_group_list' %}" class="btn btn-light btn-lg rounded-pill px-4">
+                    <i class="bi bi-arrow-left me-2"></i>
+                    Back to List
+                </a>
+            </div>
+        </div>
+        
+        <div class="card-body p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                
+                <!-- Display non-field errors -->
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+                
+                <div class="row">
+                    <!-- Django Group -->
+                    <div class="col-md-6 mb-4">
+                        <div class="form-group">
+                            <label class="form-label fw-bold" for="{{ form.django_group.id_for_label }}">
+                                {{ form.django_group.label }}
+                                {% if form.django_group.field.required %}
+                                    <span class="text-danger">*</span>
+                                {% endif %}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background-color: #f8f9fa; border-right: none;">
+                                    <i class="bi bi-diagram-3 text-primary"></i>
+                                </span>
+                                {{ form.django_group }}
+                            </div>
+                            {% if form.django_group.help_text %}
+                                <div class="form-text small">{{ form.django_group.help_text }}</div>
+                            {% endif %}
+                            {% if form.django_group.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ form.django_group.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Display Name -->
+                    <div class="col-md-6 mb-4">
+                        <div class="form-group">
+                            <label class="form-label fw-bold" for="{{ form.display_name.id_for_label }}">
+                                {{ form.display_name.label }}
+                                {% if form.display_name.field.required %}
+                                    <span class="text-danger">*</span>
+                                {% endif %}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background-color: #f8f9fa; border-right: none;">
+                                    <i class="bi bi-tag text-primary"></i>
+                                </span>
+                                {{ form.display_name }}
+                            </div>
+                            {% if form.display_name.help_text %}
+                                <div class="form-text small">{{ form.display_name.help_text }}</div>
+                            {% endif %}
+                            {% if form.display_name.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ form.display_name.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="col-12 mb-4">
+                        <div class="form-group">
+                            <label class="form-label fw-bold" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                                {% if form.description.field.required %}
+                                    <span class="text-danger">*</span>
+                                {% endif %}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background-color: #f8f9fa; border-right: none; align-items: flex-start; padding-top: 10px;">
+                                    <i class="bi bi-text-paragraph text-primary"></i>
+                                </span>
+                                {{ form.description }}
+                            </div>
+                            {% if form.description.help_text %}
+                                <div class="form-text small">{{ form.description.help_text }}</div>
+                            {% endif %}
+                            {% if form.description.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ form.description.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Priority -->
+                    <div class="col-md-6 mb-4">
+                        <div class="form-group">
+                            <label class="form-label fw-bold" for="{{ form.priority.id_for_label }}">
+                                {{ form.priority.label }}
+                                {% if form.priority.field.required %}
+                                    <span class="text-danger">*</span>
+                                {% endif %}
+                                <span class="badge bg-primary ms-2" id="priorityValueDisplay">
+                                    {{ form.priority.value|default:0 }}
+                                </span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background-color: #f8f9fa; border-right: none;">
+                                    <i class="bi bi-sort-numeric-down text-primary"></i>
+                                </span>
+                                {{ form.priority }}
+                            </div>
+                            
+                            <!-- Priority Range Slider -->
+                            <div class="mt-2 px-1">
+                                <input type="range" 
+                                    class="form-range" 
+                                    id="prioritySlider"
+                                    min="0" 
+                                    max="10" 
+                                    step="1"
+                                    value="{{ form.priority.value|default:0 }}"
+                                    style="width: 100%;">
+                                <div class="d-flex justify-content-between px-1">
+                                    <span class="small text-muted">0 (Lowest)</span>
+                                    <span class="small text-muted">5 (Medium)</span>
+                                    <span class="small text-muted">10 (Highest)</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Priority Level Indicator -->
+                            <div class="mt-2" id="priorityLevel">
+                                <span class="badge" id="priorityBadge">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    <span id="priorityLevelText">
+                                        {% with priority=form.priority.value|default:0 %}
+                                            {% if priority >= 8 %}
+                                                Critical Priority
+                                            {% elif priority >= 6 %}
+                                                High Priority
+                                            {% elif priority >= 4 %}
+                                                Medium Priority
+                                            {% elif priority >= 2 %}
+                                                Low Priority
+                                            {% else %}
+                                                Very Low Priority
+                                            {% endif %}
+                                        {% endwith %}
+                                    </span>
+                                </span>
+                            </div>
+                            
+                            {% if form.priority.help_text %}
+                                <div class="form-text small">{{ form.priority.help_text }}</div>
+                            {% endif %}
+                            {% if form.priority.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ form.priority.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Active Status -->
+                    <div class="col-md-6 mb-4">
+                        <div class="form-group">
+                            <label class="form-label fw-bold d-block">
+                                Status
+                            </label>
+                            <div class="p-3 border rounded bg-light">
+                                <div class="form-check form-switch">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label fw-medium ms-2" for="{{ form.is_active.id_for_label }}">
+                                        <span id="statusLabel">
+                                            {% if form.instance.is_active %}
+                                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Active</span>
+                                            {% else %}
+                                                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i> Inactive</span>
+                                            {% endif %}
+                                        </span>
+                                    </label>
+                                </div>
+                                <small class="text-muted d-block mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Toggle to enable or disable this role group
+                                </small>
+                            </div>
+                            {% if form.is_active.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ form.is_active.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="text-end mt-4 pt-3 border-top">
+                    <button type="submit" class="btn px-5 py-2" style="background: linear-gradient(135deg, #05079a 0%, #1a3c6e 100%); color: white; border: none; border-radius: 50px;">
+                        <i class="bi {% if is_update %}bi-pencil-square{% else %}bi-save{% endif %} me-2"></i>
+                        {% if is_update %}
+                            Update Role Group
+                        {% else %}
+                            Save Role Group
+                        {% endif %}
+                    </button>
+                    <a href="{% url 'permissions:role_group_list' %}" class="btn btn-outline-secondary ms-2 px-4 py-2 rounded-pill">
+                        <i class="bi bi-x-circle me-2"></i>
+                        Cancel
+                    </a>
+                </div>
+
+            </form>
+        </div>
+        
+        <!-- Footer -->
+        <div class="card-footer bg-light border-top-0 py-3 px-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted small">
+                    <i class="bi bi-clock me-1"></i>
+                    {% if is_update %}
+                        Last updated: {{ role_group.updated_at|default:"N/A" }}
+                    {% else %}
+                        Creating new role group
+                    {% endif %}
+                </span>
+                <span class="text-muted small">
+                    <i class="bi bi-asterisk me-1 text-danger"></i>
+                    Required fields are marked with <span class="text-danger">*</span>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Form control styling */
+    .form-control, .form-select {
+        border-radius: 8px;
+        border: 1px solid #ced4da;
+        transition: all 0.3s ease;
+        padding: 10px 15px;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: #05079a;
+        box-shadow: 0 0 0 0.2rem rgba(5, 7, 154, 0.15);
+    }
+    
+    .form-control-lg {
+        font-size: 1rem;
+    }
+    
+    .input-group-text {
+        border-radius: 8px 0 0 8px;
+        border: 1px solid #ced4da;
+        border-right: none;
+        background-color: #f8f9fa;
+    }
+    
+    .input-group .form-control,
+    .input-group .form-select {
+        border-radius: 0 8px 8px 0;
+        border-left: none;
+    }
+    
+    .input-group .form-control:focus,
+    .input-group .form-select:focus {
+        border-color: #05079a;
+        box-shadow: none;
+    }
+    
+    /* Form switch styling */
+    .form-switch .form-check-input {
+        width: 3em;
+        height: 1.5em;
+        cursor: pointer;
+    }
+    
+    .form-switch .form-check-input:checked {
+        background-color: #05079a;
+        border-color: #05079a;
+    }
+    
+    .form-switch .form-check-input:focus {
+        box-shadow: 0 0 0 0.2rem rgba(5, 7, 154, 0.25);
+    }
+    
+    /* Card styling */
+    .card {
+        border-radius: 16px;
+        overflow: hidden;
+        border: none;
+    }
+    
+    .card-header {
+        border-bottom: none;
+    }
+    
+    /* Badge styling */
+    .badge {
+        padding: 8px 16px;
+        border-radius: 50px;
+        font-weight: 500;
+    }
+    
+    .badge-success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+    
+    .badge-danger {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    
+    /* Hover effects */
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: #6c757d;
+        color: white;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .card-header {
+            flex-direction: column;
+            text-align: center;
+            gap: 15px;
+        }
+        
+        .card-header .btn {
+            width: 100%;
+        }
+        
+        .text-end {
+            text-align: center !important;
+        }
+        
+        .text-end .btn {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .text-end .btn:last-child {
+            margin-bottom: 0;
+        }
+    }
+</style>
+
+<script>
+    // Toggle status label when switch changes
+    document.addEventListener('DOMContentLoaded', function() {
+        const switchInput = document.querySelector('input[type="checkbox"][name="is_active"]');
+        const statusLabel = document.getElementById('statusLabel');
+        
+        if (switchInput && statusLabel) {
+            function updateStatusLabel() {
+                if (switchInput.checked) {
+                    statusLabel.innerHTML = '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Active</span>';
+                } else {
+                    statusLabel.innerHTML = '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i> Inactive</span>';
+                }
+            }
+            
+            // Update on change
+            switchInput.addEventListener('change', updateStatusLabel);
+            
+            // Initial update
+            updateStatusLabel();
+        }
+        
+        // Auto-focus first input
+        const firstInput = document.querySelector('input:not([type="hidden"]), select, textarea');
+        if (firstInput) {
+            firstInput.focus();
+        }
+    });
+</script>
+// Priority slider functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const priorityInput = document.querySelector('input[name="priority"]');
+    const prioritySlider = document.getElementById('prioritySlider');
+    const priorityDisplay = document.getElementById('priorityValueDisplay');
+    const priorityBadge = document.getElementById('priorityBadge');
+    const priorityLevelText = document.getElementById('priorityLevelText');
+    
+    if (prioritySlider && priorityInput) {
+        // Update slider when input changes
+        priorityInput.addEventListener('input', function() {
+            let value = parseInt(this.value) || 0;
+            // Ensure value is within 0-10
+            if (value < 0) value = 0;
+            if (value > 10) value = 10;
+            this.value = value;
+            prioritySlider.value = value;
+            updatePriorityDisplay(value);
+        });
+        
+        // Update input when slider changes
+        prioritySlider.addEventListener('input', function() {
+            let value = parseInt(this.value);
+            priorityInput.value = value;
+            updatePriorityDisplay(value);
+        });
+        
+        // Initial update
+        let initialValue = parseInt(priorityInput.value) || 0;
+        if (initialValue < 0 || initialValue > 10) {
+            initialValue = Math.min(Math.max(initialValue, 0), 10);
+            priorityInput.value = initialValue;
+        }
+        prioritySlider.value = initialValue;
+        updatePriorityDisplay(initialValue);
+    }
+    
+    function updatePriorityDisplay(value) {
+        // Update the display badge
+        if (priorityDisplay) {
+            priorityDisplay.textContent = value;
+        }
+        
+        // Update the level indicator
+        if (priorityBadge && priorityLevelText) {
+            let levelText = '';
+            let badgeClass = '';
+            
+            if (value >= 9) {
+                levelText = '🌟 Ultimate Priority';
+                badgeClass = 'bg-danger';
+            } else if (value >= 7) {
+                levelText = '🔥 Critical Priority';
+                badgeClass = 'bg-danger';
+            } else if (value >= 5) {
+                levelText = '⚡ High Priority';
+                badgeClass = 'bg-warning text-dark';
+            } else if (value >= 3) {
+                levelText = '📊 Medium Priority';
+                badgeClass = 'bg-info text-dark';
+            } else if (value >= 1) {
+                levelText = '📉 Low Priority';
+                badgeClass = 'bg-primary';
+            } else {
+                levelText = '⬇️ Very Low Priority';
+                badgeClass = 'bg-secondary';
+            }
+            
+            priorityLevelText.textContent = levelText;
+            priorityBadge.className = 'badge ' + badgeClass;
+        }
+        
+        // Update slider color based on value
+        if (prioritySlider) {
+            const percentage = (value / 10) * 100;
+            const color = value >= 7 ? '#dc3545' : 
+                         value >= 5 ? '#ffc107' : 
+                         value >= 3 ? '#0dcaf0' : '#6c757d';
+            prioritySlider.style.background = `linear-gradient(to right, ${color} 0%, ${color} ${percentage}%, #dee2e6 ${percentage}%, #dee2e6 100%)`;
+        }
+    }
+});
+
+{% endblock %}

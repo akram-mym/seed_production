@@ -10,7 +10,8 @@
             <tr>
                 <th>Photo</th>
                 <th>LLordID</th>
-                <th>Name</th>
+                <th>First Name</th>
+                <th>Last Name</th>
                 <th>Category</th>
                 <th>Action</th>
             </tr>
@@ -20,16 +21,21 @@
             <tr>
                 <td>
                     {% if landlord.photo %}
-                        <img src="{{ landlord.photo.url }}" style="max-height:60px;">
+                        <img src="{{ landlord.photo.url }}" class="rounded-circle" style="max-height:60px; width:60px; object-fit:cover; border:2px solid #e9edf2;">
+                    {% else %}
+                        <div class="d-flex align-items-center justify-content-center bg-light rounded-circle" style="height:60px; width:60px; border:2px solid #e9edf2;">
+                            <i class="bi bi-person fs-4 text-secondary"></i>
+                        </div>
                     {% endif %}
                 </td>
-                <td>{{ landlord.LLordID }}</td>
+                <td>{{ landlord.LLordID|slice:"-4:" }}</td>
+                <td>{{ landlord.FName }}</td>
                 <td>{{ landlord.LName }}</td>
-                <td>{{ landlord.category|default:"-" }}</td>
+                <td>{{ landlord.catagory|default:"-" }}</td>
                 <td>
                     <a href="{% url 'account:edit_landlord' landlord.LLordID %}" class="btn btn-sm btn-primary">Edit</a>
                     <a href="{% url 'account:landlord_detail' landlord.LLordID %}" class="btn btn-sm btn-info">Detail</a>
-                    <a href="{% url 'account:delete_landlord' landlord.LLordID %}" class="btn btn-sm btn-danger">Delete</a>
+                    {% comment %} <a href="{% url 'account:delete_landlord' landlord.LLordID %}" class="btn btn-sm btn-danger">Delete</a> {% endcomment %}
                 </td>
             </tr>
         {% endfor %}

@@ -1,0 +1,485 @@
+<!-- templates/bills/analysis.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    /* ===== CHART CONTAINER WITH TOOLTIP ===== */
+    .chart-container {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+    }
+    
+    .chart-container img {
+        width: 100%;
+        height: auto;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border-radius: 8px;
+    }
+    
+    .chart-container img:hover {
+        transform: scale(1.01);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    }
+    
+    /* ===== CHART OVERLAY TOOLTIP ===== */
+    .chart-overlay-tooltip {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(44, 62, 80, 0.92);
+        color: white;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-size: 13px;
+        line-height: 1.8;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.1);
+        pointer-events: none;
+        z-index: 100;
+        min-width: 180px;
+        opacity: 0;
+        transform: translateY(-5px);
+        transition: all 0.3s ease;
+    }
+    
+    .chart-overlay-tooltip .tooltip-label {
+        font-size: 11px;
+        color: rgba(255,255,255,0.6);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .chart-overlay-tooltip .tooltip-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: #00cec9;
+    }
+    
+    .chart-overlay-tooltip .tooltip-value.debit { color: #ff6b6b; }
+    .chart-overlay-tooltip .tooltip-value.credit { color: #51cf66; }
+    
+    .chart-overlay-tooltip hr {
+        margin: 6px 0;
+        border-color: rgba(255,255,255,0.1);
+    }
+    
+    /* ===== TABLE ACTION BUTTONS ===== */
+    .btn-view {
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 5px;
+        text-decoration: none;
+        color: white;
+        background-color: #3498db;
+        display: inline-block;
+    }
+    .btn-view:hover { background-color: #2980b9; color: white; }
+    
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+        .chart-overlay-tooltip {
+            top: 5px;
+            right: 5px;
+            padding: 8px 12px;
+            font-size: 11px;
+            min-width: 140px;
+        }
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- ===== FILTER FORM (BillAnalysisForm) ===== -->
+    {% if form.errors %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <strong><i class="fas fa-exclamation-circle"></i> Please fix the following errors:</strong>
+    <ul class="mb-0 mt-2">
+        {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+                <li><strong>{{ field|title }}:</strong> {{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter Bills</h5>
+        </div>
+        <div class="card-body">
+            <form method="GET" action="">
+                <div class="row g-3 align-items-end">
+                    
+                    {% for field in form %}
+                        {% if field.name != 'chart_type' %}
+                        <div class="col-md-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">{{ field.errors }}</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+
+                    <!-- Chart Type Radio Buttons -->
+                    <div class="col-md-3">
+                        <label class="form-label d-block">Chart Type</label>
+                        <div class="d-flex gap-3 mt-2">
+                            {% for radio in form.chart_type %}
+                                <div class="form-check">
+                                    {{ radio.tag }}
+                                    <label class="form-check-label" for="{{ radio.id_for_label }}">
+                                        {{ radio.choice_label }}
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Submit & Reset Buttons -->
+                    <div class="col-md-3">
+                        <div class="d-flex gap-2 w-100">
+                            <button type="submit" class="btn btn-primary w-50">
+                                <i class="fas fa-search"></i> Filter
+                            </button>
+                            <a href="{% url 'bills:analysis' %}" class="btn btn-secondary w-50">
+                                <i class="fas fa-undo"></i> Reset
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    <!-- ===== END FILTER FORM ===== -->
+
+    {% if filter_active %}
+        <!-- ===== SUMMARY CARDS ===== -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Total Bills</h6>
+                        <h2 class="mb-0">{{ total_bills }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Total Credit</h6>
+                        <h2 class="mb-0">{{ total_credit|floatformat:2 }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-danger text-white shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Total Debit</h6>
+                        <h2 class="mb-0">{{ total_debt|floatformat:2 }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-dark shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Net Balance</h6>
+                        <h2 class="mb-0">{{ net_balance|floatformat:2 }}</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== CHARTS SECTION ===== -->
+        <div class="row g-4">
+            <!-- ===== MONTHLY CHART WITH TOOLTIP ===== -->
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap">
+                        <h5 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Monthly Analysis</h5>
+                        <div class="chart-header-tooltip" title="Hover for details">
+                            <span class="badge bg-success"><i class="fas fa-info-circle me-1"></i>Credit: {{ total_credit|floatformat:2 }}</span>
+                            <span class="badge bg-danger">Debit: {{ total_debt|floatformat:2 }}</span>
+                        </div>
+                    </div>
+                    <div class="card-body text-center">
+                        {% if monthly_chart %}
+                            <div class="chart-container" 
+                                 data-total-credit="{{ total_credit|floatformat:2 }}"
+                                 data-total-debit="{{ total_debt|floatformat:2 }}"
+                                 data-net-balance="{{ net_balance|floatformat:2 }}"
+                                 data-total-bills="{{ total_bills }}">
+                                <img src="data:image/png;base64,{{ monthly_chart }}" class="img-fluid" alt="Monthly Chart" id="monthlyChart">
+                                <div class="chart-overlay-tooltip" id="chartTooltip">
+                                    <div class="tooltip-label">📊 Total Credit</div>
+                                    <div class="tooltip-value credit">{{ total_credit|floatformat:2 }}</div>
+                                    <hr>
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                                        <span>📉 Debit: <span style="color: #ff6b6b;">{{ total_debt|floatformat:2 }}</span></span>
+                                        <span>⚖️ Net: <span style="color: #f39c12;">{{ net_balance|floatformat:2 }}</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <p class="text-muted">Chart not available</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== PIE CHART ===== -->
+            {% if pie_chart %}
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header"><h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Landlord Debt Distribution</h5></div>
+                    <div class="card-body text-center">
+                        <img src="data:image/png;base64,{{ pie_chart }}" class="img-fluid" alt="Pie Chart">
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ===== DAILY TREND CHART ===== -->
+            {% if daily_chart %}
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header"><h5 class="mb-0"><i class="fas fa-chart-area me-2"></i>Daily Trend (Last 30 Days)</h5></div>
+                    <div class="card-body text-center">
+                        <img src="data:image/png;base64,{{ daily_chart }}" class="img-fluid" alt="Daily Chart">
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ===== MONTHLY DATA TABLE ===== -->
+        <div class="card mt-4 shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Monthly Breakdown</h5>
+            </div>
+            <div class="card-body table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Month</th>
+                            <th>Credit</th>
+                            <th>Debit</th>
+                            <th>Net</th>
+                            <th>Bills</th>
+                            <th>Year View</th>
+                            <th>Month View</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in monthly_data %}
+                        <tr>
+                            <td><strong>{{ item.month|date:"F Y" }}</strong></td>
+                            <td class="text-success text-end">{{ item.credit|floatformat:2 }}</td>
+                            <td class="text-danger text-end">{{ item.debt|floatformat:2 }}</td>
+                            <td class="{% if item.net >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold text-end">
+                                {{ item.net|floatformat:2 }}
+                            </td>
+                            <td><span class="badge 
+                                    {% if item.count > 50 %}bg-danger
+                                    {% elif item.count > 20 %}bg-warning
+                                    {% elif item.count > 10 %}bg-success
+                                    {% else %}bg-info{% endif %}">
+                                    {{ item.count }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'bills:analysis' %}?byear={{ item.month|date:'Y' }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-chart-line"></i> Year
+                                </a>
+                            </td>
+                            <td>
+                                {% with year=item.month|date:'Y' month=item.month|date:'m' %}
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-success btn-sm dropdown-toggle" type="button" 
+                                                data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="fas fa-user me-1"></i>
+                                            {% if selected_landlord_id %}
+                                                {{ selected_landlord_name|default:"Filter" }}
+                                            {% else %}
+                                                All Landlords
+                                            {% endif %}
+                                        </button>
+                                        <ul class="dropdown-menu" style="max-height: 300px; overflow-y: auto;">
+                                            {% if not selected_landlord_id %}
+                                            <li>
+                                                <a class="dropdown-item {% if not selected_landlord_id %}active bg-success text-white{% endif %}" 
+                                                href="{% url 'bills:monthly_detail' year=year month=month %}">
+                                                    <i class="fas fa-list me-2"></i> All Landlords
+                                                </a>
+                                            </li>
+                                            {% else %}
+                                            <li><hr class="dropdown-divider"></li>
+                                            {% for landlord in landlords %}
+                                                <li>
+                                                    <a class="dropdown-item {% if selected_landlord_id == landlord.LLordID %}active bg-success text-white{% endif %}" 
+                                                    href="{% url 'bills:monthly_detail_landlord' year=year month=month cc_id=landlord.LLordID %}">
+                                                        <i class="fas fa-user me-2"></i> {{ landlord.LName }}
+                                                    </a>
+                                                </li>
+                                            {% endfor %}
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                {% endwith %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No monthly data available</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== LANDLORD TABLE ===== -->
+        <div class="card mt-4 shadow-sm">
+            <div class="card-header"><h5 class="mb-0"><i class="fas fa-users me-2"></i>Top Landlords</h5></div>
+            <div class="card-body table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>#</th>
+                            <th>Landlord Name</th>
+                            <th>Total Debit</th>
+                            <th>Total Credit</th>
+                            <th>Bills</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for landlord in landlord_data %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <strong>{{ landlord.cc_ID__LName }}</strong>
+                                {% if landlord.cc_ID__FName %}
+                                    <br><small class="text-muted">{{ landlord.cc_ID__FName }}</small>
+                                {% endif %}
+                            </td>
+                            <td class="text-danger text-end">{{ landlord.total_debt|floatformat:2 }}</td>
+                            <td class="text-success text-end">{{ landlord.total_credit|floatformat:2 }}</td>
+                            <td><span class="badge bg-info ">{{ landlord.bill_count }}</span></td>
+                            <td>
+                                <a href="{% url 'bills:landlord_detail' landlord.cc_ID %}" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted">No landlord data available</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== RECENT BILLS TABLE ===== -->
+        {% if bills %}
+        <div class="card mt-4 shadow-sm">
+            <div class="card-header"><h5 class="mb-0"><i class="fas fa-file-invoice me-2"></i>Recent Bills</h5></div>
+            <div class="card-body table-responsive">
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Bill No</th>
+                            <th>Date</th>
+                            <th>Landlord</th>
+                            <th>Credit</th>
+                            <th>Debit</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bill in bills %}
+                        <tr>
+                            <td>{{ bill.bill_no }}</td>
+                            <td>{{ bill.bill_date|date:"d/m/Y" }}</td>
+                            <td>{{ bill.cc_ID.LName|default:"N/A" }}</td>
+                            <td class="text-success">{{ bill.credit_bill|floatformat:2 }}</td>
+                            <td class="text-danger">{{ bill.debt_bill|floatformat:2 }}</td>
+                            <td>
+                                <a href="{% url 'bills:bill_detail' bill.bill_no %}" class="btn btn-outline-info btn-sm">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+    {% else %}
+        <div class="alert alert-warning text-center mt-5">
+            <h4><i class="fas fa-exclamation-triangle"></i> No Data Found</h4>
+            <p class="mb-0">Please select filters to see data.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    'use strict';
+
+    // =============================================
+    // CHART MOUSE-OVER TOOLTIP
+    // =============================================
+    const chartContainer = document.querySelector('.chart-container');
+    const chartTooltip = document.getElementById('chartTooltip');
+    const chartImage = document.getElementById('monthlyChart');
+    
+    if (chartContainer && chartTooltip && chartImage) {
+        const totalCredit = chartContainer.dataset.totalCredit || '0';
+        const totalDebit = chartContainer.dataset.totalDebit || '0';
+        const netBalance = chartContainer.dataset.netBalance || '0';
+        const totalBills = chartContainer.dataset.totalBills || '0';
+        
+        function updateTooltip() {
+            chartTooltip.innerHTML = `
+                <div class="tooltip-label">📊 Total Credit</div>
+                <div class="tooltip-value credit">${totalCredit}</div>
+                <hr>
+                <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                    <span>📉 Debit: <span style="color: #ff6b6b;">${totalDebit}</span></span>
+                    <span>⚖️ Net: <span style="color: #f39c12;">${netBalance}</span></span>
+                </div>
+                <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 4px;">📄 ${totalBills} Bills</div>
+            `;
+        }
+        
+        updateTooltip();
+        
+        chartContainer.addEventListener('mouseenter', function() {
+            chartTooltip.style.opacity = '1';
+            chartTooltip.style.transform = 'translateY(0)';
+        });
+        
+        chartContainer.addEventListener('mouseleave', function() {
+            chartTooltip.style.opacity = '0';
+            chartTooltip.style.transform = 'translateY(-5px)';
+        });
+        
+        chartImage.addEventListener('click', function() {
+            alert(`📊 Monthly Bill Analysis Summary\n━━━━━━━━━━━━━━━━━━━━━━━━\n💰 Total Credit: ${totalCredit} Taka\n📉 Total Debit: ${totalDebit} Taka\n⚖️ Net Balance: ${netBalance} Taka\n📄 Total Bills: ${totalBills}`);
+        });
+    }
+
+    console.log('✅ Analysis page loaded successfully!');
+});
+</script>
+{% endblock extra_js %}

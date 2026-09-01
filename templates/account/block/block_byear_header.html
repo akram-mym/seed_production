@@ -1,0 +1,16 @@
+<div class="d-flex flex-wrap mb-3">
+
+    <a href="{% url 'account:block_list' %}"  class="btn btn-outline-primary me-2 mb-2"> + Block List </a>
+    <a href="{% url 'account:byear_list' %}" class="btn btn-outline-primary me-2 mb-2" >B Year List </a>
+    <a href="{% url 'account:employee_list' %}" class="btn btn-outline-primary me-2 mb-2" > Employee List</a>
+    
+    
+   
+    <button
+        type="button"
+        class="btn btn-outline-secondary mb-2"
+        onclick="window.print()">
+        🖨️ Print
+    </button>
+
+</div>

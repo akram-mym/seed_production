@@ -1,28 +1,652 @@
 {% extends "common_code/account_base.html" %}
-{% block title %}{{ form.instance.pk|yesno:"Edit Bill,Add Bill" }}{% endblock %}
+{% load static %}
+{% load math_filters %}
+
+{% block title %}Land Owner Bill - {{ request.user.username }}{% endblock %}
 
 {% block content %}
+<!-- Include header info -->
+  {% include "land/land_header.html" %}
+
 <div class="container mt-4">
-    <div class="card shadow">
-        <div class="card-header bg-primary text-white">
-            <h4 class="mb-0">{{ form.instance.pk|yesno:"Edit Bill,Add Bill" }}</h4>
+    <div class="card shadow-lg border-0">
+        <div class="card-header" style="background: linear-gradient(135deg, #05079a 0%, #1a3c6e 100%); color: white; padding: 20px 25px;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0 fw-bold">
+                        <i class="bi bi-file-earmark-text me-2"></i>
+                        Add Land Owner Bill
+                    </h3>
+                    <p class="mb-0 mt-1 opacity-75 small">
+                        <i class="bi bi-person me-1"></i>
+                        {% if landlord %}
+                            Land Owner: <strong>{{ landlord.LName }}</strong>
+                            {% if landlord.LLordID %}
+                                (ID: {{ landlord.LLordID }})
+                            {% endif %}
+                        {% else %}
+                            Select a land owner to continue
+                        {% endif %}
+                    </p>
+                </div>
+                <a href="{% url 'land:land_owner_bill_list' %}" class="btn btn-light btn-sm rounded-pill px-3">
+                    <i class="bi bi-arrow-left me-1"></i>
+                    Back to List
+                </a>
+            </div>
         </div>
-        <div class="card-body">
-            <form method="POST">
+        
+        <div class="card-body p-4">
+            <!-- Landlord Information Card - Auto populated -->
+            <div class="card mb-4 border-0 shadow-sm" id="landlordInfoCard" {% if not landlord %}style="display:none;"{% endif %}>
+                <div class="card-header bg-light">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-person-badge me-2"></i>
+                        Land Owner Information
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <span class="text-muted small">Name:</span>
+                            <br>
+                            <span class="fw-bold" id="displayLandlordName">
+                                {% if landlord %}{{ landlord.LName }}{% endif %}
+                            </span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted small">ID:</span>
+                            <br>
+                            <span class="fw-bold" id="displayLandlordId">
+                                {% if landlord %}{{ landlord.LLordID }}{% endif %}
+                            </span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted small">Category:</span>
+                            <br>
+                            <span class="badge bg-primary">
+                                {% if landlord %}{{ landlord.category.category_name }}{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="row mt-2" id="landlordExtraInfo">
+                        <div class="col-md-4">
+                            <span class="text-muted small">Mobile:</span>
+                            <br>
+                            <span class="fw-bold" id="displayMobile">
+                                {% if landlord and landlord.lMobile %}{{ landlord.LMobile }}{% else %}N/A{% endif %}
+                            </span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted small">Email:</span>
+                            <br>
+                            <span class="fw-bold" id="displayEmail">
+                                {% if landlord and landlord.email %}{{ landlord.email }}{% else %}N/A{% endif %}
+                            </span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted small">Address:</span>
+                            <br>
+                            <span class="fw-bold" id="displayAddress">
+                                {% if landlord and landlord.Address %}{{ landlord.Address }}{% else %}N/A{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Loading Spinner -->
+            <div id="loadingSpinner" style="display:none; text-align: center; padding: 20px;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2 text-muted">Loading landlord details...</p>
+            </div>
+            
+            <!-- Bill Form -->
+            <form method="post" id="billForm" novalidate>
                 {% csrf_token %}
-                {% for field in form %}
-                    <div class="mb-3">
-                        <label>{{ field.label }}</label>
-                        {{ field }}
-                        {% if field.errors %}
-                            <div class="text-danger">{{ field.errors }}</div>
+                
+                <!-- 3-Column Layout for Form Fields -->
+                <div class="row">
+                    <!-- Column 1: Landlord Selection -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.landlord.id_for_label }}">
+                            {{ form.landlord.label }}
+                            {% if form.landlord.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        {{ form.landlord }}
+                        <div id="landlordHelp" class="form-text small">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Auto-fills details and rate
+                        </div>
+                        {% if form.landlord.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.landlord.errors }}
+                            </div>
                         {% endif %}
                     </div>
-                {% endfor %}
-                <button type="submit" class="btn btn-success">Save</button>
-                <a href="{% url 'land:land_owner_bill_list' %}" class="btn btn-secondary">Cancel</a>
+                    
+                    <!-- Column 2: Bill Date -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.bill_date.id_for_label }}">
+                            {{ form.bill_date.label }}
+                            {% if form.bill_date.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        {{ form.bill_date }}
+                        {% if form.bill_date.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.bill_date.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Column 3: Business Year -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.byear.id_for_label }}">
+                            {{ form.byear.label }}
+                            {% if form.byear.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        {{ form.byear }}
+                        {% if form.byear.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.byear.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Second Row: 3 Columns -->
+                <div class="row">
+                    <!-- Column 1: Total Area -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.total_area_acres.id_for_label }}">
+                            {{ form.total_area_acres.label }}
+                            {% if form.total_area_acres.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background-color: #f8f9fa;">
+                                <i class="bi bi-aspect-ratio text-primary"></i>
+                            </span>
+                            {{ form.total_area_acres }}
+                        </div>
+                        {% if form.total_area_acres.help_text %}
+                            <div class="form-text small">{{ form.total_area_acres.help_text }}</div>
+                        {% endif %}
+                        {% if form.total_area_acres.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.total_area_acres.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Column 2: Per Decimal Rate -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.per_decimal_rate.id_for_label }}">
+                            {{ form.per_decimal_rate.label }}
+                            {% if form.per_decimal_rate.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background-color: #f8f9fa;">
+                                <i class="bi bi-currency-taka text-primary"></i>
+                            </span>
+                            {{ form.per_decimal_rate }}
+                            <button class="btn btn-outline-secondary" type="button" id="updateRateBtn" title="Update rate from landlord">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </button>
+                        </div>
+                        {% if form.per_decimal_rate.help_text %}
+                            <div class="form-text small">{{ form.per_decimal_rate.help_text }}</div>
+                        {% endif %}
+                        {% if form.per_decimal_rate.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.per_decimal_rate.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Column 3: Company -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.com_id.id_for_label }}">
+                            {{ form.com_id.label }}
+                            {% if form.com_id.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        {{ form.com_id }}
+                        {% if form.com_id.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.com_id.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Third Row: 3 Columns (Read-only fields) -->
+                <div class="row">
+                    <!-- Column 1: Total Bill Amount -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.total_bill_amount.id_for_label }}">
+                            {{ form.total_bill_amount.label }}
+                            {% if form.total_bill_amount.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background-color: #f8f9fa;">
+                                <i class="bi bi-calculator text-success"></i>
+                            </span>
+                            {{ form.total_bill_amount }}
+                        </div>
+                        {% if form.total_bill_amount.help_text %}
+                            <div class="form-text small">{{ form.total_bill_amount.help_text }}</div>
+                        {% endif %}
+                        {% if form.total_bill_amount.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.total_bill_amount.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Column 2: Paid Amount -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.paid_amount.id_for_label }}">
+                            {{ form.paid_amount.label }}
+                            {% if form.paid_amount.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background-color: #f8f9fa;">
+                                <i class="bi bi-cash-stack text-warning"></i>
+                            </span>
+                            {{ form.paid_amount }}
+                        </div>
+                        {% if form.paid_amount.help_text %}
+                            <div class="form-text small">{{ form.paid_amount.help_text }}</div>
+                        {% endif %}
+                        {% if form.paid_amount.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.paid_amount.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Column 3: Due Amount -->
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label fw-bold" for="{{ form.due_amount.id_for_label }}">
+                            {{ form.due_amount.label }}
+                            {% if form.due_amount.field.required %}
+                                <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background-color: #f8f9fa;">
+                                <i class="bi bi-exclamation-triangle text-danger"></i>
+                            </span>
+                            {{ form.due_amount }}
+                        </div>
+                        {% if form.due_amount.help_text %}
+                            <div class="form-text small">{{ form.due_amount.help_text }}</div>
+                        {% endif %}
+                        {% if form.due_amount.errors %}
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>
+                                {{ form.due_amount.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Form Actions -->
+                <div class="text-end mt-4 pt-3 border-top">
+                    <button type="submit" class="btn px-5 py-2" style="background: linear-gradient(135deg, #05079a 0%, #1a3c6e 100%); color: white; border: none; border-radius: 50px;">
+                        <i class="bi bi-save me-2"></i>
+                        Save Bill
+                    </button>
+                    <a href="{% url 'land:land_owner_bill_list' %}" class="btn btn-outline-secondary ms-2 px-4 py-2 rounded-pill">
+                        <i class="bi bi-x-circle me-2"></i>
+                        Cancel
+                    </a>
+                </div>
+                
             </form>
+        </div>
+        
+        <div class="card-footer bg-light border-top-0 py-3 px-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap">
+                <span class="text-muted small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Fields marked with <span class="text-danger">*</span> are required
+                </span>
+                <span class="text-muted small">
+                    <i class="bi bi-calculator me-1"></i>
+                    Total and Due are auto-calculated
+                </span>
+            </div>
         </div>
     </div>
 </div>
+
+<script>
+// ==================== MAIN AJAX FUNCTION ====================
+function fetchLandlordDetails(landlordId) {
+    if (!landlordId) {
+        // Hide landlord info if no selection
+        document.getElementById('landlordInfoCard').style.display = 'none';
+        return;
+    }
+    
+    // Show loading spinner
+    document.getElementById('loadingSpinner').style.display = 'block';
+    document.getElementById('landlordInfoCard').style.display = 'none';
+    
+    // AJAX request
+    fetch(`/land/ajax/get-landlord-details/${landlordId}/`)
+        .then(response => response.json())
+        .then(data => {
+            // Hide loading spinner
+            document.getElementById('loadingSpinner').style.display = 'none';
+            
+            if (data.success) {
+                // Update landlord info card
+                document.getElementById('landlordInfoCard').style.display = 'block';
+                document.getElementById('displayLandlordName').textContent = data.landlord_name;
+                document.getElementById('displayLandlordId').textContent = data.landlord_id;
+                document.getElementById('displayMobile').textContent = data.mobile || 'N/A';
+                document.getElementById('displayEmail').textContent = data.email || 'N/A';
+                document.getElementById('displayAddress').textContent = data.address || 'N/A';
+                
+                // Auto-fill form fields
+                if (data.per_decimal_rate > 0) {
+                    document.getElementById('id_per_decimal_rate').value = data.per_decimal_rate;
+                }
+                
+                if (data.total_area > 0) {
+                    document.getElementById('id_total_area_acres').value = data.total_area;
+                }
+                
+                // Auto-calculate bill
+                calculateBill();
+                
+                // Show success message
+                showNotification('Landlord details loaded successfully!', 'success');
+            } else {
+                showNotification('Error loading landlord details: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            document.getElementById('loadingSpinner').style.display = 'none';
+            console.error('Error:', error);
+            showNotification('Error loading landlord details. Please try again.', 'danger');
+        });
+}
+
+// ==================== CALCULATE BILL ====================
+function calculateBill() {
+    const totalAreaInput = document.getElementById('id_total_area_acres');
+    const perDecimalRateInput = document.getElementById('id_per_decimal_rate');
+    const paidAmountInput = document.getElementById('id_paid_amount');
+    const totalBillAmountInput = document.getElementById('id_total_bill_amount');
+    const dueAmountInput = document.getElementById('id_due_amount');
+    
+    const area = parseFloat(totalAreaInput.value) || 0;
+    const rate = parseFloat(perDecimalRateInput.value) || 0;
+    const paid = parseFloat(paidAmountInput.value) || 0;
+    
+    // Calculate total bill (area in acres * 100 decimals * rate)
+    const totalDecimal = area * 100;
+    const total = totalDecimal * rate;
+    
+    // Update total bill amount
+    if (totalBillAmountInput) {
+        totalBillAmountInput.value = total.toFixed(2);
+    }
+    
+    // Calculate due amount
+    const due = total - paid;
+    if (dueAmountInput) {
+        dueAmountInput.value = due >= 0 ? due.toFixed(2) : '0.00';
+        if (due < 0) {
+            dueAmountInput.style.color = 'red';
+            dueAmountInput.style.borderColor = 'red';
+        } else {
+            dueAmountInput.style.color = '';
+            dueAmountInput.style.borderColor = '';
+        }
+    }
+    
+    // Update paid amount validation
+    if (paid > total && paid > 0) {
+        paidAmountInput.style.borderColor = 'red';
+    } else {
+        paidAmountInput.style.borderColor = '';
+    }
+}
+
+// ==================== NOTIFICATION SYSTEM ====================
+function showNotification(message, type = 'success') {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.style.position = 'fixed';
+    alertDiv.style.top = '20px';
+    alertDiv.style.right = '20px';
+    alertDiv.style.zIndex = '9999';
+    alertDiv.style.borderRadius = '12px';
+    alertDiv.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+    alertDiv.style.maxWidth = '400px';
+    alertDiv.innerHTML = `
+        <div class="d-flex align-items-center">
+            <i class="bi ${type === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-danger'} me-2"></i>
+            ${message}
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        alertDiv.remove();
+    }, 5000);
+}
+
+// ==================== EVENT LISTENERS ====================
+document.addEventListener('DOMContentLoaded', function() {
+    // Get form elements
+    const totalAreaInput = document.getElementById('id_total_area_acres');
+    const perDecimalRateInput = document.getElementById('id_per_decimal_rate');
+    const paidAmountInput = document.getElementById('id_paid_amount');
+    const landlordSelect = document.getElementById('id_landlord');
+    const updateRateBtn = document.getElementById('updateRateBtn');
+    
+    // Set default bill date to today
+    const billDateInput = document.getElementById('id_bill_date');
+    if (billDateInput) {
+        const today = new Date().toISOString().split('T')[0];
+        if (!billDateInput.value) {
+            billDateInput.value = today;
+        }
+    }
+    
+    // Auto-select landlord if already selected
+    if (landlordSelect && landlordSelect.value) {
+        fetchLandlordDetails(landlordSelect.value);
+    }
+    
+    // Add event listeners for calculation
+    if (totalAreaInput) {
+        totalAreaInput.addEventListener('input', calculateBill);
+        totalAreaInput.addEventListener('change', calculateBill);
+    }
+    
+    if (perDecimalRateInput) {
+        perDecimalRateInput.addEventListener('input', calculateBill);
+        perDecimalRateInput.addEventListener('change', calculateBill);
+    }
+    
+    if (paidAmountInput) {
+        paidAmountInput.addEventListener('input', calculateBill);
+        paidAmountInput.addEventListener('change', calculateBill);
+    }
+    
+    // Update rate button
+    if (updateRateBtn && landlordSelect) {
+        updateRateBtn.addEventListener('click', function() {
+            if (landlordSelect.value) {
+                fetchLandlordDetails(landlordSelect.value);
+            } else {
+                showNotification('Please select a landlord first.', 'warning');
+            }
+        });
+    }
+    
+    // Initial calculation
+    calculateBill();
+    
+    // Form validation before submit
+    const form = document.getElementById('billForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const area = parseFloat(totalAreaInput.value) || 0;
+            const rate = parseFloat(perDecimalRateInput.value) || 0;
+            const paid = parseFloat(paidAmountInput.value) || 0;
+            const total = area * 100 * rate;
+            
+            if (!landlordSelect.value) {
+                e.preventDefault();
+                showNotification('Please select a land owner.', 'warning');
+                landlordSelect.focus();
+                return false;
+            }
+            
+            if (area <= 0) {
+                e.preventDefault();
+                showNotification('Please enter a valid area.', 'warning');
+                totalAreaInput.focus();
+                return false;
+            }
+            
+            if (rate <= 0) {
+                e.preventDefault();
+                showNotification('Please enter a valid rate.', 'warning');
+                perDecimalRateInput.focus();
+                return false;
+            }
+            
+            if (paid > total) {
+                e.preventDefault();
+                showNotification('Paid amount cannot be greater than total bill amount.', 'danger');
+                paidAmountInput.focus();
+                return false;
+            }
+            
+            return true;
+        });
+    }
+});
+
+// ==================== CSRF TOKEN SETUP ====================
+function getCSRFToken() {
+    const cookies = document.cookie.split(';');
+    for (let cookie of cookies) {
+        const [name, value] = cookie.trim().split('=');
+        if (name === 'csrftoken') {
+            return value;
+        }
+    }
+    return null;
+}
+</script>
+
+<style>
+    /* Custom styling for form */
+    .form-control:focus, .form-select:focus {
+        border-color: #05079a;
+        box-shadow: 0 0 0 0.2rem rgba(5, 7, 154, 0.15);
+    }
+    
+    .form-control[readonly] {
+        background-color: #f8f9fa;
+        cursor: not-allowed;
+    }
+    
+    .input-group-text {
+        background-color: #f8f9fa;
+        border: 1px solid #ced4da;
+    }
+    
+    .card {
+        border-radius: 16px;
+        overflow: hidden;
+    }
+    
+    .card-header {
+        border-bottom: none;
+    }
+    
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    
+    /* Loading spinner */
+    .spinner-border {
+        width: 3rem;
+        height: 3rem;
+    }
+    
+    /* Notification styling */
+    .alert {
+        border: none;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .card-header .d-flex {
+            flex-direction: column;
+            text-align: center;
+            gap: 10px;
+        }
+        
+        .card-header .btn {
+            width: 100%;
+        }
+        
+        .text-end {
+            text-align: center !important;
+        }
+        
+        .text-end .btn {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .text-end .btn:last-child {
+            margin-bottom: 0;
+        }
+    }
+</style>
+
 {% endblock %}

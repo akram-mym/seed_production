@@ -12,7 +12,7 @@ def landlord_list(request):
     
     
     # Logic to retrieve and display landlords
-    landlords = Landlord.objects.filter(com_id=profile.com_id,category_id=2).order_by('LName')
+    landlords = Landlord.objects.filter(com_id=profile.com_id,catagory_id=1).order_by('LName')
     context = {
         'profile': profile,
         'landlords': landlords,
@@ -330,7 +330,7 @@ def landmeasure_print(request, pk):
 
 from django.shortcuts import get_object_or_404, render, redirect
 from .models import LandOwnerPayment, Landmeasure
-from .forms import  LandmeasureForm
+from .forms import  LandOwnerBillForm, LandmeasureForm
 from django.db.models import Sum
 
 from django.contrib.auth.decorators import login_required
@@ -391,7 +391,7 @@ def plot_to_plot(request):
     # 🔹 User block অনুযায়ী landlord list
     landlords = Landlord.objects.filter(
         com_id=company,
-        category_id=2,
+        catagory_id=1,
         b_id=bid   # আপনার view-এ 'b_id' না, db field 'blockid'
     )
 
@@ -430,7 +430,7 @@ def search_landlord_land(request):
     landlords = Landlord.objects.filter(
         com_id=company,
         b_id=blockid,          # ✅ CharField filter
-        category_id=2
+        catagory_id=1
     ).order_by('LName')
 
     # 🔹 Landmeasure list
@@ -462,14 +462,16 @@ def search_landlord_land_bill(request):
     user_profile = request.user.profile
     company = user_profile.com_id
     blockid = str(user_profile.blockid.b_id)  # 🔹 make sure string
-    perdecimal_rate = (user_profile.per_decimal or 0)
+    perdecimal_rate = float(user_profile.blockid.PerDecimal or 0)
     landlord_id = request.GET.get('landlord')
+
+
 
     # 🔹 Landlord dropdown list
     landlords = Landlord.objects.filter(
         com_id=company,
         b_id=blockid,          # ✅ CharField filter
-        category_id=2
+        catagory_id=1
     ).order_by('LName')
 
     # 🔹 Landmeasure list
@@ -538,9 +540,12 @@ from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from account.models import Byear
 from .models import Landmeasure, LandOwnerPayment
+from account.models import BlockName
 
 def landmeasure_create(request):
-    per_decimal_rate = request.user.profile.per_decimal or 0
+   
+    per_decimal_rate = request.user.profile.blockid.PerDecimal or 0
+    
 
     if request.method == 'POST':
         form = LandmeasureForm(request.POST, user=request.user)
@@ -683,7 +688,7 @@ def land_owner_bill_list(request):
     landlords = Landlord.objects.filter(
         com_id=company,
         b_id=blockid,
-        category_id=2
+        catagory_id=1
     ).order_by('LName')
 
     # Bills
@@ -733,20 +738,38 @@ def land_owner_bill_form(request, pk=None):
 
     return render(request, 'land/land_owner_bill/form.html', {'form': form})
 # add bill for landmeasure
+from django.db.models import Sum
+
 @login_required
 def add_landmeasure_bill(request, pk):
     profile = request.user.profile
     company = profile.com_id
-    blockid = profile.blockid.b_id
+    blockid = profile.blockid
 
     landlord = get_object_or_404(
         Landlord,
         LLordID=pk,
         com_id=company
     )
+    
+    # Get total land area from Landmeasure model
+    total_land_area = Landmeasure.objects.filter(
+        landlord=landlord
+    ).aggregate(
+        total=Sum('area_acres')
+    )['total'] or 0
+    
+    # Or if you want to filter by business year
+    byear = Byear.objects.filter(current_status='ON').first()
+    total_land_area_by_year = Landmeasure.objects.filter(
+        landlord=landlord,
+        byear=byear
+    ).aggregate(
+        total=Sum('area_acres')
+    )['total'] or 0
 
     if request.method == 'POST':
-        form = LandOwnerBillForm(request.POST, user=request.user)
+        form = LandOwnerBillForm(request.POST, user=request.user, landlord_id=pk)
         if form.is_valid():
             bill = form.save(commit=False)
             bill.landlord = landlord
@@ -757,14 +780,96 @@ def add_landmeasure_bill(request, pk):
             messages.success(request, "Bill added successfully!")
             return redirect('land:land_owner_bill_list')
     else:
-        form = LandOwnerBillForm(user=request.user)
+        form = LandOwnerBillForm(
+            user=request.user, 
+            landlord_id=pk,
+            initial={
+                'total_area_acres': total_land_area,
+            }
+        )
 
+    context = {
+        'form': form,
+        'landlord': landlord,
+        'profile': profile,
+        'total_land_area': total_land_area,
+    }
     return render(
         request,
         'land/land_owner_bill/add_bill_form.html',
-        {'form': form, 'landlord': landlord}
+        context
     )
+ 
+@login_required
+def land_owner_bill_add(request):
+    """নতুন বিল যোগ করার জন্য"""
+    profile = request.user.profile
+    company = profile.com_id
+    
+    if request.method == 'POST':
+        form = LandOwnerBillForm(request.POST, user=request.user)
+        if form.is_valid():
+            bill = form.save(commit=False)
+            bill.com_id = company
+            bill.save()
+            messages.success(request, 'বিল সফলভাবে তৈরি করা হয়েছে!')
+            return redirect('land:land_owner_bill_list')
+    else:
+        form = LandOwnerBillForm(user=request.user)
+    
+    context = {
+        'form': form,
+        'title': 'Add Land Owner Bill',
+    }
+    return render(request, 'land/land_owner_bill/form.html', context)
+    
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
 
+@login_required
+def get_landlord_details(request, landlord_id):
+    """
+    AJAX endpoint to get landlord details for auto-filling form
+    """
+    try:
+        profile = request.user.profile
+        company = profile.com_id
+        blockid = profile.blockid
+        
+        landlord = get_object_or_404(
+            Landlord,
+            LLordID=landlord_id,
+            com_id=company,
+            b_id=blockid.b_id
+        )
+        
+        # Get total land area from Landmeasure model
+        total_land_area = Landmeasure.objects.filter(landlord=landlord).aggregate(
+            total=Sum('area_acres'))['total'] or 0
+        
+        # Get default rate from landlord or block
+        per_decimal_rate = blockid.PerDecimal or 0
+        
+        
+        data = {
+            'success': True,
+            'landlord_name': landlord.LName,
+            'landlord_id': landlord.LLordID,
+            'mobile': landlord.LMobile or '',
+            # 'email': landlord.email or '',
+            'address': landlord.Address or '',
+            'per_decimal_rate': float(per_decimal_rate),
+            'total_area': float(total_land_area or 0),
+        }
+        return JsonResponse(data)
+        
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=400)   
+    
+    
 # la
 
 

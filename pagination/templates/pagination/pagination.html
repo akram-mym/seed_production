@@ -1,0 +1,344 @@
+{% load pagination_tags %}
+
+{% if page_obj.paginator.count %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3 mb-4">
+
+
+    <!-- ================================================= -->
+    <!-- Record Information -->
+    <!-- ================================================= -->
+
+    <div class="text-muted small">
+
+        Showing
+
+        <strong>
+            {{ page_obj.start_index }}
+        </strong>
+
+        -
+
+        <strong>
+            {{ page_obj.end_index }}
+        </strong>
+
+        of
+
+        <strong>
+            {{ page_obj.paginator.count }}
+        </strong>
+
+        records
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- Rows Per Page -->
+    <!-- ================================================= -->
+
+    <div class="d-flex align-items-center gap-2">
+
+        <label class="small text-muted text-nowrap mb-0">
+            Rows per page:
+        </label>
+
+        <select
+            class="form-select form-select-sm"
+            style="width: 90px;"
+            onchange="changeRowsPerPage(this.value)"
+        >
+
+            {% for size in rows_per_page %}
+
+                <option
+                    value="{{ size }}"
+                    {% if size == per_page %}
+                        selected
+                    {% endif %}
+                >
+                    {{ size }}
+                </option>
+
+            {% endfor %}
+
+        </select>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- Pagination -->
+    <!-- ================================================= -->
+
+    {% if page_obj.paginator.num_pages > 1 %}
+
+    <nav aria-label="Pagination">
+
+        <ul class="pagination pagination-sm mb-0">
+
+
+            <!-- ========================= -->
+            <!-- First -->
+            <!-- ========================= -->
+
+            {% if page_obj.number > 1 %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                        href="{% pagination_url page=1 %}"
+                    >
+                        First
+                    </a>
+
+                </li>
+
+            {% else %}
+
+                <li class="page-item disabled">
+
+                    <span class="page-link">
+                        First
+                    </span>
+
+                </li>
+
+            {% endif %}
+
+
+            <!-- ========================= -->
+            <!-- Previous -->
+            <!-- ========================= -->
+
+            {% if page_obj.has_previous %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                        href="{% pagination_url page=page_obj.previous_page_number %}"
+                        aria-label="Previous"
+                    >
+                        &laquo;
+                    </a>
+
+                </li>
+
+            {% else %}
+
+                <li class="page-item disabled">
+
+                    <span class="page-link">
+                        &laquo;
+                    </span>
+
+                </li>
+
+            {% endif %}
+
+
+            <!-- ========================= -->
+            <!-- Page Numbers -->
+            <!-- ========================= -->
+
+            {% for num in page_obj.paginator.page_range %}
+
+                {% if num == page_obj.number %}
+
+                    <li class="page-item active">
+
+                        <span class="page-link">
+                            {{ num }}
+                        </span>
+
+                    </li>
+
+
+                {% elif num == 1 or num == page_obj.paginator.num_pages %}
+
+                    <li class="page-item">
+
+                        <a
+                            class="page-link"
+                            href="{% pagination_url page=num %}"
+                        >
+                            {{ num }}
+                        </a>
+
+                    </li>
+
+
+                {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+
+                    <li class="page-item">
+
+                        <a
+                            class="page-link"
+                            href="{% pagination_url page=num %}"
+                        >
+                            {{ num }}
+                        </a>
+
+                    </li>
+
+                {% endif %}
+
+            {% endfor %}
+
+
+            <!-- ========================= -->
+            <!-- Next -->
+            <!-- ========================= -->
+
+            {% if page_obj.has_next %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                        href="{% pagination_url page=page_obj.next_page_number %}"
+                        aria-label="Next"
+                    >
+                        &raquo;
+                    </a>
+
+                </li>
+
+            {% else %}
+
+                <li class="page-item disabled">
+
+                    <span class="page-link">
+                        &raquo;
+                    </span>
+
+                </li>
+
+            {% endif %}
+
+
+            <!-- ========================= -->
+            <!-- Last -->
+            <!-- ========================= -->
+
+            {% if page_obj.number < page_obj.paginator.num_pages %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                        href="{% pagination_url page=page_obj.paginator.num_pages %}"
+                    >
+                        Last
+                    </a>
+
+                </li>
+
+            {% else %}
+
+                <li class="page-item disabled">
+
+                    <span class="page-link">
+                        Last
+                    </span>
+
+                </li>
+
+            {% endif %}
+
+        </ul>
+
+    </nav>
+
+    {% endif %}
+
+
+    <!-- ================================================= -->
+    <!-- Go To Page -->
+    <!-- ================================================= -->
+
+    <form
+        method="get"
+        class="d-flex align-items-center gap-2"
+    >
+
+        <label class="small text-muted text-nowrap mb-0">
+            Go to:
+        </label>
+
+        <input
+            type="number"
+            name="page"
+            min="1"
+            max="{{ page_obj.paginator.num_pages }}"
+            value="{{ page_obj.number }}"
+            class="form-control form-control-sm"
+            style="width: 80px;"
+        >
+
+
+        <!-- Preserve all GET parameters -->
+        {% for key, value in request.GET.items %}
+
+            {% if key != 'page' %}
+
+                <input
+                    type="hidden"
+                    name="{{ key }}"
+                    value="{{ value }}"
+                >
+
+            {% endif %}
+
+        {% endfor %}
+
+
+        <button
+            type="submit"
+            class="btn btn-sm btn-primary"
+        >
+            Go
+        </button>
+
+    </form>
+
+</div>
+
+{% endif %}
+
+
+<script>
+
+function changeRowsPerPage(value) {
+
+    const url = new URL(
+        window.location.href
+    );
+
+    // Change per page
+    url.searchParams.set(
+        'per_page',
+        value
+    );
+
+    // Reset to page 1
+    url.searchParams.set(
+        'page',
+        '1'
+    );
+
+    // Preserve:
+    // search
+    // block
+    // category
+    // status
+    // sort
+
+    window.location.href =
+        url.toString();
+}
+
+</script>

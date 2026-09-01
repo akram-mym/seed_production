@@ -2,147 +2,772 @@
 {% load humanize %}
 
 {% block content %}
-<div class="container mt-4">
 
-    <!-- Header -->
+<div class="container mt-4 mb-5">
+
+    <!-- ============================================================= -->
+    <!-- HEADER -->
+    <!-- ============================================================= -->
+
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">
-            Delivery Invoice #{{ delivery.delivery_invoice_no }}
-        </h4>
 
         <div>
-            <a href="{% url 'account:com_product_delivery_list' %}" 
-               class="btn btn-secondary btn-sm">
-                ← Back
-            </a>
+            <h4 class="mb-1">
+                <i class="bi bi-receipt"></i>
+                Delivery Invoice
+            </h4>
 
-            <a href="{% url 'account:com_product_delivery_update' delivery.id %}" 
-               class="btn btn-warning btn-sm">
-                Edit
-            </a>
-            <a href="?pdf=1" 
-                class="btn btn-outline-secondary btn-sm">
-                PDF
-            </a>
-
-            <button onclick="window.print()" 
-                    class="btn btn-primary btn-sm">
-                Print
-            </button>
+            <div class="text-muted small">
+                Invoice No:
+                <strong>
+                    {{ delivery.delivery_invoice_no }}
+                </strong>
+            </div>
         </div>
+
+
+        <div class="invoice-actions">
+
+            <!-- Back -->
+            <a href="{% url 'account:com_product_delivery_list' %}"
+               class="btn btn-secondary btn-sm">
+
+                <i class="bi bi-arrow-left"></i>
+                Back
+
+            </a>          
+
+
+            <!-- PDF -->
+            <a href="?pdf=1"
+               class="btn btn-danger btn-sm"
+               target="_blank">
+
+                <i class="bi bi-file-earmark-pdf"></i>
+                PDF
+
+            </a>
+
+
+            <!-- Print -->
+            <button type="button"
+                    onclick="window.print()"
+                    class="btn btn-primary btn-sm">
+
+                <i class="bi bi-printer"></i>
+                Print
+
+            </button>
+
+        </div>
+
     </div>
 
-    <!-- Card -->
-    <div class="card shadow-sm border-0">
-        <div class="card-body">
 
-            <!-- Delivery Info -->
-            <div class="row mb-4">
-                <div class="col-md-6">
-                    <h6 class="text-muted">Delivery Information</h6>
-                    <hr>
-                    <p><strong>Invoice No:</strong> {{ delivery.delivery_invoice_no }}</p>
-                    <p><strong>Delivery Date:</strong> {{ delivery.delivery_date|date:"Y-m-d" }}</p>
-                    <p><strong>Created At:</strong> {{ delivery.created_at|date:"Y-m-d H:i" }}</p>
-                </div>
+    <!-- ============================================================= -->
+    <!-- INVOICE INFORMATION -->
+    <!-- ============================================================= -->
 
-                <div class="col-md-6">
-                    <h6 class="text-muted">Deliver Information</h6>
-                    <hr>
-                    <p>
-                        <strong>Name:</strong> {{ delivery.landlord.LName }}
-                    </p>
-                    <p>
-                        <strong>ID:</strong> {{ delivery.landlord.LLordID }}
-                    </p>
-                </div>
-            </div>
+    <div class="card shadow-sm border-0 mb-4">
 
-            <!-- Product Details -->
-            <h6 class="text-muted">Product Details</h6>
-            <hr>
+        <div class="card-header bg-primary text-white">
 
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Product Code</th>
-                            <th>Product Name</th>
-                            <th class="text-end">Quantity</th>
-                            <th class="text-end">Rate</th>
-                            <th class="text-end">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>{{ delivery.subhead.sub_code }}</td>
-                            <td>{{ delivery.subhead.sub_name }}</td>
-                            <td class="text-end">{{ delivery.quantity|floatformat:2 }}</td>
-                            <td class="text-end">{{ delivery.rate_product|floatformat:2 }}</td>
-                            <td class="text-end fw-bold">
-                                {{ delivery.amount|floatformat:2 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <h5 class="mb-0">
 
-            <!-- Summary -->
-            <div class="row mt-4">
-                <div class="col-md-6 offset-md-6">
-                    <table class="table">
-                        <tr>
-                            <th class="text-end">Total Quantity:</th>
-                            <td class="text-end">
-                                {{ delivery.quantity|floatformat:2 }}
-                            </td>
-                        </tr>
-                        <tr>
-                            <th class="text-end">Rate:</th>
-                            <td class="text-end">
-                                {{ delivery.rate_product|floatformat:2 }}
-                            </td>
-                        </tr>
-                        <tr class="table-info">
-                            <th class="text-end fs-5">Total Amount:</th>
-                            <td class="text-end fs-5 fw-bold">
-                                {{ delivery.amount|floatformat:2 }}
-                            </td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
+                <i class="bi bi-info-circle"></i>
+                Invoice Information
 
-            <!-- Notes (Optional) -->
-            {% if delivery.remarks %}
-            <div class="mt-4">
-                <h6 class="text-muted">Remarks</h6>
-                <hr>
-                <p>{{ delivery.remarks }}</p>
-            </div>
-            {% endif %}
+            </h5>
 
         </div>
+
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+
+                <!-- Invoice No -->
+                <div class="col-md-3">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Invoice No
+                        </div>
+
+                        <div class="info-value">
+                            {{ delivery.delivery_invoice_no }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Delivery Date -->
+                <div class="col-md-3">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Delivery Date
+                        </div>
+
+                        <div class="info-value">
+
+                            {% if delivery.delivery_date %}
+                                {{ delivery.delivery_date|date:"Y-m-d" }}
+                            {% else %}
+                                -
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Business Year -->
+                <div class="col-md-3">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Business Year
+                        </div>
+
+                        <div class="info-value">
+
+                            {% if delivery.byear %}
+                                {{ delivery.byear }}
+                            {% else %}
+                                -
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Landlord ID -->
+                <div class="col-md-3">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Landlord ID
+                        </div>
+
+                        <div class="info-value">
+
+                            {% if delivery.landlord %}
+                                {{ delivery.landlord.LLordID|default:"-" }}
+                            {% else %}
+                                -
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Landlord -->
+                <div class="col-md-6">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Deliver For
+                        </div>
+
+                        <div class="info-value">
+
+                            {% if delivery.landlord %}
+
+                                <i class="bi bi-person"></i>
+
+                                {{ delivery.landlord.LName }}
+
+                                {% if delivery.landlord.LLordID %}
+
+                                    <span class="text-muted">
+                                        ({{ delivery.landlord.LLordID }})
+                                    </span>
+
+                                {% endif %}
+
+                            {% else %}
+
+                                -
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Remarks -->
+                <div class="col-md-6">
+
+                    <div class="info-box">
+
+                        <div class="info-label">
+                            Remarks
+                        </div>
+
+                        <div class="info-value">
+
+                            {% if delivery.remarks %}
+                                {{ delivery.remarks }}
+                            {% else %}
+                                -
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ============================================================= -->
+    <!-- PRODUCT DETAILS -->
+    <!-- ============================================================= -->
+
+    <div class="card shadow-sm border-0 mb-4">
+
+        <div class="card-header bg-dark text-white">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <h5 class="mb-0">
+
+                    <i class="bi bi-box-seam"></i>
+                    Product Details
+
+                </h5>
+
+
+                <span class="badge bg-light text-dark">
+
+                    {{ deliveries|length }}
+                    Item{{ deliveries|length|pluralize }}
+
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-bordered table-hover align-middle mb-0">
+
+                    <thead class="table-secondary">
+
+                        <tr>
+
+                            <th class="text-center"
+                                style="width: 60px;">
+                                #
+                            </th>
+
+                            <th>
+                                Product Code
+                            </th>
+
+                            <th>
+                                Product Name
+                            </th>
+
+                            <th class="text-end">
+                                Quantity
+                            </th>
+
+                            <th class="text-end">
+                                Rate
+                            </th>
+
+                            <th class="text-end">
+                                Amount
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for item in deliveries %}
+
+                        <tr>
+
+                            <!-- Serial -->
+                            <td class="text-center">
+
+                                {{ forloop.counter }}
+
+                            </td>
+
+
+                            <!-- Product Code -->
+                            <td>
+
+                                {% if item.subhead %}
+
+                                    <span class="badge bg-light text-dark border">
+
+                                        {{ item.subhead.sub_code }}
+
+                                    </span>
+
+                                {% else %}
+
+                                    -
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <!-- Product Name -->
+                            <td>
+
+                                {% if item.subhead %}
+
+                                    <strong>
+                                        {{ item.subhead.sub_name }}
+                                    </strong>
+
+                                {% else %}
+
+                                    -
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <!-- Quantity -->
+                            <td class="text-end">
+
+                                {{ item.quantity|floatformat:2|intcomma }}
+
+                            </td>
+
+
+                            <!-- Rate -->
+                            <td class="text-end">
+
+                                {{ item.rate_product|floatformat:2|intcomma }}
+
+                            </td>
+
+
+                            <!-- Amount -->
+                            <td class="text-end fw-bold">
+
+                                {{ item.amount|floatformat:2|intcomma }}
+
+                            </td>
+
+                        </tr>
+
+
+                        {% empty %}
+
+                        <tr>
+
+                            <td colspan="6"
+                                class="text-center text-muted py-5">
+
+                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+
+                                No product found for this invoice.
+
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+
+                    <!-- ================================================= -->
+                    <!-- GRAND TOTAL -->
+                    <!-- ================================================= -->
+
+                    <tfoot>
+
+                        <tr class="table-primary">
+
+                            <th colspan="3"
+                                class="text-end">
+
+                                GRAND TOTAL
+
+                            </th>
+
+
+                            <th class="text-end">
+
+                                {{ total_quantity|floatformat:2|intcomma }}
+
+                            </th>
+
+
+                            <th></th>
+
+
+                            <th class="text-end">
+
+                                {{ total_amount|floatformat:2|intcomma }}
+
+                            </th>
+
+                        </tr>
+
+                    </tfoot>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ============================================================= -->
+    <!-- INVOICE SUMMARY -->
+    <!-- ============================================================= -->
+
+    <div class="row justify-content-end mb-4">
+
+        <div class="col-md-5 col-lg-4">
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-header bg-light">
+
+                    <h6 class="mb-0">
+
+                        <i class="bi bi-calculator"></i>
+                        Invoice Summary
+
+                    </h6>
+
+                </div>
+
+
+                <div class="card-body p-0">
+
+                    <table class="table table-borderless mb-0">
+
+
+                        <!-- Total Items -->
+                        <tr>
+
+                            <th>
+                                Total Items
+                            </th>
+
+                            <td class="text-end">
+
+                                {{ deliveries|length }}
+
+                            </td>
+
+                        </tr>
+
+
+                        <!-- Total Quantity -->
+                        <tr>
+
+                            <th>
+                                Total Quantity
+                            </th>
+
+                            <td class="text-end">
+
+                                {{ total_quantity|floatformat:2|intcomma }}
+
+                            </td>
+
+                        </tr>
+
+
+                        <!-- Total Amount -->
+                        <tr class="table-primary">
+
+                            <th class="fs-5">
+
+                                Total Amount
+
+                            </th>
+
+                            <td class="text-end fs-5 fw-bold">
+
+                                {{ total_amount|floatformat:2|intcomma }}
+
+                            </td>
+
+                        </tr>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ============================================================= -->
+    <!-- REMARKS -->
+    <!-- ============================================================= -->
+
+    {% if delivery.remarks %}
+
+    <div class="card shadow-sm border-0 mb-5">
+
+        <div class="card-header bg-light">
+
+            <h6 class="mb-0">
+
+                <i class="bi bi-chat-left-text"></i>
+                Remarks
+
+            </h6>
+
+        </div>
+
+        <div class="card-body">
+
+            {{ delivery.remarks }}
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- ============================================================= -->
+    <!-- SIGNATURE -->
+    <!-- ============================================================= -->
+
+    <div class="row mt-5 pt-4 signature-section">
+
+        <div class="col-md-4 text-center">
+
+            <div class="signature-line"></div>
+
+            <div class="mt-2">
+                Prepared By
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4 text-center">
+
+            <div class="signature-line"></div>
+
+            <div class="mt-2">
+                Checked By
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4 text-center">
+
+            <div class="signature-line"></div>
+
+            <div class="mt-2">
+                Authorized Signature
+            </div>
+
+        </div>
+
     </div>
 
 </div>
 
-<!-- Print Styling -->
+
+<!-- ================================================================ -->
+<!-- STYLE -->
+<!-- ================================================================ -->
+
 <style>
+
+.info-box {
+
+    background: #f8f9fa;
+
+    border: 1px solid #e2e6ea;
+
+    border-radius: 8px;
+
+    padding: 14px 16px;
+
+    height: 100%;
+
+}
+
+
+.info-label {
+
+    font-size: 12px;
+
+    color: #6c757d;
+
+    text-transform: uppercase;
+
+    letter-spacing: .4px;
+
+    margin-bottom: 5px;
+
+}
+
+
+.info-value {
+
+    font-size: 15px;
+
+    font-weight: 600;
+
+    color: #212529;
+
+}
+
+
+.table th {
+
+    white-space: nowrap;
+
+}
+
+
+.signature-line {
+
+    width: 75%;
+
+    margin: 0 auto;
+
+    border-top: 1px solid #333;
+
+}
+
+
+/* ================================================================ */
+/* PRINT */
+/* ================================================================ */
+
 @media print {
-    .btn, .d-flex {
+
+    .invoice-actions,
+    .btn,
+    nav,
+    .navbar,
+    .sidebar,
+    header {
+
         display: none !important;
+
     }
+
 
     body {
-        background: #fff;
+
+        background: #fff !important;
+
+        font-size: 12px;
+
     }
 
-    .card {
-        border: none;
-        box-shadow: none;
+
+    .container-fluid {
+
+        width: 100% !important;
+
+        max-width: 100% !important;
+
+        margin: 0 !important;
+
+        padding: 0 !important;
+
     }
+
+
+    .card {
+
+        border: 1px solid #ddd !important;
+
+        box-shadow: none !important;
+
+        page-break-inside: avoid;
+
+    }
+
+
+    .card-header {
+
+        -webkit-print-color-adjust: exact;
+
+        print-color-adjust: exact;
+
+    }
+
+
+    .table {
+
+        width: 100% !important;
+
+    }
+
+
+    .info-box {
+
+        background: #fff !important;
+
+        border: 1px solid #ddd !important;
+
+    }
+
+
+    .signature-section {
+
+        page-break-inside: avoid;
+
+    }
+
 }
+
 </style>
+
 
 {% endblock %}

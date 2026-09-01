@@ -2,61 +2,115 @@
 {% load humanize %}
 {% load number_to_words %}
 
-{% block title %}Financial Command Center{% endblock %}
+{% block title %}Seed Business Co. — Financial Command Center{% endblock %}
 
 {% block extra_css %}
 <style>
     :root {
-        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-        --success-gradient: linear-gradient(135deg, #4ade80 0%, #06b6d4 100%);
-        --warning-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-        --danger-gradient: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-        --info-gradient: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%);
+        --seed-green: #4CAF50;
+        --seed-dark-green: #2E7D32;
+        --seed-gold: #FFB300;
+        --seed-soft-gold: #FFC107;
+        --seed-earth: #5D4037;
+        --seed-dark-earth: #3E2723;
+        --seed-cream: #FFF8E1;
+        --seed-dew: #81D4FA;
+        --primary-gradient: linear-gradient(135deg, #2E7D32 0%, #4CAF50 50%, #66BB6A 100%);
+        --secondary-gradient: linear-gradient(135deg, #FFB300 0%, #FFC107 50%, #FFD54F 100%);
+        --success-gradient: linear-gradient(135deg, #43A047 0%, #66BB6A 50%, #81C784 100%);
+        --warning-gradient: linear-gradient(135deg, #FFB300 0%, #FFC107 50%, #FFD54F 100%);
+        --danger-gradient: linear-gradient(135deg, #E53935 0%, #EF5350 50%, #EF9A9A 100%);
+        --info-gradient: linear-gradient(135deg, #29B6F6 0%, #4FC3F7 50%, #81D4FA 100%);
+        --morning-gradient: linear-gradient(135deg, #FFF8E1 0%, #FFE0B2 30%, #FFCC80 60%, #FFB300 100%);
     }
     
     body {
-        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        background: linear-gradient(180deg, #FFF8E1 0%, #F5F5F5 50%, #E8F5E9 100%);
         min-height: 100vh;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Georgia', serif;
+        position: relative;
+    }
+    
+    /* Morning sun decorative element */
+    body::before {
+        content: '☀️';
+        position: fixed;
+        top: -50px;
+        right: -50px;
+        font-size: 300px;
+        opacity: 0.03;
+        transform: rotate(-15deg);
+        pointer-events: none;
+        animation: gentleFloat 60s ease-in-out infinite;
+    }
+    
+    @keyframes gentleFloat {
+        0%, 100% { transform: rotate(-15deg) translate(0, 0); }
+        50% { transform: rotate(-5deg) translate(-30px, 30px); }
     }
     
     .glass-panel {
-        background: rgba(255, 255, 255, 0.9);
+        background: rgba(255, 255, 255, 0.92);
         backdrop-filter: blur(20px);
         border-radius: 24px;
-        border: 1px solid rgba(255, 255, 255, 0.3);
+        border: 1px solid rgba(255, 255, 255, 0.4);
         box-shadow: 
-            0 4px 6px -1px rgba(0, 0, 0, 0.05),
-            0 10px 15px -3px rgba(0, 0, 0, 0.05),
-            inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+            0 4px 6px -1px rgba(0, 0, 0, 0.03),
+            0 10px 15px -3px rgba(0, 0, 0, 0.03),
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.3);
         transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         overflow: hidden;
+        position: relative;
+    }
+    
+    .glass-panel::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+        pointer-events: none;
     }
     
     .glass-panel:hover {
-        transform: translateY(-8px) scale(1.02);
+        transform: translateY(-8px) scale(1.01);
         box-shadow: 
-            0 20px 25px -5px rgba(0, 0, 0, 0.08),
+            0 20px 25px -5px rgba(0, 0, 0, 0.06),
             0 10px 10px -5px rgba(0, 0, 0, 0.02),
-            inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+        border-color: rgba(76, 175, 80, 0.2);
     }
     
     .hero-gradient {
-        background: var(--primary-gradient);
+        background: linear-gradient(135deg, #1B5E20 0%, #2E7D32 30%, #43A047 60%, #66BB6A 100%);
         color: white;
         position: relative;
         overflow: hidden;
     }
     
     .hero-gradient::before {
+        content: '🌱';
+        position: absolute;
+        bottom: -20px;
+        right: 20px;
+        font-size: 200px;
+        opacity: 0.08;
+        transform: rotate(15deg);
+    }
+    
+    .hero-gradient::after {
         content: '';
         position: absolute;
         top: 0;
         left: 0;
         right: 0;
         bottom: 0;
-        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        background: 
+            radial-gradient(circle at 20% 30%, rgba(255, 235, 59, 0.15) 0%, transparent 50%),
+            radial-gradient(circle at 80% 70%, rgba(255, 193, 7, 0.1) 0%, transparent 50%);
+        pointer-events: none;
     }
     
     .stat-card {
@@ -74,6 +128,7 @@
         background: var(--primary-gradient);
         opacity: 0;
         transition: opacity 0.3s ease;
+        border-radius: 4px 0 0 4px;
     }
     
     .stat-card:hover::after {
@@ -100,7 +155,7 @@
         right: 0;
         bottom: 0;
         background: inherit;
-        opacity: 0.2;
+        opacity: 0.15;
     }
     
     .stat-value {
@@ -108,10 +163,11 @@
         font-weight: 800;
         line-height: 1;
         margin: 1rem 0;
-        background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
+        background: linear-gradient(135deg, #1B5E20 0%, #2E7D32 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
+        font-family: 'Georgia', serif;
     }
     
     .stat-label {
@@ -120,6 +176,7 @@
         font-weight: 600;
         letter-spacing: 0.3px;
         text-transform: uppercase;
+        font-family: 'Inter', sans-serif;
     }
     
     .trend-indicator {
@@ -130,11 +187,12 @@
         font-size: 0.85rem;
         font-weight: 600;
         margin-top: 0.5rem;
+        font-family: 'Inter', sans-serif;
     }
     
     .trend-positive {
-        background: rgba(34, 197, 94, 0.1);
-        color: #16a34a;
+        background: rgba(46, 125, 50, 0.1);
+        color: #2E7D32;
     }
     
     .trend-negative {
@@ -150,7 +208,7 @@
     .financial-health-bar {
         height: 8px;
         border-radius: 4px;
-        background: #e2e8f0;
+        background: rgba(255, 255, 255, 0.2);
         overflow: hidden;
         position: relative;
     }
@@ -159,6 +217,7 @@
         height: 100%;
         border-radius: 4px;
         transition: width 1s ease;
+        background: linear-gradient(90deg, #4CAF50, #81C784);
     }
     
     .progress-animation {
@@ -179,7 +238,7 @@
         width: 100%;
         height: 40px;
         margin-top: 1rem;
-        opacity: 0.7;
+        opacity: 0.6;
     }
     
     .quick-action {
@@ -189,12 +248,25 @@
         transition: all 0.3s ease;
         cursor: pointer;
         background: rgba(255, 255, 255, 0.8);
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .quick-action::before {
+        content: '🌱';
+        position: absolute;
+        right: -10px;
+        bottom: -10px;
+        font-size: 40px;
+        opacity: 0.05;
+        transform: rotate(-15deg);
     }
     
     .quick-action:hover {
-        border-color: #3b82f6;
+        border-color: #4CAF50;
         background: white;
         transform: translateY(-4px);
+        box-shadow: 0 8px 20px rgba(46, 125, 50, 0.1);
     }
     
     .dashboard-section {
@@ -206,14 +278,17 @@
         justify-content: space-between;
         align-items: center;
         margin-bottom: 2rem;
+        flex-wrap: wrap;
+        gap: 1rem;
     }
     
     .section-title {
         font-size: 1.5rem;
         font-weight: 700;
-        color: #1e293b;
+        color: #1B5E20;
         position: relative;
         display: inline-block;
+        font-family: 'Georgia', serif;
     }
     
     .section-title::after {
@@ -234,11 +309,13 @@
         background: white;
         border-left: 4px solid transparent;
         transition: all 0.2s ease;
+        border-left-color: #4CAF50;
     }
     
     .recent-item:hover {
         transform: translateX(8px);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        background: #F1F8E9;
     }
     
     .avatar {
@@ -257,7 +334,7 @@
         width: 12px;
         height: 12px;
         border-radius: 50%;
-        background: #10b981;
+        background: #4CAF50;
         position: absolute;
         top: 12px;
         right: 12px;
@@ -265,9 +342,9 @@
     }
     
     @keyframes pulse {
-        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
     }
     
     .refresh-btn {
@@ -275,22 +352,13 @@
         overflow: hidden;
     }
     
-    .refresh-btn::after {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 5px;
-        height: 5px;
-        background: rgba(255, 255, 255, 0.5);
-        opacity: 0;
-        border-radius: 100%;
-        transform: scale(1, 1) translate(-50%);
-        transform-origin: 50% 50%;
+    .refresh-btn:hover {
+        transform: scale(1.02);
+        background: rgba(255, 255, 255, 0.95);
     }
     
-    .refresh-btn:focus:not(:active)::after {
-        animation: ripple 1s ease-out;
+    .refresh-btn:active {
+        transform: scale(0.95);
     }
     
     @keyframes ripple {
@@ -310,7 +378,6 @@
         gap: 1.5rem;
     }
     
-    /* Custom scrollbar */
     .scrollable-container {
         max-height: 400px;
         overflow-y: auto;
@@ -327,8 +394,49 @@
     }
     
     .scrollable-container::-webkit-scrollbar-thumb {
-        background: var(--primary-gradient);
+        background: linear-gradient(135deg, #2E7D32, #4CAF50);
         border-radius: 3px;
+    }
+    
+    .seed-badge {
+        background: linear-gradient(135deg, #FFF8E1, #FFE0B2);
+        color: #5D4037;
+        padding: 0.5rem 1.2rem;
+        border-radius: 30px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        border: 1px solid rgba(93, 64, 55, 0.1);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .seed-badge .icon {
+        font-size: 1.1rem;
+    }
+    
+    .growth-indicator {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        background: rgba(46, 125, 50, 0.05);
+    }
+    
+    /* Responsive improvements */
+    @media (max-width: 768px) {
+        .stat-value {
+            font-size: 2rem;
+        }
+        
+        .section-title {
+            font-size: 1.25rem;
+        }
+        
+        .hero-gradient h1 {
+            font-size: 1.8rem;
+        }
     }
 </style>
 {% endblock %}
@@ -341,11 +449,17 @@
         <div class="p-5 position-relative">
             <div class="row align-items-center">
                 <div class="col-lg-8">
-                    <h1 class="display-6 fw-bold mb-3">
-                        Financial Command Center
-                    </h1>
-                    <p class="lead mb-4 opacity-90">
-                        Welcome back, 
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span style="font-size: 2.5rem;">🌱</span>
+                        <h1 class="display-6 fw-bold mb-0">
+                           Seed Business Co.
+                        </h1>
+                        <span class="seed-badge bg-white bg-opacity-20 text-white border-0">
+                            <span class="icon">☀️</span> Financial Command Center
+                        </span>
+                    </div>
+                    <p class="lead mb-4 opacity-90" style="font-size: 1.1rem;">
+                        Good morning, 
                         <strong>
                             {% if user.get_full_name %}
                                 {{ user.get_full_name }}
@@ -353,11 +467,11 @@
                                 {{ user.username }}
                             {% endif %}
                         </strong>! 
-                        Here's your complete financial overview for {% now "F j, Y" %}
+                        Your financial seeds are growing. Here's today's harvest report for {% now "F j, Y" %}
                     </p>
-                    <div class="d-flex gap-3 align-items-center">
+                    <div class="d-flex gap-3 align-items-center flex-wrap">
                         <button class="btn btn-light btn-lg px-4 refresh-btn" 
-                                onclick="refreshDashboard()">
+                                onclick="refreshDashboard()" style="border-radius: 30px;">
                             <i class="fas fa-sync-alt me-2"></i>
                             Refresh Dashboard
                         </button>
@@ -365,56 +479,34 @@
                             <i class="fas fa-clock me-2"></i>
                             <span id="live-clock">{% now "g:i A" %}</span>
                         </div>
+                        <div class="text-white-80">
+                            <i class="fas fa-seedling me-2"></i>
+                            <span id="season-status">Spring Planting Season</span>
+                        </div>
                     </div>
                 </div>
                 <div class="col-lg-4 text-lg-end mt-4 mt-lg-0">
-                    <div class="bg-white bg-opacity-20 p-4 rounded-3 d-inline-block">
-                        {% comment %} <div class="text-white-80 small mb-2">Overall Financial Health</div>
-                        <div class="d-flex align-items-center">
-                                <div class="me-3">
-                                    {% with net_position=total_SBC_bill_due|add:total_CG_bill_due %}
-                                    <div class="display-5 fw-bold">
-                                        Tk.{{ net_position|floatformat:2 }}                                      
-
-                                        {% if net_position > 0 %}
-                                            <span class="text-success fs-7">(Receivable)</span>
-                                        {% elif net_position < 0 %}
-                                            <span class="text-danger fs-7">(Payable)</span>
-                                        {% endif %}
-                                    </div>
-                                    {% endwith %}
-                                </div>
-                                
-
-                                <div class="me-3">
-                                    {% with net_position=total_CG_bill_due %}
-                                    <div class="display-5 fw-bold">
-                                        Tk.{{ net_position|floatformat:2 }}                                      
-
-                                        {% if net_position < 0 %}
-                                            <span class="text-success fs-7">(Receivable)</span>
-                                        {% elif net_position > 0 %}
-                                            <span class="text-danger fs-7">(Payable)</span>
-                                        {% endif %}
-                                    </div>
-                                    {% endwith %}
-                                </div> {% endcomment %}
-
-                                <div>
-                                    <div class="financial-health-bar" style="width: 150px;">
-                                        {% with net_position=total_SBC_bill_due|add:total_CG_bill_due %}
-                                            {% if net_position > 0 %}
-                                                <div class="health-fill bg-success progress-animation" style="width: 75%"></div>
-                                                <span class="ms-2 text-white fs-7">Healthy</span>
-                                            {% else %}
-                                                <div class="health-fill bg-warning progress-animation" style="width: 40%"></div>
-                                                <span class="ms-2 text-white fs-7">Needs Attention</span>
-                                            {% endif %}
-                                        {% endwith %}
-                                    </div>
+                    <div class="bg-white bg-opacity-15 p-4 rounded-4 d-inline-block backdrop-blur-sm" style="backdrop-filter: blur(10px);">
+                        <div class="text-white-80 small mb-2">🌿 Overall Financial Health</div>
+                        <div class="d-flex align-items-center justify-content-lg-end">
+                            <div class="me-3 text-start">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fs-4">🌱</span>
+                                    <span class="text-white fw-bold">Healthy</span>
                                 </div>
                             </div>
-
+                            <div>
+                                <div class="financial-health-bar" style="width: 150px;">
+                                    {% with net_position=total_SBC_bill_due|add:total_CG_bill_due %}
+                                        {% if net_position >= 0 %}
+                                            <div class="health-fill" style="width: 85%; background: linear-gradient(90deg, #4CAF50, #81C784);"></div>
+                                        {% else %}
+                                            <div class="health-fill" style="width: 45%; background: linear-gradient(90deg, #FFB300, #FFD54F);"></div>
+                                        {% endif %}
+                                    {% endwith %}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -427,9 +519,12 @@
             <h2 class="section-title">
                 <i class="fas fa-chart-line me-3"></i>Key Financial Metrics
             </h2>
-            <div class="d-flex gap-2">
-                <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3">
-                    <i class="fas fa-calendar me-1"></i>{% now "F Y" %}
+            <div class="d-flex gap-2 flex-wrap">
+                <span class="seed-badge">
+                    <span class="icon">📅</span> {% now "F Y" %}
+                </span>
+                <span class="seed-badge">
+                    <span class="icon">🌾</span> Harvest Season
                 </span>
             </div>
         </div>
@@ -440,17 +535,17 @@
                 <div class="stat-icon-wrapper" style="background: var(--primary-gradient);">
                     <i class="fas fa-wallet fa-2x text-white"></i>
                 </div>
-                <div class="stat-label">Total Budget</div>
+                <div class="stat-label">🌱 Total Budget</div>
                 <div class="stat-value">
                     Tk.{{ total_budget|floatformat:2|intcomma }}
                 </div>
                 <div class="trend-indicator trend-positive">
-                    <i class="fas fa-arrow-up me-1"></i>12.5% from last month
+                    <i class="fas fa-arrow-up me-1"></i>12.5% growth this season
                 </div>
                 <div class="sparkline">
                     <svg viewBox="0 0 100 20">
                         <path d="M0,15 L20,8 L40,12 L60,5 L80,10 L100,3" 
-                              stroke="#667eea" 
+                              stroke="#4CAF50" 
                               stroke-width="2" 
                               fill="none" 
                               stroke-linecap="round"/>
@@ -463,15 +558,15 @@
                 <div class="stat-icon-wrapper" style="background: var(--success-gradient);">
                     <i class="fas fa-building fa-2x text-white"></i>
                 </div>
-                <div class="stat-label">Total Companies</div>
+                <div class="stat-label">🏢 Total Companies</div>
                 <div class="stat-value">{{ total_company|intcomma }}</div>
                 <div class="trend-indicator trend-positive">
-                    <i class="fas fa-plus me-1"></i>{{ total_company|add:"5"|floatformat:"0" }} active
+                    <i class="fas fa-plus me-1"></i>{{ total_company|add:"5"|floatformat:"0" }} active partners
                 </div>
                 <div class="sparkline">
                     <svg viewBox="0 0 100 20">
                         <path d="M0,10 L25,15 L50,8 L75,12 L100,5" 
-                              stroke="#10b981" 
+                              stroke="#43A047" 
                               stroke-width="2" 
                               fill="none" 
                               stroke-linecap="round"/>
@@ -481,18 +576,18 @@
 
             <!-- Total Employees -->
             <div class="glass-panel stat-card">
-                <div class="stat-icon-wrapper" style="background: var(--warning-gradient);">
+                <div class="stat-icon-wrapper" style="background: var(--secondary-gradient);">
                     <i class="fas fa-users fa-2x text-white"></i>
                 </div>
-                <div class="stat-label">Total Employees</div>
+                <div class="stat-label">👨‍🌾 Total Employees</div>
                 <div class="stat-value">{{ total_employee|intcomma }}</div>
                 <div class="trend-indicator trend-neutral">
-                    <i class="fas fa-chart-bar me-1"></i>Stable growth
+                    <i class="fas fa-chart-bar me-1"></i>Stable workforce
                 </div>
                 <div class="sparkline">
                     <svg viewBox="0 0 100 20">
                         <path d="M0,12 L30,5 L60,15 L90,8 L100,12" 
-                              stroke="#f59e0b" 
+                              stroke="#FFB300" 
                               stroke-width="2" 
                               fill="none" 
                               stroke-linecap="round"/>
@@ -509,11 +604,14 @@
                 <i class="fas fa-file-invoice-dollar me-3"></i>CG Bill Analytics
             </h2>
             <div>
-                <span class="badge bg-info bg-opacity-10 text-info py-2 px-3">
+                <span class="seed-badge">
+                    <span class="icon">
+                        {% if total_CG_bill_due > 0 %}⚠️{% else %}✅{% endif %}
+                    </span>
                     {% if total_CG_bill_due > 0 %}
-                    <i class="fas fa-exclamation-circle me-1"></i>Attention Required
+                        Attention Required
                     {% else %}
-                    <i class="fas fa-check-circle me-1"></i>All Clear
+                        All Clear
                     {% endif %}
                 </span>
             </div>
@@ -526,13 +624,13 @@
                     <div class="stat-icon-wrapper" style="background: var(--danger-gradient);">
                         <i class="fas fa-credit-card fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">CG Debit Bill</div>
-                    <div class="stat-value">
+                    <div class="stat-label">📊 CG Debit Bill</div>
+                    <div class="stat-value" style="background: linear-gradient(135deg, #C62828, #E53935); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
                         Tk.{{ total_CG_bill_debt|floatformat:2|intcomma }}
                     </div>
                     <div class="trend-indicator {% if total_CG_bill_debt > 10000 %}trend-negative{% else %}trend-neutral{% endif %}">
                         <i class="fas fa-{% if total_CG_bill_debt > 10000 %}arrow-up{% else %}chart-line{% endif %} me-1"></i>
-                        {% if total_CG_bill_debt > 10000 %}High{% else %}Managed{% endif %}
+                        {% if total_CG_bill_debt > 10000 %}High priority{% else %}Managed{% endif %}
                     </div>
                 </div>
             </div>
@@ -543,7 +641,7 @@
                     <div class="stat-icon-wrapper" style="background: var(--success-gradient);">
                         <i class="fas fa-hand-holding-usd fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">CG Credit Bill</div>
+                    <div class="stat-label">💰 CG Credit Bill</div>
                     <div class="stat-value">
                         Tk.{{ total_CG_bill_credit|floatformat:2|intcomma }}
                     </div>
@@ -561,8 +659,9 @@
                         {% if total_CG_bill_due > 0 %}var(--warning-gradient){% else %}var(--info-gradient){% endif %};">
                         <i class="fas fa-balance-scale fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">CG Due Bill</div>
-                    <div class="stat-value {% if total_CG_bill_due > 0 %}text-warning{% else %}text-success{% endif %}">
+                    <div class="stat-label">⚖️ CG Due Bill</div>
+                    <div class="stat-value {% if total_CG_bill_due > 0 %}text-warning{% else %}text-success{% endif %}" 
+                         style="{% if total_CG_bill_due > 0 %}background: linear-gradient(135deg, #E65100, #FF8F00); -webkit-background-clip: text; -webkit-text-fill-color: transparent;{% endif %}">
                         Tk.{{ total_CG_bill_due|floatformat:2|intcomma }}
                     </div>
                     <div class="trend-indicator {% if total_CG_bill_due > 0 %}trend-negative{% else %}trend-positive{% endif %}">
@@ -581,13 +680,15 @@
                 <i class="fas fa-file-contract me-3"></i>SBC Bill Analytics
             </h2>
             <div>
-                <span class="badge 
-                    {% if total_SBC_bill_due > 0 %}bg-warning{% else %}bg-success{% endif %} 
-                    bg-opacity-10 
-                    {% if total_SBC_bill_due > 0 %}text-warning{% else %}text-success{% endif %} 
-                    py-2 px-3">
-                    <i class="fas fa-{% if total_SBC_bill_due > 0 %}clock{% else %}check{% endif %} me-1"></i>
-                    {% if total_SBC_bill_due > 0 %}Pending{% else %}Completed{% endif %}
+                <span class="seed-badge">
+                    <span class="icon">
+                        {% if total_SBC_bill_due > 0 %}⏳{% else %}✅{% endif %}
+                    </span>
+                    {% if total_SBC_bill_due > 0 %}
+                        Pending Settlement
+                    {% else %}
+                        Completed
+                    {% endif %}
                 </span>
             </div>
         </div>
@@ -599,7 +700,7 @@
                     <div class="stat-icon-wrapper" style="background: var(--secondary-gradient);">
                         <i class="fas fa-file-invoice fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">SBC Debit Bill</div>
+                    <div class="stat-label">📋 SBC Debit Bill</div>
                     <div class="stat-value">
                         Tk.{{ total_SBC_bill_debt|floatformat:2|intcomma }}
                     </div>
@@ -617,7 +718,7 @@
                     <div class="stat-icon-wrapper" style="background: var(--info-gradient);">
                         <i class="fas fa-money-check-alt fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">SBC Credit Bill</div>
+                    <div class="stat-label">💳 SBC Credit Bill</div>
                     <div class="stat-value">
                         Tk.{{ total_SBC_bill_credit|floatformat:2|intcomma }}
                     </div>
@@ -635,9 +736,10 @@
                         {% if total_SBC_bill_due > 0 %}var(--warning-gradient){% else %}var(--success-gradient){% endif %};">
                         <i class="fas fa-calendar-check fa-2x text-white"></i>
                     </div>
-                    <div class="stat-label">SBC Due Bill</div>
+                    <div class="stat-label">📅 SBC Due Bill</div>
                     <div class="stat-value 
-                        {% if total_SBC_bill_due > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {% if total_SBC_bill_due > 0 %}text-danger{% else %}text-success{% endif %}"
+                        style="{% if total_SBC_bill_due > 0 %}background: linear-gradient(135deg, #C62828, #E53935); -webkit-background-clip: text; -webkit-text-fill-color: transparent;{% endif %}">
                         Tk.{{ total_SBC_bill_due|floatformat:2|intcomma }}
                     </div>
                     <div class="trend-indicator 
@@ -656,8 +758,8 @@
         <div class="col-lg-8">
             <div class="glass-panel">
                 <div class="p-4 border-bottom">
-                    <h5 class="fw-bold mb-0">
-                        <i class="fas fa-chart-line me-2"></i>Financial Growth Trend
+                    <h5 class="fw-bold mb-0" style="color: #1B5E20;">
+                        <i class="fas fa-chart-line me-2"></i>📈 Financial Growth Trend
                     </h5>
                 </div>
                 <div class="chart-container">
@@ -670,8 +772,8 @@
         <div class="col-lg-4">
             <div class="glass-panel h-100">
                 <div class="p-4 border-bottom">
-                    <h5 class="fw-bold mb-0">
-                        <i class="fas fa-bolt me-2"></i>Quick Actions
+                    <h5 class="fw-bold mb-0" style="color: #1B5E20;">
+                        <i class="fas fa-bolt me-2"></i>⚡ Quick Actions
                     </h5>
                 </div>
                 <div class="p-4">
@@ -683,7 +785,7 @@
                                 </div>
                                 <div>
                                     <div class="fw-bold">My Profile</div>
-                                    <small class="text-muted">Update personal information</small>
+                                    <small class="text-muted">🌱 Update personal information</small>
                                 </div>
                             </div>
                         </a>
@@ -695,7 +797,7 @@
                                 </div>
                                 <div>
                                     <div class="fw-bold">Financial Reports</div>
-                                    <small class="text-muted">Generate detailed reports</small>
+                                    <small class="text-muted">📊 Generate detailed reports</small>
                                 </div>
                             </div>
                         </a>
@@ -707,7 +809,7 @@
                                 </div>
                                 <div>
                                     <div class="fw-bold">Settings</div>
-                                    <small class="text-muted">Configure dashboard</small>
+                                    <small class="text-muted">⚙️ Configure dashboard</small>
                                 </div>
                             </div>
                         </a>
@@ -719,29 +821,29 @@
                                 </div>
                                 <div>
                                     <div class="fw-bold">Logout</div>
-                                    <small class="text-muted">Sign out securely</small>
+                                    <small class="text-muted">🌅 Sign out securely</small>
                                 </div>
                             </div>
                         </a>
                     </div>
                     
                     <!-- Recent Companies -->
-                    <h6 class="fw-bold mb-3">
-                        <i class="fas fa-building me-2"></i>Recent Companies
+                    <h6 class="fw-bold mb-3" style="color: #1B5E20;">
+                        <i class="fas fa-building me-2"></i>🏢 Recent Companies
                     </h6>
                     <div class="scrollable-container">
                         {% for company in recent_companies|slice:":5" %}
-                        <div class="recent-item mb-2" style="border-left-color: #667eea;">
+                        <div class="recent-item mb-2">
                             <div class="d-flex justify-content-between align-items-center">
-                                <div class="fw-bold">{{ company.cname|truncatechars:25 }}</div>
+                                <div class="fw-bold" style="color: #1B5E20;">{{ company.cname|truncatechars:25 }}</div>
                                 <small class="text-muted">{{ company.created_at|date:"M d" }}</small>
                             </div>
-                            <small class="text-muted">{{ company.description|truncatechars:40|default:"No description" }}</small>
+                            <small class="text-muted">{{ company.description|truncatechars:40|default:"🌱 New partnership" }}</small>
                         </div>
                         {% empty %}
                         <div class="text-center py-3 text-muted">
-                            <i class="fas fa-building fa-2x mb-2"></i>
-                            <p>No companies yet</p>
+                            <i class="fas fa-building fa-2x mb-2" style="color: #4CAF50;"></i>
+                            <p>🌱 No companies yet — start planting!</p>
                         </div>
                         {% endfor %}
                     </div>
@@ -751,12 +853,16 @@
     </div>
     
     <!-- Footer -->
-    <div class="text-center mt-5 pt-4 border-top">
-        <p class="text-muted">
-            <i class="fas fa-shield-alt me-2"></i>
-            Financial Command Center v2.0 · 
+    <div class="text-center mt-5 pt-4 border-top" style="border-color: rgba(76, 175, 80, 0.1) !important;">
+        <p class="text-muted" style="font-size: 0.9rem;">
+            <i class="fas fa-seedling me-2" style="color: #4CAF50;"></i>
+            Seed Business Co. — Financial Command Center v2.0 · 
             <span id="page-load-time"></span> · 
-            {% now "Y" %}
+            <span id="footer-year">{% now "Y" %}</span>
+            <br>
+            <span style="font-size: 0.8rem; opacity: 0.7;">
+                🌅 Growth Begins at Dawn · Made with ☀️
+            </span>
         </p>
     </div>
     
@@ -787,12 +893,40 @@ document.addEventListener('DOMContentLoaded', function() {
     setInterval(updateLiveClock, 1000);
     updateLiveClock();
     
+    // Season Status
+    function updateSeason() {
+        const now = new Date();
+        const month = now.getMonth();
+        let season = '';
+        let emoji = '';
+        
+        if (month >= 2 && month <= 4) {
+            season = 'Spring Planting Season';
+            emoji = '🌱';
+        } else if (month >= 5 && month <= 7) {
+            season = 'Summer Growing Season';
+            emoji = '🌿';
+        } else if (month >= 8 && month <= 10) {
+            season = 'Fall Harvest Season';
+            emoji = '🌾';
+        } else {
+            season = 'Winter Planning Season';
+            emoji = '❄️';
+        }
+        
+        const seasonElement = document.getElementById('season-status');
+        if (seasonElement) {
+            seasonElement.textContent = emoji + ' ' + season;
+        }
+    }
+    updateSeason();
+    
     // Page Load Time
     window.addEventListener('load', function() {
         const loadTime = performance.now() - startTime;
         const loadTimeElement = document.getElementById('page-load-time');
         if (loadTimeElement) {
-            loadTimeElement.textContent = `Loaded in ${loadTime.toFixed(0)}ms`;
+            loadTimeElement.textContent = `🌱 Loaded in ${loadTime.toFixed(0)}ms`;
         }
     });
     
@@ -806,42 +940,42 @@ document.addEventListener('DOMContentLoaded', function() {
                 labels: {{ monthly_data.labels|safe }},
                 datasets: [
                     {
-                        label: 'Companies',
+                        label: '🌱 Companies',
                         data: {{ monthly_data.companies_data|safe }},
-                        borderColor: '#667eea',
-                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderColor: '#4CAF50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
                         borderWidth: 3,
                         tension: 0.4,
                         fill: true,
-                        pointBackgroundColor: '#667eea',
+                        pointBackgroundColor: '#4CAF50',
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2,
                         pointRadius: 6,
                         pointHoverRadius: 8
                     },
                     {
-                        label: 'Employees',
+                        label: '👨‍🌾 Employees',
                         data: {{ monthly_data.employees_data|safe }},
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderColor: '#FFB300',
+                        backgroundColor: 'rgba(255, 179, 0, 0.1)',
                         borderWidth: 3,
                         tension: 0.4,
                         fill: true,
-                        pointBackgroundColor: '#10b981',
+                        pointBackgroundColor: '#FFB300',
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2,
                         pointRadius: 6,
                         pointHoverRadius: 8
                     },
                     {
-                        label: 'Budget ($)',
+                        label: '💰 Budget (Tk)',
                         data: {{ monthly_data.budget_data|safe }},
-                        borderColor: '#f59e0b',
-                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        borderColor: '#2E7D32',
+                        backgroundColor: 'rgba(46, 125, 50, 0.1)',
                         borderWidth: 3,
                         tension: 0.4,
                         fill: true,
-                        pointBackgroundColor: '#f59e0b',
+                        pointBackgroundColor: '#2E7D32',
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2,
                         pointRadius: 6,
@@ -858,7 +992,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         labels: {
                             font: {
                                 size: 12,
-                                family: "'Inter', sans-serif"
+                                family: "'Inter', 'Georgia', sans-serif"
                             },
                             padding: 20,
                             usePointStyle: true
@@ -867,9 +1001,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         mode: 'index',
                         intersect: false,
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        backgroundColor: 'rgba(27, 94, 32, 0.9)',
                         padding: 12,
-                        cornerRadius: 8
+                        cornerRadius: 8,
+                        titleFont: {
+                            family: "'Georgia', serif"
+                        },
+                        bodyFont: {
+                            family: "'Inter', sans-serif"
+                        }
                     }
                 },
                 scales: {
@@ -893,7 +1033,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             }
                         },
                         grid: {
-                            borderDash: [5, 5]
+                            borderDash: [5, 5],
+                            color: 'rgba(0,0,0,0.05)'
                         }
                     },
                     y1: {
@@ -905,7 +1046,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 family: "'Inter', sans-serif"
                             },
                             callback: function(value) {
-                                return '$' + value.toLocaleString();
+                                return 'Tk.' + value.toLocaleString();
                             }
                         },
                         grid: {
@@ -954,10 +1095,9 @@ function refreshDashboard() {
     const btn = document.querySelector('.refresh-btn');
     const originalHTML = btn.innerHTML;
     
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Refreshing...';
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>🌱 Refreshing...';
     btn.disabled = true;
     
-    // Simulate API call
     setTimeout(() => {
         location.reload();
     }, 1500);
@@ -975,10 +1115,121 @@ document.addEventListener('keydown', function(e) {
     // Focus search on /
     if (e.key === '/' && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
-        // Focus search input if exists
         const searchInput = document.querySelector('input[type="search"]');
         if (searchInput) searchInput.focus();
     }
+    // Escape to blur
+    if (e.key === 'Escape') {
+        const active = document.activeElement;
+        if (active) active.blur();
+    }
 });
 </script>
+// static/js/session.js অথবা dashboard.html-এর শেষে
+
+(function() {
+    'use strict';
+    
+    // ============================================================
+    // Ping Session - Keep session alive
+    // ============================================================
+    
+    let pingInterval = null;
+    const PING_INTERVAL = 30000; // 30 seconds
+    
+    function pingSession() {
+        console.log('🔄 Pinging session...');
+        
+        fetch('/account/ping-session/', {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            credentials: 'same-origin',
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.status === 'success') {
+                console.log('✅ Session extended:', data.expiry, 'seconds remaining');
+                
+                // Update timer display if exists
+                const timerDisplay = document.getElementById('timerDisplay');
+                if (timerDisplay) {
+                    const minutes = Math.floor(data.expiry / 60);
+                    const seconds = data.expiry % 60;
+                    timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                }
+            } else {
+                console.warn('⚠️ Session ping failed:', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('❌ Session ping error:', error);
+        });
+    }
+    
+    // ============================================================
+    // Start/Stop Ping on User Activity
+    // ============================================================
+    
+    function startPing() {
+        if (pingInterval) {
+            clearInterval(pingInterval);
+        }
+        pingInterval = setInterval(pingSession, PING_INTERVAL);
+        console.log('✅ Session ping started');
+    }
+    
+    function stopPing() {
+        if (pingInterval) {
+            clearInterval(pingInterval);
+            pingInterval = null;
+            console.log('⏹️ Session ping stopped');
+        }
+    }
+    
+    // ============================================================
+    // Reset Timer on User Activity
+    // ============================================================
+    
+    function resetSessionTimer() {
+        // Ping immediately on activity
+        pingSession();
+        
+        // Restart interval
+        startPing();
+    }
+    
+    // ============================================================
+    // Event Listeners
+    // ============================================================
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        // Start ping on page load
+        startPing();
+        
+        // Reset timer on user activity
+        const activityEvents = ['click', 'keydown', 'scroll', 'mousemove', 'touchstart'];
+        activityEvents.forEach(event => {
+            document.addEventListener(event, resetSessionTimer);
+        });
+        
+        // Stop ping on page unload
+        window.addEventListener('beforeunload', stopPing);
+        
+        // Load permissions
+        if (typeof loadPermission === 'function') {
+            loadPermission();
+        } else {
+            console.warn('⚠️ loadPermission function not defined');
+        }
+    });
+    
+})();
 {% endblock %}

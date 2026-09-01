@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
                 ('RouterNo', models.CharField(blank=True, max_length=50, null=True)),
                 ('AcTitle', models.CharField(max_length=100)),
                 ('AcNo', models.CharField(max_length=50)),
-                ('LLid', models.ForeignKey(limit_choices_to={'category': 3}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
+                ('LLid', models.ForeignKey(limit_choices_to={'catagory': 4}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
             ],
             options={
                 'verbose_name': 'CG Bank',
@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
                 ('image', models.ImageField(upload_to=seed_growers.models.cg_bill_image_upload_to)),
                 ('sms_status', models.CharField(default='No', max_length=20, null=True)),
                 ('byear', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='account.byear')),
-                ('cc_ID', models.ForeignKey(limit_choices_to={'category': 3}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
+                ('cc_ID', models.ForeignKey(limit_choices_to={'catagory': 4}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
                 ('com_id', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='account.company')),
                 ('entryperson', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='account.employee_info')),
             ],
@@ -64,7 +64,7 @@ class Migration(migrations.Migration):
                 ('remarks', models.TextField(blank=True, null=True)),
                 ('byear', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='account.byear')),
                 ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='account.employee_info')),
-                ('person', models.ForeignKey(limit_choices_to={'category': 3}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
+                ('person', models.ForeignKey(limit_choices_to={'catagory': 4}, on_delete=django.db.models.deletion.CASCADE, to='account.landlord', verbose_name='Landlord (Category 3)')),
             ],
             options={
                 'verbose_name': 'Seed Production',

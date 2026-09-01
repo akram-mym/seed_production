@@ -198,8 +198,8 @@ class CompanyDeliveryInvoiceForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         
-        # Filter persons with category_id = 3
-        self.fields['person'].queryset = Landlord.objects.filter(category_id=3)
+        # Filter persons with catagory_id = 3
+        self.fields['person'].queryset = Landlord.objects.filter(catagory_id=4)
         
         # Add required field indicators
         for field_name in ['person', 'invoice_no', 'invoice_date']:
@@ -252,9 +252,9 @@ class CompanyDeliveryInvoiceForm(forms.ModelForm):
         person = self.cleaned_data.get('person')
         
         if person:
-            # Ensure person belongs to category 3
-            if person.category_id != 3:
-                raise forms.ValidationError("Selected person must belong to category 3.")
+            # Ensure person belongs to catagory 3
+            if person.catagory_id != 4:
+                raise forms.ValidationError("Selected person must belong to catagory 4.")
         
         return person
     
@@ -676,7 +676,7 @@ class CompanyDeliveryInvoiceForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['person'].queryset = Landlord.objects.filter(category_id=3)
+        self.fields['person'].queryset = Landlord.objects.filter(catagory_id=4)
 
     def clean_invoice_date(self):
         invoice_date = self.cleaned_data.get('invoice_date')

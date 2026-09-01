@@ -27,29 +27,27 @@ from account.models import Company, UserProfile, Employee_Info
 from django.shortcuts import render
 
 from account.models import Employee_Info,UserProfile
-def dashboard(request):
-    # Aggregate myapp data
-    # total_budget = Budget.objects.count()  # Uncomment if needed
-    total_company = Company.objects.count()
-    total_employee = Employee_Info.objects.count()
+# def dashboard(request):
+#     # Aggregate myapp data
+#     # total_budget = Budget.objects.count()  # Uncomment if needed
+#     total_company = Company.objects.count()
+#     total_employee = Employee_Info.objects.count()
 
-    # Get user profile if authenticated
-    user_profile = None
-    if request.user.is_authenticated:
-        try:
-            user_profile = UserProfile.objects.get(user=request.user)
-        except UserProfile.DoesNotExist:
-            user_profile = None
+#     # Get user profile if authenticated
+#     user_profile = None
+#     if request.user.is_authenticated:
+#         try:
+#             user_profile = UserProfile.objects.get(user=request.user)
+#         except UserProfile.DoesNotExist:
+#             user_profile = None
 
-    context = {
-        # 'total_budget': total_budget,
-        'total_company': total_company,
-        'total_employee': total_employee,
-        'user_profile': user_profile,
-    }
-    return render(request, 'myapp/dashboard.html', context)
-
- 
+#     context = {
+#         # 'total_budget': total_budget,
+#         'total_company': total_company,
+#         'total_employee': total_employee,
+#         'user_profile': user_profile,
+#     }
+#     return render(request, 'myapp/dashboard.html', context) 
     
     
 def home(request):

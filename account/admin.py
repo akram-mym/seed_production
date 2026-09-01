@@ -14,9 +14,9 @@ admin.site.register(Company, CompanyAdmin)
 # -------------------------------
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user','login_emp','blockid','byear','com_id','app_page', 'created_at')
+    list_display = ('user','login_emp','blockid','byear','com_id', 'created_at')
     search_fields = ('user__username',)
-    list_filter = ('created_at', 'app_page')
+    list_filter = ('created_at',)
 
 
   
@@ -69,7 +69,7 @@ class LandlordAdmin(admin.ModelAdmin):
     list_display = (
         'LLordID',
         'b_id',
-        'category',
+        'catagory',
         'LName',
         'FName',
         'LMobile',
@@ -77,7 +77,7 @@ class LandlordAdmin(admin.ModelAdmin):
         'status',
         'com_id',
     )
-    list_filter = ('category', 'status', 'com_id')
+    list_filter = ('catagory', 'status', 'com_id')
     search_fields = ('LLordID', 'LName', 'FName', 'LMobile', 'b_id')
     ordering = ('LName',)
     readonly_fields = ('LLordID',)  # LLordID auto-generated, make it read-only in admin

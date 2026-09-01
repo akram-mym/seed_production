@@ -1,0 +1,70 @@
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block title %}গ্রুপ পারমিশন লিস্ট{% endblock %}
+
+{% block content %}
+    <div class="container mt-4">
+        <h2>{{ group.name }} গ্রুপের পারমিশনসমূহ</h2>
+        
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <a href="{% url 'permissions:remove_all_group_permissions' group.id %}" 
+                       class="btn btn-danger"
+                       onclick="return confirm('সব পারমিশন রিমুভ করতে চান?')">
+                       সব পারমিশন রিমুভ করুন
+                    </a>
+                    <a href="{% url 'permissions:remove_multiple_group_permissions' group.id %}" 
+                       class="btn btn-warning">
+                       একাধিক পারমিশন রিমুভ করুন
+                    </a>
+                </div>
+                
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>পারমিশন নাম</th>
+                            <th>কোডনেম</th>
+                            <th>অ্যাপ</th>
+                            <th>অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for permission in group.permissions.all %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ permission.name }}</td>
+                            <td><code>{{ permission.codename }}</code></td>
+                            <td>{{ permission.content_type.app_label }}</td>
+                            <td>
+                                <form method="post" 
+                                      action="{% url 'permissions:remove_group_permission' group.id permission.id %}"
+                                      style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-sm btn-danger"
+                                            onclick="return confirm('"{{ permission.name }}" পারমিশনটি রিমুভ করতে চান?')">
+                                        রিমুভ
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center">এই গ্রুপে কোনো পারমিশন নেই</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+{% endblock %}

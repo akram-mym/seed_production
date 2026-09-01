@@ -58,7 +58,7 @@ class PrimaryShareInvestForm(forms.ModelForm):
             self.fields['landlord'].queryset = Landlord.objects.filter(
                 com_id=user.profile.com_id,
                 status='ON',
-                category_id=5
+                catagory_id=5
             )
 
     def clean(self):
@@ -142,7 +142,7 @@ class BussinessShareInvestForm(forms.ModelForm):
             self.fields['primary_share'].queryset = PrimaryShareInvest.objects.filter(
                 landlord__com_id=user.profile.com_id,
                 landlord__status='ON',
-                landlord__category_id=5
+                landlord__catagory_id=5
             ).order_by('landlord__LName')
         else:
             self.fields['primary_share'].queryset = PrimaryShareInvest.objects.none()

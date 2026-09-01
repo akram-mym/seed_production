@@ -8,7 +8,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY
 SECRET_KEY = 'django-insecure-CHANGE-THIS'
 DEBUG = True
-ALLOWED_HOSTS = []
+
+ALLOWED_HOSTS = [
+    '127.0.0.1',
+    'localhost',
+]
+# ALLOWED_HOSTS = [
+#     'sb.smeolbd.com',
+#     'www.sb.smeolbd.com',
+#     'smeolbd.com',
+#     'www.smeolbd.com'
+# ]
+
+
+# Login URL
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/permissions/dashboard/'
 
 # APPS
 INSTALLED_APPS = [
@@ -25,8 +40,9 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
 
     # your apps
-    'myapp',
+    # 'myapp',
     'account',
+    'bills',
     'seedbed',
     'land',
     'invoice',
@@ -40,17 +56,38 @@ INSTALLED_APPS = [
     'shareholder',
     'worker',
     'seed_growers',
+    'permissions',
+    'pagination',
 ]
+# settings.py
 
 MIDDLEWARE = [
+    # ============================================================================
+    # 1. SECURITY & CORE MIDDLEWARE (সবার আগে)
+    # ============================================================================
     'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',  # Session - খুব গুরুত্বপূর্ণ
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    
+    # ============================================================================
+    # 2. AUTHENTICATION MIDDLEWARE
+    # ============================================================================
+    'django.contrib.auth.middleware.AuthenticationMiddleware',  # Auth - সেশন এর পরে
     'django.contrib.messages.middleware.MessageMiddleware',
+    
+    # ============================================================================
+    # 3. CUSTOM MIDDLEWARE (Authentication এর পরে)
+    # ============================================================================
+    'account.middleware.AutoLogoutMiddleware',  # ✅ Auto logout - Auth এর পরে
+    'permissions.middleware.PermissionMiddleware',  # Permission - Auth এবং AutoLogout এর পরে
+    
+    # ============================================================================
+    # 4. FINAL MIDDLEWARE
+    # ============================================================================
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
 
 ROOT_URLCONF = 'seedproduction.urls'
 
@@ -73,11 +110,41 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'seedproduction.wsgi.application'
 
+
+# settings.py তে ক্যাশ কনফিগার করুন
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}
+
+
 # DATABASE (SQLite for now)
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.sqlite3',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     }
+# }
+
+# Database
+# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv('DB_NAME'),
+        'USER': os.getenv('DB_USER'),
+        'PASSWORD': os.getenv('DB_PASSWORD'),
+        'HOST': os.getenv('DB_HOST'),
+        'PORT': os.getenv('DB_PORT'),
     }
 }
 
@@ -137,3 +204,40 @@ LOGGING = {
         },
     },
 }
+
+# ============================================================================
+# SESSION CONFIGURATION
+# ============================================================================
+
+# ✅ 10 মিনিট (600 সেকেন্ড) পর সেশন এক্সপায়ার হবে
+SESSION_COOKIE_AGE = 600  # 10 minutes in seconds
+
+# ✅ ব্রাউজার বন্ধ করলে সেশন মুছে যাবে (False রাখলে সেশন থাকবে)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+# ✅ প্রতি রিকোয়েস্টে সেশন রিফ্রেশ হবে (ব্যবহারকারী active থাকলে সেশন রিফ্রেশ হবে)
+SESSION_SAVE_EVERY_REQUEST = True
+
+# ✅ সেশন ইঞ্জিন (ডিফল্ট)
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+
+# ✅ Cookie security (প্রোডাকশনের জন্য)
+SESSION_COOKIE_SECURE = False  # True if using HTTPS
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+
+# Session timeout message
+SESSION_TIMEOUT_MESSAGE = 'Your session has expired due to inactivity. Please log in again to continue.'
+
+
+# project/settings.py - ফাইলের শেষে যোগ করুন
+
+# Matplotlib configuration for Django
+import matplotlib
+matplotlib.use('Agg')  # ✅ Non-interactive backend
+
+# Optional: মেমোরি অপটিমাইজেশনের জন্য
+import matplotlib.pyplot as plt
+plt.rcParams['figure.dpi'] = 100
+plt.rcParams['savefig.dpi'] = 100
+plt.rcParams['figure.figsize'] = (10, 6)

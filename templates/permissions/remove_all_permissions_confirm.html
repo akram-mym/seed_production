@@ -1,0 +1,192 @@
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block content %}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; padding: 20px 25px;">
+                    <h3 class="mb-0 fw-bold">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        সব পারমিশন রিমুভ কনফার্মেশন
+                    </h3>
+                    <p class="mb-0 mt-1 opacity-75 small">
+                        <i class="bi bi-shield-slash me-1"></i>
+                        Remove all permissions from group
+                    </p>
+                </div>
+                
+                <div class="card-body p-4">
+                    <!-- Warning Alert -->
+                    <div class="alert alert-danger border-0 shadow-sm" style="border-radius: 12px; background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);">
+                        <div class="d-flex align-items-start">
+                            <i class="bi bi-exclamation-octagon-fill me-3" style="font-size: 2rem; color: #dc3545;"></i>
+                            <div>
+                                <h5 class="alert-heading fw-bold">সতর্কতা!</h5>
+                                <p class="mb-0">
+                                    আপনি <strong class="text-danger">"{{ group.name }}"</strong> গ্রুপ থেকে 
+                                    <strong class="text-danger">সব {{ permission_count }} টি</strong> পারমিশন রিমুভ করতে যাচ্ছেন!
+                                </p>
+                                <hr>
+                                <p class="mb-0 small">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    এই কাজটি অপরিবর্তনীয়। অনুগ্রহ করে নিশ্চিত হন যে আপনি এই কাজটি করতে চান।
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Group Details -->
+                    <div class="card mb-4 border-0 shadow-sm">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0 fw-bold">
+                                <i class="bi bi-info-circle me-2"></i>
+                                গ্রুপের তথ্য
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <span class="text-muted small">গ্রুপ নাম:</span>
+                                    <br>
+                                    <span class="fw-bold">{{ group.name }}</span>
+                                </div>
+                                <div class="col-md-6">
+                                    <span class="text-muted small">পারমিশন সংখ্যা:</span>
+                                    <br>
+                                    <span class="badge bg-danger p-2">
+                                        <i class="bi bi-lock-fill me-1"></i>
+                                        {{ permission_count }} টি পারমিশন
+                                    </span>
+                                </div>
+                            </div>
+                            {% if group.permissions.all %}
+                                <div class="mt-3">
+                                    <span class="text-muted small">পারমিশন সমূহ:</span>
+                                    <div class="mt-2 d-flex flex-wrap gap-1">
+                                        {% for permission in group.permissions.all %}
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary p-2">
+                                                <i class="bi bi-shield-check me-1"></i>
+                                                {{ permission.name }}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="d-flex justify-content-center gap-3">
+                            <button type="submit" class="btn btn-danger px-5 py-2 rounded-pill" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); border: none;">
+                                <i class="bi bi-trash3-fill me-2"></i>
+                                হ্যাঁ, সব পারমিশন রিমুভ করুন
+                            </button>
+                            <a href="{% url 'permissions:group_permissions_list' group.id %}" 
+                               class="btn btn-outline-secondary px-5 py-2 rounded-pill">
+                                <i class="bi bi-x-circle me-2"></i>
+                                না, বাতিল করুন
+                            </a>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Footer -->
+                <div class="card-footer bg-light border-top-0 py-3 px-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">
+                            <i class="bi bi-clock me-1"></i>
+                            এই কাজটি অপরিবর্তনীয়
+                        </span>
+                        <span class="text-muted small">
+                            <i class="bi bi-shield-check me-1"></i>
+                            দয়া করে সাবধানে সিদ্ধান্ত নিন
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Card styling */
+    .card {
+        border-radius: 16px;
+        overflow: hidden;
+        border: none;
+    }
+    
+    .card-header {
+        border-bottom: none;
+    }
+    
+    /* Alert styling */
+    .alert {
+        border: none;
+    }
+    
+    /* Button styling */
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: #6c757d;
+        color: white;
+    }
+    
+    /* Badge styling */
+    .badge {
+        transition: all 0.2s ease;
+        border-radius: 8px;
+    }
+    
+    .badge:hover {
+        transform: scale(1.05);
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .d-flex.gap-3 {
+            flex-direction: column;
+            gap: 10px !important;
+        }
+        
+        .d-flex.gap-3 .btn {
+            width: 100%;
+        }
+        
+        .card-header h3 {
+            font-size: 1.25rem;
+        }
+        
+        .col-md-6 {
+            margin-bottom: 10px;
+        }
+    }
+    
+    @media (max-width: 576px) {
+        .alert .d-flex {
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        
+        .alert .bi-exclamation-octagon-fill {
+            margin-right: 0 !important;
+            margin-bottom: 10px;
+        }
+    }
+</style>
+
+{% endblock %}

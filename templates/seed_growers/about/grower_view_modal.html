@@ -1,36 +1,98 @@
-<div class="modal fade" id="growerViewModal" tabindex="-1">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
+<!-- seed_growers/about/grower_view_modal.html -->
 
-      <div class="modal-header bg-info text-white">
-        <h5 class="modal-title">Grower Information</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="row mb-3">
-    <div class="col-md-4 text-center">
-        <img id="viewPhoto"
-             src=""
-             class="img-thumbnail rounded"
-             style="max-height:180px;">
+{% load static %}
+
+<div class="modal fade" id="growerViewModal" 
+     tabindex="-1" 
+     aria-labelledby="growerViewModalLabel" 
+     aria-hidden="true">
+    
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <!-- Modal Header -->
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="growerViewModalLabel">
+                    <i class="fas fa-user-circle me-2"></i>
+                    Grower Information
+                </h5>
+                <button type="button" 
+                        class="btn-close btn-close-white" 
+                        data-bs-dismiss="modal">
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <table class="table table-bordered">
+                            <tbody>
+                                <tr>
+                                    <th>ID</th>
+                                    <td id="viewLLordID">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Last Name</th>
+                                    <td id="viewLName">-</td>
+                                </tr>
+                                <tr>
+                                    <th>First Name</th>
+                                    <td id="viewFName">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Mobile</th>
+                                    <td id="viewMobile">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Address</th>
+                                    <td id="viewAddress">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Status</th>
+                                    <td id="viewStatus">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    Close
+                </button>
+            </div>
+
+        </div>
     </div>
-
-      <div class="modal-body">
-        <table class="table table-bordered">
-          <tr><th>LLord ID</th><td id="viewLLordID"></td></tr>
-          <tr><th>Last Name</th><td id="viewLName"></td></tr>
-          <tr><th>First Name</th><td id="viewFName"></td></tr>
-          <tr><th>Address</th><td id="viewAddress"></td></tr>
-          <tr><th>Mobile</th><td id="viewMobile"></td></tr>
-          <tr><th>Category</th><td id="viewCategory"></td></tr>
-        </table>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-          Close
-        </button>
-      </div>
-
-    </div>
-  </div>
 </div>
+
+<!-- ================================================================
+JAVASCRIPT
+================================================================ -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    'use strict';
+
+    // ============================================================
+    // Function: Load Grower Data
+    // ============================================================
+    window.loadGrowerData = function(growerData) {
+        if (!growerData) {
+            console.error('No grower data provided');
+            return;
+        }
+
+        // Set values
+        document.getElementById('viewLLordID').textContent = growerData.LLordID || '-';
+        document.getElementById('viewLName').textContent = growerData.LName || '-';
+        document.getElementById('viewFName').textContent = growerData.FName || '-';
+        document.getElementById('viewMobile').textContent = growerData.LMobile || '-';
+        document.getElementById('viewAddress').textContent = growerData.Address || '-';
+        document.getElementById('viewStatus').textContent = growerData.status || 'Active';
+    };
+
+});
+</script>

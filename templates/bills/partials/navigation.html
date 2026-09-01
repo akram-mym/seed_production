@@ -1,0 +1,143 @@
+<!-- templates/partials/navigation.html -->
+{% load static %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+    <div class="container-fluid">
+        <!-- ব্র্যান্ড/লোগো -->
+        <a class="navbar-brand" href="{% url 'bills:dashboard' %}">
+            <i class="fas fa-chart-pie me-2"></i>
+            <span class="fw-bold">SBC অ্যানালাইসিস</span>
+        </a>
+        
+        <!-- মোবাইল টগল বাটন -->
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        
+        <!-- নেভিগেশন আইটেম -->
+        <div class="collapse navbar-collapse" id="navbarMain">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <!-- ড্যাশবোর্ড -->
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" 
+                       href="{% url 'bills:dashboard' %}">
+                        <i class="fas fa-home me-1"></i>ড্যাশবোর্ড
+                    </a>
+                </li>
+                
+                <!-- অ্যানালাইসিস -->
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'analysis' %}active{% endif %}" 
+                       href="{% url 'bills:analysis' %}">
+                        <i class="fas fa-chart-bar me-1"></i>বিশ্লেষণ
+                    </a>
+                </li>
+                
+                <!-- চার্ট টাইপ ড্রপডাউন -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="chartDropdown" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-chart-line me-1"></i>চার্ট টাইপ
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li>
+                            <a class="dropdown-item" href="?chart_type=line">
+                                <i class="fas fa-chart-line me-2"></i>লাইন চার্ট
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="?chart_type=bar">
+                                <i class="fas fa-chart-bar me-2"></i>বার চার্ট
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="?chart_type=stack">
+                                <i class="fas fa-chart-area me-2"></i>স্ট্যাকড চার্ট
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item" href="?chart_type=pie">
+                                <i class="fas fa-chart-pie me-2"></i>পাই চার্ট
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                
+                <!-- রিপোর্ট ড্রপডাউন -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="reportDropdown" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-file-alt me-1"></i>রিপোর্ট
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li>
+                            <a class="dropdown-item" href="{% url 'bills:export_excel' %}{{ request.GET.urlencode }}">
+                                <i class="fas fa-file-excel me-2 text-success"></i>এক্সেল রিপোর্ট
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="{% url 'bills:export_pdf' %}{{ request.GET.urlencode }}">
+                                <i class="fas fa-file-pdf me-2 text-danger"></i>পিডিএফ রিপোর্ট
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+            
+            <!-- ডান পাশের আইটেম -->
+            <ul class="navbar-nav ms-auto">
+                <!-- সার্চ বক্স -->
+                <li class="nav-item">
+                    <form class="d-flex" method="get" action="{% url 'bills:analysis' %}">
+                        <input class="form-control form-control-sm me-2" type="search" 
+                               name="search" placeholder="বিল নম্বর সার্চ..." 
+                               value="{{ request.GET.search }}">
+                        <button class="btn btn-outline-light btn-sm" type="submit">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </form>
+                </li>
+                
+                <!-- তারিখ ফিল্টার (সংক্ষিপ্ত) -->
+                <li class="nav-item dropdown ms-2">
+                    <a class="nav-link dropdown-toggle" href="#" id="dateFilterDropdown" role="button" data-bs-toggle="dropdown">
+                        <i class="far fa-calendar-alt"></i>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end p-3" style="min-width: 250px;">
+                        <li>
+                            <form method="get" action="{% url 'bills:analysis' %}">
+                                <div class="mb-2">
+                                    <label class="form-label small">শুরুর তারিখ</label>
+                                    <input type="date" name="start_date" class="form-control form-control-sm" 
+                                           value="{{ request.GET.start_date }}">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small">শেষের তারিখ</label>
+                                    <input type="date" name="end_date" class="form-control form-control-sm"
+                                           value="{{ request.GET.end_date }}">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-filter me-1"></i>ফিল্টার প্রয়োগ
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </li>
+                
+                <!-- ইউজার (যদি থাকে) -->
+                {% if user.is_authenticated %}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-user-circle fa-lg"></i>
+                        <span class="d-none d-lg-inline">{{ user.username }}</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="#"><i class="fas fa-user me-2"></i>প্রোফাইল</a></li>
+                        <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i>সেটিংস</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="#"><i class="fas fa-sign-out-alt me-2"></i>লগআউট</a></li>
+                    </ul>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</nav>

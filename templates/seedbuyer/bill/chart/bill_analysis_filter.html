@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বিল বিশ্লেষণ - ফিল্টার সহ</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Arial', sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1300px; margin: 0 auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 10px; margin-bottom: 20px; }
+        
+        /* ফিল্টার ফর্ম */
+        .filter-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
+        .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; align-items: end; }
+        .filter-group { display: flex; flex-direction: column; }
+        .filter-group label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; font-size: 14px; }
+        .filter-group input, .filter-group select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; }
+        .btn-submit { background: #3498db; color: white; padding: 10px 25px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-submit:hover { background: #2980b9; }
+        .btn-reset { background: #95a5a6; color: white; padding: 10px 25px; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px; }
+        .btn-reset:hover { background: #7f8c8d; }
+        
+        /* চার্ট টাইপ রেডিও */
+        .chart-type-group { display: flex; gap: 15px; align-items: center; margin: 15px 0; }
+        .chart-type-group label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        
+        /* সারাংশ কার্ড */
+        .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0; }
+        .card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center; }
+        .card.debt { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .card.credit { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .card.net { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .card .number { font-size: 28px; font-weight: bold; margin: 10px 0; }
+        .card .label { font-size: 14px; opacity: 0.9; }
+        
+        /* চার্ট ইমেজ */
+        .chart-container { text-align: center; margin: 25px 0; background: #fafafa; padding: 20px; border-radius: 8px; }
+        .chart-container img { max-width: 100%; height: auto; }
+        
+        /* টেবিল */
+        .table-responsive { overflow-x: auto; margin: 20px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #2c3e50; color: white; padding: 12px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #ecf0f1; }
+        tr:hover { background: #f8f9fa; }
+        .badge { background: #3498db; color: white; padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+        
+        /* নো ডেটা মেসেজ */
+        .no-data { text-align: center; padding: 40px; color: #7f8c8d; }
+        .no-data i { font-size: 48px; display: block; margin-bottom: 10px; }
+        
+        @media (max-width: 600px) {
+            .filter-grid { grid-template-columns: 1fr; }
+            .summary-cards { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 SBC বিল অ্যানালাইসিস</h1>
+        
+        <!-- ফিল্টার ফর্ম -->
+        <div class="filter-section">
+            <form method="get" action="">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="start_date">শুরুর তারিখ</label>
+                        {{ form.start_date }}
+                    </div>
+                    <div class="filter-group">
+                        <label for="end_date">শেষের তারিখ</label>
+                        {{ form.end_date }}
+                    </div>
+                    <div class="filter-group">
+                        <label for="landlord">ল্যান্ডলর্ড</label>
+                        {{ form.landlord }}
+                    </div>
+                    <div class="filter-group">
+                        <label for="byear">অর্থবছর</label>
+                        {{ form.byear }}
+                    </div>
+                    <div class="filter-group">
+                        <button type="submit" class="btn-submit">🔍 বিশ্লেষণ করুন</button>
+                        <a href="?" class="btn-reset" style="text-decoration: none; display: inline-block; text-align: center;">↺ রিসেট</a>
+                    </div>
+                </div>
+                
+                <!-- চার্ট টাইপ নির্বাচন -->
+                <div class="chart-type-group">
+                    <span style="font-weight: bold; margin-right: 10px;">চার্ট টাইপ:</span>
+                    {% for radio in form.chart_type %}
+                        <label>
+                            {{ radio.tag }}
+                            {{ radio.choice_label }}
+                        </label>
+                    {% endfor %}
+                </div>
+            </form>
+        </div>
+        
+        {% if filter_active %}
+            <!-- সারাংশ কার্ড -->
+            <div class="summary-cards">
+                <div class="card debt">
+                    <div class="label">📉 মোট ডেবিট</div>
+                    <div class="number">{{ total_debt|floatformat:2 }}</div>
+                    <div style="font-size: 12px;">টাকা</div>
+                </div>
+                <div class="card credit">
+                    <div class="label">📈 মোট ক্রেডিট</div>
+                    <div class="number">{{ total_credit|floatformat:2 }}</div>
+                    <div style="font-size: 12px;">টাকা</div>
+                </div>
+                <div class="card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #2c3e50;">
+                    <div class="label">📄 মোট বিল</div>
+                    <div class="number">{{ total_bills }}</div>
+                    <div style="font-size: 12px;">টি</div>
+                </div>
+                <div class="card net">
+                    <div class="label">⚖️ নেট ব্যালেন্স</div>
+                    <div class="number">{{ net_amount|floatformat:2 }}</div>
+                    <div style="font-size: 12px;">টাকা</div>
+                </div>
+            </div>
+            
+            <!-- চার্ট -->
+            {% if chart_image %}
+                <div class="chart-container">
+                    <h3>📈 {{ chart_type|title }} চার্ট</h3>
+                    <img src="data:image/png;base64,{{ chart_image }}" alt="বিল বিশ্লেষণ গ্রাফ">
+                </div>
+            {% endif %}
+            
+            <!-- ল্যান্ডলর্ড ভিত্তিক বিশ্লেষণ টেবিল -->
+            <h2>👤 ল্যান্ডলর্ড ভিত্তিক বিশ্লেষণ</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ক্রম</th>
+                            <th>ল্যান্ডলর্ড নাম</th>
+                            <th>মোট ডেবিট (টাকা)</th>
+                            <th>মোট ক্রেডিট (টাকা)</th>
+                            <th>নেট ব্যালেন্স</th>
+                            <th>বিল সংখ্যা</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in landlord_analysis %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td><strong>{{ item.cc_ID__name }}</strong></td>
+                            <td style="color: #e74c3c;">{{ item.total_debt|floatformat:2 }}</td>
+                            <td style="color: #27ae60;">{{ item.total_credit|floatformat:2 }}</td>
+                            <td style="font-weight: bold; color: {% if item.total_debt > item.total_credit %}#e74c3c{% else %}#27ae60{% endif %};">
+                                {{ item.total_debt|add:item.total_credit|floatformat:2 }}
+                            </td>
+                            <td><span class="badge">{{ item.bill_count }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="no-data">
+                                <i>😔</i> কোন ল্যান্ডলর্ডের ডেটা পাওয়া যায়নি
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+        {% else %}
+            <!-- ডিফল্ট মেসেজ -->
+            <div class="no-data">
+                <i>🔍</i>
+                <h3>বিশ্লেষণ দেখতে উপরের ফিল্টার ব্যবহার করুন</h3>
+                <p style="color: #95a5a6;">তারিখ, ল্যান্ডলর্ড বা অর্থবছর নির্বাচন করে "বিশ্লেষণ করুন" বাটনে ক্লিক করুন</p>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

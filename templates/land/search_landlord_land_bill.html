@@ -18,7 +18,7 @@
                     {% for l in landlords %}
                         <option value="{{ l.LLordID }}"
                             {% if l.LLordID|stringformat:"s" == selected_landlord %}selected{% endif %}>
-                            {{ l.LName }}
+                            {{ l.FName }}({{ l.LLordID|slice:"-4:" }})
                         </option>
                     {% endfor %}
                 </select>

@@ -1,9 +1,12 @@
 from multiprocessing.heap import Heap
-from tkinter import Image
+from django import forms
+from PIL import Image
 from urllib import request
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+
+from permissions.models import RoleGroup
 from .models import BasicExpanseOffice, BlockName, Byear, Company,  Head,CommonExpense
 from .models import UserProfile,  Employee_Info
 
@@ -217,9 +220,7 @@ class EmployeeInfoForm(ComIDModelForm):
 
         
         
-#========================
-# UserProfileForm Update Form
-#========================
+
 # account/forms.py
 
 from django import forms
@@ -262,12 +263,13 @@ class UserForm(forms.ModelForm):
     
     class Meta:
         model = User
-        fields = ['username', 'email', 'first_name', 'last_name']
+        fields = ['username', 'email', 'first_name', 'last_name','is_staff']
         widgets = {
             'username': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'is_staff': forms.CheckboxInput(attrs={'class': 'form-check-input', 'checked': 'checked'})
         }
     
     def clean_password2(self):
@@ -286,46 +288,116 @@ class UserForm(forms.ModelForm):
             user.save()
         return user
 
+from django import forms
+from django.contrib.auth.models import Group
+from .models import UserProfile
+from .models import Employee_Info
 
-# ---------- UserProfile Form ----------
+
+from django import forms
+from django.core.exceptions import ValidationError
+from .models import UserProfile, RoleGroup, Employee_Info
+
+from django import forms
+from django.core.exceptions import ValidationError
+from .models import UserProfile, RoleGroup, Employee_Info
+
 class UserProfileForm(forms.ModelForm):
+    # Define role_groups as ModelMultipleChoiceField
+    role_groups = forms.ModelMultipleChoiceField(
+        queryset=RoleGroup.objects.filter(is_active=True),
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label="Role Groups",
+        help_text="Select one or more role groups"
+    )
+    
     class Meta:
         model = UserProfile
-        fields = ['login_emp', 'blockid', 'app_page','role','byear','per_decimal']
-        exclude = ['com_id']
-
+        exclude = ['com_id', 'user']
 
     def __init__(self, *args, **kwargs):
-        logged_user = kwargs.pop('user', None)  # 👈 user ধরছি
         super().__init__(*args, **kwargs)
-        
-        for field_name, field in self.fields.items():
-            if field_name not in ['app_page', 'per_decimal']:
-                field.widget.attrs.update({'class': 'form-select'})
-            else:
-                field.widget.attrs.update({'class': 'form-control'})
 
-        # Filter login_emp to exclude already assigned employees
-        used_login_emp_ids = set(UserProfile.objects.exclude(login_emp=None).values_list('login_emp_id', flat=True))
-        available_emps = Employee_Info.objects.exclude(em_Id__in=used_login_emp_ids)
-        self.fields['login_emp'].queryset = available_emps
-        self.fields['login_emp'].label = 'Login Employee'
+        # Update queryset for role_groups
+        self.fields['role_groups'].queryset = RoleGroup.objects.filter(is_active=True)
+        self.fields['role_groups'].widget = forms.CheckboxSelectMultiple()
+        self.fields['role_groups'].required = False
+        self.fields['role_groups'].label = "Role Groups"
+        self.fields['role_groups'].widget.attrs.update({
+            'class': 'form-check-input'
+        })
+
+        # Bootstrap CSS for other fields
+        for field_name, field in self.fields.items():
+            if field_name == 'role_groups':
+                continue
+            else:
+                field.widget.attrs.update({'class': 'form-select'})
+
+        # Login Employee
+        used_emp_ids = UserProfile.objects.exclude(login_emp=None)
+
+        if self.instance.pk:
+            used_emp_ids = used_emp_ids.exclude(pk=self.instance.pk)
+
+        used_emp_ids = used_emp_ids.values_list('login_emp_id', flat=True)
+
+        self.fields['login_emp'].queryset = Employee_Info.objects.exclude(
+            em_Id__in=used_emp_ids
+        )
+        self.fields['login_emp'].label = "Login Employee"
         self.fields['login_emp'].empty_label = "Select Employee"
-        # Optional: Customize how employees display in dropdown
         self.fields['login_emp'].label_from_instance = (
             lambda obj: f"{obj.em_Id} - {obj.employee_name}"
         )
-        
-        # Labels
-        self.fields['per_decimal'].label = 'Decimal Rate'
-        self.fields['blockid'].label = 'Block Name'
+
+        # Block
+        self.fields['blockid'].label = "Block Name"
         self.fields['blockid'].empty_label = "Select Block"
         self.fields['blockid'].label_from_instance = (
             lambda obj: f"{obj.b_id} - {obj.b_name}"
         )
-        self.fields['byear'].label = 'Business Year'
 
+        # Other Labels
+        self.fields['byear'].label = "Business Year"
 
+    def clean_role_groups(self):
+        """Custom validation for role_groups"""
+        role_groups = self.cleaned_data.get('role_groups')
+        
+        # Allow empty selection
+        if not role_groups:
+            return RoleGroup.objects.none()
+        
+        return role_groups
+
+    def save(self, commit=True):
+        """Override save to handle many-to-many relationship properly"""
+        instance = super().save(commit=False)
+        
+        if commit:
+            instance.save()
+            # Handle many-to-many relationship
+            if hasattr(self, 'cleaned_data') and 'role_groups' in self.cleaned_data:
+                role_groups = self.cleaned_data['role_groups']
+                if role_groups is not None:
+                    if role_groups:
+                        # Set the selected role groups
+                        instance.role_groups.set(role_groups)
+                        print(f"Role groups saved: {list(role_groups)}")
+                    else:
+                        # Clear all if empty queryset
+                        instance.role_groups.clear()
+                        print("Role groups cleared (empty)")
+                else:
+                    # Clear all if None
+                    instance.role_groups.clear()
+                    print("Role groups cleared (None)")
+        
+        return instance
+    
+    
 
 
 from django import forms
@@ -346,12 +418,13 @@ class UserUpdateForm(forms.ModelForm):
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+           
         }
 
 class UserProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ['login_emp', 'blockid', 'app_page','role','byear','per_decimal']
+        fields = ['login_emp', 'blockid', 'role_groups','byear']
         widgets = {
             'app_page': forms.TextInput(attrs={'class': 'form-control'}),
             'per_decimal': forms.NumberInput(attrs={
@@ -395,19 +468,29 @@ class UserProfileUpdateForm(forms.ModelForm):
 from django import forms
 from .models import Landlord, Category
 
+
 class LandlordForm(ComIDModelForm):
-    category = forms.ModelChoiceField(
+    catagory = forms.ModelChoiceField(
         queryset=Category.objects.all().order_by('catagory'),
-        widget=forms.Select(attrs={'class': 'form-control'}),
         empty_label="Select Category",
-        label="Category"
+        label="Category",
+        widget=forms.Select(attrs={'class': 'form-control'})
     )
+
     class Meta:
         model = Landlord
-        fields = ['category','LName','FName','Address','LMobile','status','photo']
-        widgets = {
-            'LName': forms.TextInput(attrs={'class': 'form-control'}),
+        fields = [
+            'catagory',            
+            'FName',
+            'LName',
+            'Address',
+            'LMobile',
+            'status',
+            'photo',
+        ]
+        widgets = {            
             'FName': forms.TextInput(attrs={'class': 'form-control'}),
+            'LName': forms.TextInput(attrs={'class': 'form-control'}),
             'Address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'LMobile': forms.TextInput(attrs={'class': 'form-control'}),
             'status': forms.Select(attrs={'class': 'form-control'}),
@@ -415,20 +498,22 @@ class LandlordForm(ComIDModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['category'].label_from_instance = lambda obj: f"{obj.catagory_id} - {obj.catagory}"
-
-    def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+
+        # Show: CAT001 - Residential
+        self.fields['catagory'].label_from_instance = (
+            lambda obj: f"{obj.catagory_id} - {obj.catagory}"
+        )
+
+        # Apply Bootstrap class to all fields
         for field in self.fields.values():
             field.widget.attrs.update({'class': 'form-control'})
 
     def clean_photo(self):
         photo = self.cleaned_data.get('photo')
-        if photo:
-            if photo.size > 2 * 1024 * 1024:
-                raise forms.ValidationError("Photo size must be under 2MB")
+        if photo and photo.size > 3 * 1024 * 1024:
+            raise forms.ValidationError("Photo size must be under 3MB")
         return photo
     
     
@@ -492,12 +577,12 @@ class CommonExpenseForm(forms.ModelForm):
         model = CommonExpense
         fields = ['head', 'subhead', 'b_id', 'expense_date', 'amount', 'remarks', 'invoice_img']
         widgets = {
-            'expense_date': forms.DateInput(attrs={'type':'date', 'class':'form-control'}),
-            'amount': forms.NumberInput(attrs={'class':'form-control', 'placeholder':'Enter amount'}),
-            'remarks': forms.Textarea(attrs={'class':'form-control', 'placeholder':'Enter remarks', 'rows':2}),
             'head': forms.Select(attrs={'class':'form-control', 'id':'head'}),
             'subhead': forms.Select(attrs={'class':'form-control', 'id':'subhead'}),
             'b_id': forms.Select(attrs={'class':'form-control'}),
+            'expense_date': forms.DateInput(attrs={'type':'date', 'class':'form-control'}),
+            'amount': forms.NumberInput(attrs={'class':'form-control', 'placeholder':'Enter amount'}),
+            'remarks': forms.Textarea(attrs={'class':'form-control', 'placeholder':'Enter remarks', 'rows':2}),            
             'invoice_img': forms.ClearableFileInput(attrs={'class':'form-control'}),
         }
 
@@ -506,7 +591,7 @@ class CommonExpenseForm(forms.ModelForm):
 from django import forms
 from .models import ComProductDelivery
 
-
+# for land lord catagory=4, for seed growers
 class ComProductDeliveryForm(forms.ModelForm):
     delivery_date = forms.DateField(
         widget=forms.DateInput(attrs={
@@ -560,10 +645,68 @@ class ComProductDeliveryForm(forms.ModelForm):
 
         if user:
             self.fields["landlord"].queryset = Landlord.objects.filter(
-                category_id=3,
+                catagory_id=4,
+                status='ON',
                 com_id=user.profile.com_id
             )
 
+
+# for land lord catagory=4, for seed growers
+class ComProductDeliveryForAllForm(forms.ModelForm):
+    delivery_date = forms.DateField(
+        widget=forms.DateInput(attrs={
+            "type": "date",
+            "class": "form-control"
+        })
+    )
+
+    class Meta:
+        model = ComProductDelivery
+        fields = [
+            "subhead",
+            "landlord",
+            "delivery_invoice_no",
+            "delivery_date",
+            "quantity",
+            "rate_product",
+            "remarks",
+        ]
+        widgets = {
+            "subhead": forms.Select(attrs={"class": "form-control"}),
+            "landlord": forms.Select(attrs={"class": "form-control"}),
+            "delivery_invoice_no": forms.TextInput(attrs={"class": "form-control"}),
+                       
+            "quantity": forms.NumberInput(attrs={
+                "class": "form-control",
+                "step": "0.01"
+            }),
+            "rate_product": forms.NumberInput(attrs={
+                "class": "form-control",
+                "step": "0.01"
+            }),
+            "remarks": forms.TextInput(attrs={"class": "form-control"}),
+        }
+    def clean(self):
+        cleaned_data = super().clean()
+        quantity = cleaned_data.get("quantity")
+        rate = cleaned_data.get("rate_product")
+
+        if quantity is not None and quantity <= 0:
+            self.add_error("quantity", "Quantity must be greater than zero.")
+
+        if rate is not None and rate <= 0:
+            self.add_error("rate_product", "Rate must be greater than zero.")
+
+        return cleaned_data
+    
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop("user", None)
+        super().__init__(*args, **kwargs)
+
+        if user:
+            self.fields["landlord"].queryset = Landlord.objects.filter(                
+                status='ON',
+                com_id=user.profile.com_id,)
 
 from django import forms
 
@@ -833,4 +976,123 @@ class ImediateDueBillFormUpdate(forms.ModelForm):
                 'placeholder': 'Note'
             }),
 
-        }        
+        }     
+        
+
+# User Info ...........
+
+from django import forms
+from django.contrib.auth.models import User
+
+class UserCreateForm(forms.ModelForm):
+    """নতুন ইউজার তৈরির ফর্ম"""
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        label='Password',
+        min_length=8,
+        help_text='Password must be at least 8 characters.'
+    )
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        label='Confirm Password'
+    )
+    
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'is_superuser']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'is_staff': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_superuser': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get('password')
+        confirm_password = cleaned_data.get('confirm_password')
+        
+        if password and confirm_password and password != confirm_password:
+            raise forms.ValidationError("Passwords do not match!")
+        return cleaned_data
+    
+    def clean_username(self):
+        username = self.cleaned_data.get('username')
+        if User.objects.filter(username=username).exists():
+            raise forms.ValidationError("Username already exists!")
+        return username
+    
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if User.objects.filter(email=email).exists():
+            raise forms.ValidationError("Email already exists!")
+        return email
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data['password'])
+        if commit:
+            user.save()
+        return user
+
+
+class UserUpdateForm1(forms.ModelForm):
+    """ইউজার আপডেট ফর্ম"""
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        label='New Password',
+        required=False,
+        help_text='Leave blank to keep current password.'
+    )
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        label='Confirm New Password',
+        required=False
+    )
+    
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name', 'is_staff', 'is_active', 'is_superuser']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'is_staff': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_superuser': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get('password')
+        confirm_password = cleaned_data.get('confirm_password')
+        
+        if password and confirm_password and password != confirm_password:
+            raise forms.ValidationError("Passwords do not match!")
+        if password and len(password) < 8:
+            raise forms.ValidationError("Password must be at least 8 characters long!")
+        return cleaned_data
+    
+    def clean_username(self):
+        username = self.cleaned_data.get('username')
+        if User.objects.filter(username=username).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Username already exists!")
+        return username
+    
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if User.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Email already exists!")
+        return email
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if self.cleaned_data.get('password'):
+            user.set_password(self.cleaned_data['password'])
+        if commit:
+            user.save()
+        return user           

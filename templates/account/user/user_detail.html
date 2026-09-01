@@ -1,0 +1,315 @@
+<!-- account/templates/account/user/user_detail.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'account:user_list' %}">Users</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ user.username }}</li>
+        </ol>
+    </nav>
+
+    <!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <!-- Profile Card -->
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <!-- Profile Picture (if available) -->
+                    <div class="mb-3">
+                        {% if user.profile_picture %}
+                            <img src="{{ user.profile_picture.url }}" alt="{{ user.username }}" 
+                                 class="rounded-circle img-fluid" style="width: 150px; height: 150px; object-fit: cover;">
+                        {% else %}
+                            <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center mx-auto" 
+                                 style="width: 150px; height: 150px; font-size: 64px; color: white;">
+                                {{ user.first_name|first|default:user.username|first|upper }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <h4 class="mb-1">{{ user.get_full_name|default:user.username }}</h4>
+                    <p class="text-muted mb-2">@{{ user.username }}</p>
+                    
+                    <!-- Status Badges -->
+                    <div class="mb-3">
+                        {% if user.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-danger">Inactive</span>
+                        {% endif %}
+                        
+                        {% if user.is_staff %}
+                            <span class="badge bg-info">Staff</span>
+                        {% endif %}
+                        
+                        {% if user.is_superuser %}
+                            <span class="badge bg-warning text-dark">Superuser</span>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'account:user_update' user.pk %}" class="btn btn-warning">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                        <a href="{% url 'account:user_change_password' user.pk %}" class="btn btn-secondary">
+                            <i class="fas fa-key"></i> Change Password
+                        </a>
+                        {% if user != request.user and request.user.is_superuser %}
+                            <a href="{% url 'account:user_delete' user.pk %}" class="btn btn-danger" 
+                               onclick="return confirm('Are you sure you want to delete this user?')">
+                                <i class="fas fa-trash"></i> Delete User
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'account:user_list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to List
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Details -->
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-user-circle"></i> User Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <tbody>
+                                <tr>
+                                    <th style="width: 30%;">User ID</th>
+                                    <td>{{ user.id }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Username</th>
+                                    <td><strong>{{ user.username }}</strong></td>
+                                </tr>
+                                <tr>
+                                    <th>Full Name</th>
+                                    <td>{{ user.get_full_name|default:"Not provided" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>First Name</th>
+                                    <td>{{ user.first_name|default:"-" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Last Name</th>
+                                    <td>{{ user.last_name|default:"-" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Email</th>
+                                    <td>
+                                        {% if user.email %}
+                                            <a href="mailto:{{ user.email }}">{{ user.email }}</a>
+                                        {% else %}
+                                            <span class="text-muted">Not provided</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Date Joined</th>
+                                    <td>{{ user.date_joined|date:"F d, Y h:i A" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Last Login</th>
+                                    <td>
+                                        {% if user.last_login %}
+                                            {{ user.last_login|date:"F d, Y h:i A" }}
+                                        {% else %}
+                                            <span class="text-muted">Never logged in</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Staff Status</th>
+                                    <td>
+                                        {% if user.is_staff %}
+                                            <span class="badge bg-success">Yes</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Active Status</th>
+                                    <td>
+                                        {% if user.is_active %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Inactive</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Superuser</th>
+                                    <td>
+                                        {% if user.is_superuser %}
+                                            <span class="badge bg-warning text-dark">Yes</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Groups</th>
+                                    <td>
+                                        {% if user.groups.all %}
+                                            {% for group in user.groups.all %}
+                                                <span class="badge bg-info">{{ group.name }}</span>
+                                            {% endfor %}
+                                        {% else %}
+                                            <span class="text-muted">No groups assigned</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>User Permissions</th>
+                                    <td>
+                                        {% if user.user_permissions.all %}
+                                            <span class="text-success">{{ user.user_permissions.count }} permissions</span>
+                                            <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse" data-bs-target="#permissionsList">
+                                                View
+                                            </button>
+                                            <div class="collapse mt-2" id="permissionsList">
+                                                <ul class="list-unstyled">
+                                                    {% for perm in user.user_permissions.all %}
+                                                        <li><small class="text-muted">• {{ perm.name }}</small></li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted">No direct permissions</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity (Optional) -->
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0"><i class="fas fa-history"></i> Recent Activity</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center text-muted py-3">
+                        <i class="fas fa-clock fa-2x mb-2 d-block"></i>
+                        <p>Activity log will be displayed here.</p>
+                        <small>You can integrate with django-activity-log or similar packages.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Employees (if Employee model is linked) -->
+    {% if user.employee_info %}
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="fas fa-users"></i> Employee Information</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <tbody>
+                        <tr>
+                            <th style="width: 20%;">Employee ID</th>
+                            <td>{{ user.employee_info.em_Id }}</td>
+                        </tr>
+                        <tr>
+                            <th>Department</th>
+                            <td>{{ user.employee_info.em_Dept|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Designation</th>
+                            <td>{{ user.employee_info.em_Desin|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Mobile</th>
+                            <td>{{ user.employee_info.em_Mobile|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Salary</th>
+                            <td>${{ user.employee_info.em_Salary|default:"0" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Join Date</th>
+                            <td>{{ user.employee_info.em_Join_Date|date:"F d, Y"|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Shift</th>
+                            <td>{{ user.employee_info.em_Shift|default:"-" }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Custom CSS -->
+<style>
+    .card {
+        border: none;
+        border-radius: 12px;
+        transition: transform 0.2s;
+    }
+    .card:hover {
+        transform: translateY(-2px);
+    }
+    .card-header {
+        border-radius: 12px 12px 0 0 !important;
+    }
+    .badge {
+        font-size: 12px;
+        padding: 5px 10px;
+    }
+    .table th {
+        font-weight: 600;
+        color: #495057;
+        border-top: none;
+    }
+    .table td {
+        vertical-align: middle;
+    }
+    .rounded-circle {
+        border: 4px solid #e9ecef;
+    }
+    /* Print styles */
+    @media print {
+        .btn, .no-print {
+            display: none !important;
+        }
+        .card {
+            box-shadow: none !important;
+            border: 1px solid #ddd !important;
+        }
+    }
+</style>
+
+<!-- Font Awesome (if not included in base template) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<!-- Bootstrap Icons (optional) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+{% endblock %}

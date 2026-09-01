@@ -1,456 +1,887 @@
-from gettext import translation
-from re import search
-from django.shortcuts import render, redirect, get_object_or_404
+# ============================================================================
+# IMPORTS
+# ============================================================================
+
+import os
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from urllib.parse import unquote
+
+from django.apps import apps
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from account import models
-from account.models import BlockName, Category, HVariety, Landlord, UserProfile
-from .models import CgBill, SeedProductionInfo, SeedSendToSPPC
-from .forms import CgBillForm, SeedProductionInfoForm
-from django.db.models import Q, Sum
+from django.contrib.auth.decorators import user_passes_test
 from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import (
+    Q, Sum, Avg, F, FloatField, DecimalField,
+    ExpressionWrapper, OuterRef, Subquery, Value, Count, Window
+)
+from django.db.models.functions import Coalesce
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import translation
+from django.utils.crypto import constant_time_compare
 
+# Third-party
+import openpyxl
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.platypus import Image as ReportLabImage
 
-#==========================
-# List all Landlords (Seed Growers)
-#==========================
+# Local
+from account.models import BlockName, Category, HVariety, Landlord, UserProfile
+from account.models import ComProductDelivery
+from common.models import Invoice
 
+from .forms import CgBillForm, SeedProductionInfoForm, CGBankForm
+from .models import CgBill, SeedProductionInfo, SeedSendToSPPC, CGBank
+from .utils import apply_date_filter, backup_table, get_user_profile, reset_auto_increment
+
+import json
+from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q, Sum
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+
+from account.models import Category, Landlord
+from .models import CgBill
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum
 from django.shortcuts import render
-from account.models import Landlord
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q, Sum
+from django.shortcuts import render
+
+from seed_growers.utils import apply_date_filter_sppc
 
 
+import json
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db.models import Q, Sum
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import JsonResponse
+
+from account.models import Category, Landlord
+from .models import CgBill
+import json
+from datetime import datetime, timedelta
+from decimal import Decimal
+from django.db.models import Sum, Count, Avg
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from .models import SeedSendToSPPC
 
 
-@login_required
-def seed_growers_list(request):
-    profile = request.user.profile
-    print(profile.com_id)  # Is it None?
+# ============================================================================
+# CONSTANTS
+# ============================================================================
 
-    # Get the current user's profile and company ID
-    user_profile = getattr(request.user, "profile", None)
-    com_id = getattr(user_profile, "com_id", None)
+GROWER_CATEGORY = 4
+ROWS_PER_PAGE_OPTIONS = [10, 20, 50, 100, 250, 500]
+DEFAULT_PER_PAGE = 20
 
-    # Start with an empty queryset if com_id not found
-    if not com_id:
-        seed_growers_qs = Landlord.objects.none()
-    else:
-        # Base queryset: only category_id=3 for this company
-        seed_growers_qs = Landlord.objects.filter(
-            com_id=com_id,
-            category_id=3
-        ).order_by('LName')
 
-    # Search/filtering
-    search_query = request.GET.get('q', '').strip()
-    if search_query:
-        seed_growers_qs = seed_growers_qs.filter(
-            LName__icontains=search_query
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+ROWS_PER_PAGE_OPTIONS = [10, 20, 50, 100]
+
+
+def paginate_queryset(queryset, request, default_per_page=20):
+    """
+    Reusable pagination helper.
+
+    GET parameters:
+        ?page=2
+        ?per_page=20
+    """
+
+    try:
+        per_page = int(
+            request.GET.get(
+                "per_page",
+                default_per_page,
+            )
         )
+    except (TypeError, ValueError):
+        per_page = default_per_page
 
-    # Pagination
-    page_number = request.GET.get('page', 1)
-    paginator = Paginator(seed_growers_qs, 25)  # 25 growers per page
-    page_obj = paginator.get_page(page_number)
+    if per_page not in ROWS_PER_PAGE_OPTIONS:
+        per_page = default_per_page
 
-    context = {
-        'seed_growers': page_obj,
-        'search': search_query,
-    }
-
-    return render(
-        request,
-        'seed_growers/about/seed_growers_list.html',
-        context
+    paginator = Paginator(
+        queryset,
+        per_page,
     )
 
+    page_obj = paginator.get_page(
+        request.GET.get("page", 1)
+    )
 
-#==========================
-# List all CgBill records
-#==========================
-from decimal import Decimal, InvalidOperation
-from django.shortcuts import render
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Sum
-from django.core.paginator import Paginator
+    return {
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "per_page": per_page,
+        "rows_per_page": ROWS_PER_PAGE_OPTIONS,
+    } 
 
-from .models import CgBill
-from account.models import UserProfile
+def get_company_context(request):
+    """Get company context from user profile."""
+    try:
+        profile = request.user.profile
+        return {
+            'profile': profile,
+            'com_id': profile.com_id,
+            'byear': profile.byear,
+            'login_emp': profile.login_emp,
+        }
+    except AttributeError:
+        return {
+            'profile': None,
+            'com_id': None,
+            'byear': None,
+            'login_emp': None,
+        }
 
 
+def get_grower_queryset(com_id, search_query=None):
+    """Get base grower queryset with optional search."""
+    if not com_id:
+        return Landlord.objects.none()
+    
+    growers = Landlord.objects.filter(
+        com_id=com_id,
+        catagory_id=GROWER_CATEGORY
+    ).select_related('b_id', 'catagory', 'com_id')
+    
+    if search_query:
+        growers = growers.filter(
+            Q(LLordID__icontains=search_query) |
+            Q(FName__icontains=search_query) |
+            Q(LName__icontains=search_query) |
+            Q(Address__icontains=search_query) |
+            Q(LMobile__icontains=search_query)
+        )
+    
+    return growers
+
+
+def safe_json_serialize(data):
+    """JSON serialize with Decimal support."""
+    def default_serializer(obj):
+        if isinstance(obj, Decimal):
+            return float(obj)
+        if hasattr(obj, 'url'):
+            return obj.url
+        return str(obj)
+    
+    return json.dumps(data, default=default_serializer)
+
+
+# ============================================================================
+# GROWER LIST VIEW
+# ============================================================================
+
+@login_required
+def grower_list(request):
+    """
+    Display Contract Seed Growers with search, sorting and pagination.
+    """
+    ctx = get_company_context(request)
+
+    # Check company
+    if not ctx["com_id"]:
+        messages.warning(request, "Please set your company profile first.")
+        return render(request, "seed_growers/about/grower_list.html", {
+            "growers": [],
+            "page_obj": Paginator([], 20).get_page(1),
+            "search_query": "",
+            "sort": "FName",
+            "per_page": 20,
+            "rows_per_page": ROWS_PER_PAGE_OPTIONS,
+            "categories": [],
+            "growers_data_json": "[]",
+            "total_count": 0,
+            "start_index": 0,
+            "end_index": 0,
+        })
+
+    # Search
+    search_query = request.GET.get("search", "").strip()
+    growers = get_grower_queryset(ctx["com_id"], search_query)
+
+    # Sorting
+    sort = request.GET.get("sort", "FName").strip()
+    allowed_sort = {
+        "LLordID", "-LLordID", "FName", "-FName",
+        "LName", "-LName", "LMobile", "-LMobile",
+        "status", "-status"
+    }
+    
+    if sort not in allowed_sort:
+        sort = "FName"
+    
+    # Sorting configuration
+    sort_config = {
+        "FName": ("FName", "LName", "LLordID"),
+        "-FName": ("-FName", "LName", "LLordID"),
+        "LName": ("LName", "FName", "LLordID"),
+        "-LName": ("-LName", "FName", "LLordID"),
+        "LLordID": ("LLordID", "LName", "FName"),
+        "-LLordID": ("-LLordID", "LName", "FName"),
+        "LMobile": ("LMobile", "LName", "FName", "LLordID"),
+        "-LMobile": ("-LMobile", "LName", "FName", "LLordID"),
+        "status": ("status", "LName", "FName", "LLordID"),
+        "-status": ("-status", "LName", "FName", "LLordID"),
+    }
+    
+    growers = growers.order_by(*sort_config.get(sort, ("FName", "LName", "LLordID")))
+    total_count_growers = growers.count()
+    # ============================================================
+    # PAGINATION
+    # ============================================================
+    
+    # Get per_page from request
+    try:
+        per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
+    except (TypeError, ValueError):
+        per_page = DEFAULT_PER_PAGE
+    
+    if per_page not in ROWS_PER_PAGE_OPTIONS:
+        per_page = DEFAULT_PER_PAGE
+    
+    # Create paginator
+    paginator = Paginator(growers, per_page)
+    page_number = request.GET.get("page", 1)
+    
+    # Handle invalid page numbers
+    try:
+        page_obj = paginator.page(page_number)
+    except PageNotAnInteger:
+        page_obj = paginator.page(1)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages)
+    
+    current_growers = page_obj.object_list
+    
+    # Calculate pagination info
+    total_count = paginator.count
+    start_index = (page_obj.number - 1) * per_page + 1 if page_obj.number > 0 else 0
+    end_index = min(page_obj.number * per_page, total_count)
+
+    # ============================================================
+    # BUILD JSON DATA FOR MODAL
+    # ============================================================
+    
+    growers_data = []
+    for grower in current_growers:
+        try:
+            # bill_stats = grower.cg_bills.aggregate(
+            #     total_credit=Sum("credit_bill"),
+            #     total_debt=Sum("debt_bill"),
+            # )
+            
+            # total_credit = bill_stats["total_credit"] or Decimal("0")
+            # total_debt = bill_stats["total_debt"] or Decimal("0")
+            cgbills = CgBill.objects.filter(com_id=ctx['com_id'], byear=ctx['byear']).order_by('bill_no')
+        # Subquery for total inputs
+            total_inputs_subquery = ComProductDelivery.objects.filter(
+                landlord_id=OuterRef('cc_ID'),
+                byear=ctx['byear'],
+            ).values('landlord_id').annotate(total=Sum('amount')).values('total')
+            
+            # Group by grower
+            landlord_totals_query = cgbills.values('cc_ID', 'cc_ID__FName', 'cc_ID__LName').annotate(
+                total_debt=Sum('debt_bill'),
+                total_credit=Sum('credit_bill'),
+                total_inputs=Coalesce(
+                    Subquery(total_inputs_subquery, output_field=DecimalField(max_digits=12, decimal_places=2)),
+                    Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
+                ),
+                bill_count=Count('bill_no'),
+            ).order_by('cc_ID__LName')
+            
+            # Calculate derived fields in Python
+            landlord_totals = list(landlord_totals_query)
+            for item in landlord_totals:
+                total_debt = float(item.get('total_debt') or 0)
+                total_credit = float(item.get('total_credit') or 0)
+                total_inputs = float(item.get('total_inputs') or 0)
+                item['total_due'] = total_debt - (total_credit + total_inputs)
+                item['credit_bill_percentage'] = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0
+            
+            # Grand totals
+            grand_totals_raw = cgbills.aggregate(
+                total_debt=Sum('debt_bill'),
+                total_credit=Sum('credit_bill'),
+            )
+            total_debt = float(grand_totals_raw['total_debt'] or 0)
+            total_credit = float(grand_totals_raw['total_credit'] or 0)
+            
+            total_inputs = float(
+                ComProductDelivery.objects.filter(
+                    landlord__catagory=GROWER_CATEGORY,
+                    landlord__com_id=ctx['com_id'],
+                    byear=ctx['byear'],
+                ).aggregate(total=Sum('amount'))['total'] or 0
+            )
+            total_credit = total_credit + total_inputs
+            credit_bill_percentage = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0    
+
+
+
+            
+            photo_url = grower.photo.url if grower.photo else None
+            grower_bill_totals = grower.cg_bills.aggregate(
+                total_debt=Sum('debt_bill'),
+                total_credit=Sum('credit_bill'),
+            )
+            grower_total_bills_amount = float(grower_bill_totals['total_debt'] or 0)
+            grower_total_credit = float(grower_bill_totals['total_credit'] or 0)
+            grower_total_inputs = float(ComProductDelivery.objects.filter(
+                landlord=grower,
+                byear=ctx['byear'],
+            ).aggregate(total=Sum('amount'))['total'] or 0)
+            last_credit_bill = grower.cg_bills.filter(
+                byear=ctx['byear'],
+            ).order_by('-sfdate', '-rtime', '-bill_no').values_list(
+                'credit_bill', flat=True
+            ).first() or 0
+
+
+            
+            grower_credit_bill_percentage = (
+                (grower_total_credit + grower_total_inputs) * 100.0 / grower_total_bills_amount
+                if grower_total_bills_amount else 0.0
+            )
+            
+            growers_data.append({
+                "LLordID": str(grower.LLordID),
+                "LName": str(grower.LName or ""),
+                "FName": str(grower.FName or ""),
+                "Address": str(grower.Address or "Not provided"),
+                "LMobile": str(grower.LMobile or "Not provided"),
+                "status": str(grower.status or "Active"),
+                "photo": photo_url,
+                "catagory_name": str(grower.catagory if grower.catagory else "Seed Grower"),
+                "total_bills": int(grower.cg_bills.count()),
+                "last_credit_bill": float(last_credit_bill),
+                "total_bills_amount": grower_total_bills_amount,
+                "total_due": float(grower_total_bills_amount - (grower_total_credit + grower_total_inputs)),
+                "total_paid": float(grower_total_credit + grower_total_inputs),
+                "credit_bill_percentage": grower_credit_bill_percentage
+            })
+        except Exception as e:
+            print(f"Error processing grower {grower.LLordID}: {e}")
+
+    # JSON serialization
+    try:
+        growers_data_json = safe_json_serialize(growers_data)
+    except Exception as e:
+        print(f"JSON Serialization Error: {e}")
+        growers_data_json = "[]"
+
+    # Categories
+    categories = Category.objects.filter(com_id=ctx["com_id"]).order_by("pk")
+
+    # ============================================================
+    # CONTEXT
+    # ============================================================
+    
+    context = {
+        # Grower data
+        "total_growers": total_count_growers,
+        "growers": current_growers,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        
+        # Pagination info
+        "total_count": total_count,
+        "start_index": start_index,
+        "end_index": end_index,
+        "per_page": per_page,
+        "rows_per_page": ROWS_PER_PAGE_OPTIONS,
+        
+        # Search and sort
+        "search_query": search_query,
+        "search": search_query,
+        "sort": sort,
+        "selected_sort": sort,
+        
+        # Categories
+        "categories": categories,
+        "byear": ctx.get('byear'),
+        
+        # JSON data for modal
+        "growers_data_json": growers_data_json,
+    }
+
+    return render(request, "seed_growers/about/grower_list.html", context)
+
+
+# ============================================================================
+# GROWER EDIT VIEW
+# ============================================================================
+
+@login_required
+def grower_edit(request, llord_id): # type: ignore
+    """Edit grower information."""
+    ctx = get_company_context(request)
+    
+    grower = get_object_or_404(
+        Landlord,
+        LLordID=llord_id,
+        com_id=ctx['com_id'],
+        catagory_id=GROWER_CATEGORY
+    )
+    
+    if request.method == 'POST':
+        grower.FName = request.POST.get('FName', grower.FName).strip()
+        grower.LName = request.POST.get('LName', grower.LName or '').strip()
+        grower.Address = request.POST.get('Address', grower.Address or '').strip()
+        grower.LMobile = request.POST.get('LMobile', grower.LMobile or '').strip()
+        grower.status = request.POST.get('status', grower.status)
+        
+        cat_id = request.POST.get('catagory')
+        if cat_id:
+            try:
+                grower.catagory = Category.objects.get(id=cat_id)
+            except Category.DoesNotExist:
+                pass
+        
+        if 'photo' in request.FILES:
+            grower.photo = request.FILES['photo']
+        
+        grower.save()
+        messages.success(request, f"Grower {grower.LLordID} updated successfully!")
+        return redirect('seed_growers:grower_list')
+    
+    categories = Category.objects.filter(com_id=ctx['com_id']).order_by('pk')
+    
+    return render(request, 'seed_growers/about/grower_edit.html', {
+        'grower': grower,
+        'categories': categories,
+        'title': f'Edit Grower - {grower.LLordID}',
+    })
+
+
+# ============================================================================
+# GROWER DELETE VIEW
+# ============================================================================
+
+@login_required
+def grower_delete(request, llord_id):
+    """Delete a grower."""
+    ctx = get_company_context(request)
+    
+    grower = get_object_or_404(
+        Landlord,
+        LLordID=llord_id,
+        com_id=ctx['com_id'],
+        catagory_id=GROWER_CATEGORY
+    )
+    
+    if request.method == 'POST':
+        grower_id = grower.LLordID
+        grower.delete()
+        messages.success(request, f"Grower {grower_id} deleted successfully!")
+        return redirect('seed_growers:grower_list')
+    
+    return render(request, 'seed_growers/about/grower_confirm_delete.html', {
+        'grower': grower,
+    })
+
+
+# ============================================================================
+# GROWER EDIT AJAX VIEW
+# ============================================================================
+
+@login_required
+def grower_edit_ajax(request):
+    """AJAX view to update a grower inline."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request"})
+    
+    llord_id = request.POST.get("LLordID")
+    try:
+        grower = Landlord.objects.get(LLordID=llord_id)
+    except Landlord.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Grower not found."})
+    
+    grower.LName = request.POST.get("LName", grower.LName)
+    grower.FName = request.POST.get("FName", grower.FName)
+    grower.Address = request.POST.get("Address", grower.Address)
+    grower.LMobile = request.POST.get("LMobile", grower.LMobile)
+    
+    cat_id = request.POST.get("category")
+    if cat_id:
+        try:
+            grower.catagory = Category.objects.get(id=cat_id)
+        except Category.DoesNotExist:
+            grower.catagory = None
+    else:
+        grower.catagory = None
+    
+    grower.save()
+    
+    return JsonResponse({
+        "success": True,
+        "updated_grower": {
+            "LLordID": grower.LLordID,
+            "LName": grower.LName,
+            "FName": grower.FName,
+            "Address": grower.Address,
+            "LMobile": grower.LMobile,
+            "catagory_id": grower.catagory if grower.catagory else None,
+            "category_name": grower.catagory if grower.catagory else ""
+        }
+    })
+
+
+# ============================================================================
+# GROWER EDIT VIEW
+# ============================================================================
+
+@login_required
+def grower_edit(request, llord_id):
+    """Edit grower information."""
+    ctx = get_company_context(request)
+    
+    grower = get_object_or_404(
+        Landlord,
+        LLordID=llord_id,
+        com_id=ctx['com_id'],
+        catagory_id=GROWER_CATEGORY
+    )
+    
+    if request.method == 'POST':
+        grower.FName = request.POST.get('FName', grower.FName).strip()
+        grower.LName = request.POST.get('LName', grower.LName or '').strip()
+        grower.Address = request.POST.get('Address', grower.Address or '').strip()
+        grower.LMobile = request.POST.get('LMobile', grower.LMobile or '').strip()
+        grower.status = request.POST.get('status', grower.status)
+        
+        cat_id = request.POST.get('catagory')
+        if cat_id:
+            try:
+                grower.catagory = Category.objects.get(id=cat_id)
+            except Category.DoesNotExist:
+                pass
+        
+        if 'photo' in request.FILES:
+            grower.photo = request.FILES['photo']
+        
+        grower.save()
+        messages.success(request, f"Grower {grower.LLordID} updated successfully!")
+        return redirect('seed_growers:grower_list')
+    
+    categories = Category.objects.filter(com_id=ctx['com_id']).order_by('pk')
+    
+    return render(request, 'seed_growers/about/grower_edit.html', {
+        'grower': grower,
+        'categories': categories,
+        'title': f'Edit Grower - {grower.LLordID}',
+    })
+
+
+# ============================================================================
+# GROWER DELETE VIEW
+# ============================================================================
+
+@login_required
+def grower_delete(request, llord_id):
+    """Delete a grower."""
+    ctx = get_company_context(request)
+    
+    grower = get_object_or_404(
+        Landlord,
+        LLordID=llord_id,
+        com_id=ctx['com_id'],
+        catagory_id=GROWER_CATEGORY
+    )
+    
+    if request.method == 'POST':
+        grower_id = grower.LLordID
+        grower.delete()
+        messages.success(request, f"Grower {grower_id} deleted successfully!")
+        return redirect('seed_growers:grower_list')
+    
+    return render(request, 'seed_growers/about/grower_confirm_delete.html', {
+        'grower': grower,
+    })
+
+
+
+
+# ============================================================================
+# GROWER EDIT VIEW
+# ============================================================================
+
+@login_required
+def grower_edit(request, llord_id):
+    """
+    Edit grower information.
+    """
+    ctx = get_company_context(request)
+    
+    # ✅ Get the grower using LLordID (primary key)
+    grower = get_object_or_404(
+        Landlord, 
+        LLordID=llord_id,
+        com_id=ctx['com_id'],
+        catagory_id=GROWER_CATEGORY
+    )
+    
+    if request.method == 'POST':
+        # Update fields
+        grower.FName = request.POST.get('FName', grower.FName).strip()
+        grower.LName = request.POST.get('LName', grower.LName or '').strip()
+        grower.Address = request.POST.get('Address', grower.Address or '').strip()
+        grower.LMobile = request.POST.get('LMobile', grower.LMobile or '').strip()
+        grower.status = request.POST.get('status', grower.status)
+        
+        # Update category if provided
+        cat_id = request.POST.get('catagory')
+        if cat_id:
+            try:
+                grower.catagory = Category.objects.get(id=cat_id)
+            except Category.DoesNotExist:
+                pass
+        
+        # Handle photo upload
+        if 'photo' in request.FILES:
+            grower.photo = request.FILES['photo']
+        
+        grower.save()
+        messages.success(request, f"Grower {grower.LLordID} updated successfully!")
+        return redirect('seed_growers:grower_list')
+    
+    # GET request - show edit form
+    categories = Category.objects.filter(com_id=ctx['com_id']).order_by('pk')
+    
+    return render(request, 'seed_growers/about/grower_edit.html', {
+        'grower': grower,
+        'categories': categories,
+        'title': f'Edit Grower - {grower.LLordID}',
+    })
+
+
+# ============================================================================
+# GROWER DELETE VIEW
+# ============================================================================
+
+# @login_required
+# def grower_delete(request, llord_id):
+#     """
+#     Delete a grower.
+#     """
+#     pass
+    # ctx = get_company_context(request)
+    
+    # grower = get_object_or_404(
+    #     Landlord, 
+    #     LLordID=llord_id,
+    #     com_id=ctx['com_id'],
+    #     catagory_id=GROWER_CATEGORY
+    # )
+    
+    # if request.method == 'POST':
+    #     grower_id_display = grower.LLordID
+    #     grower.delete()
+    #     messages.success(request, f"Grower {grower_id_display} deleted successfully!")
+    #     return redirect('seed_growers:grower_list')
+    
+    # return render(request, 'seed_growers/about/grower_confirm_delete.html', {
+    #     'grower': grower,
+    # })
+
+
+
+
+# ============================================================================
+# CG BILL CRUD VIEWS
+# ============================================================================
 
 @login_required
 def cg_bill_list(request):
-    # Get user profile
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    user_com_id = profile.com_id
-    user_byear = profile.byear
-
-
-    search_query = request.GET.get('search', '').strip()
-
-    if user_com_id:
-        bills_qs = CgBill.objects.filter(com_id=user_com_id, byear=user_byear).order_by('bill_no')
-
-        if search_query:
-            # Try to convert search_query to decimal for numeric fields
-            try:
-                search_decimal = Decimal(search_query)
-            except (InvalidOperation, ValueError):
-                search_decimal = None
-
-            bills_qs = bills_qs.filter(
-                Q(bill_no__icontains=search_query) |
-                Q(cc_ID__LName__icontains=search_query) |
-                Q(Descr__icontains=search_query) |
-                Q(entryperson__em_Name__icontains=search_query) |
-                (Q(credit_bill=search_decimal) if search_decimal is not None else Q()) |
-                (Q(debt_bill=search_decimal) if search_decimal is not None else Q())
-            )
-    else:
+    """List all CG bills with search, sorting, and totals."""
+    # ✅ get_company_context ব্যবহার করুন
+    ctx = get_company_context(request)
+    user_com_id = ctx['com_id']
+    user_byear = ctx['byear']
+    
+    if not user_com_id:
         messages.warning(request, "Your company ID is not set.")
         bills_qs = CgBill.objects.none()
-
-    # Order by recent entries
-    bills_qs = bills_qs.order_by('-rtime')
-
-    # Pagination
-    paginator = Paginator(bills_qs, 10)  # 10 bills per page
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    # Totals for filtered queryset
+    else:
+        bills_qs = CgBill.objects.select_related('cc_ID', 'entryperson', 'com_id', 'byear').filter(
+            com_id=user_com_id, byear=user_byear
+        )
+    
+    # Search
+    search_query = request.GET.get('search', '').strip()
+    if search_query:
+        search_decimal = None
+        try:
+            search_decimal = Decimal(search_query)
+        except (InvalidOperation, ValueError):
+            pass
+        
+        search_filter = (
+            Q(bill_no__icontains=search_query) |
+            Q(cc_ID__LName__icontains=search_query) |
+            Q(cc_ID__FName__icontains=search_query) |
+            Q(cc_ID__LLordID__icontains=search_query) |
+            Q(Descr__icontains=search_query) |
+            Q(entryperson__em_Name__icontains=search_query)
+        )
+        
+        if search_decimal is not None:
+            search_filter |= Q(credit_bill=search_decimal) | Q(debt_bill=search_decimal)
+        
+        bills_qs = bills_qs.filter(search_filter)
+    
+    # Sorting
+    sort = request.GET.get('sort', '-rtime').strip()
+    allowed_sort = [
+        'bill_no', '-bill_no', 'sfdate', '-sfdate',
+        'cc_ID__FName', '-cc_ID__FName', 'cc_ID__LName', '-cc_ID__LName',
+        'cc_ID__LLordID', '-cc_ID__LLordID',
+        'debt_bill', '-debt_bill', 'credit_bill', '-credit_bill',
+        'rtime', '-rtime'
+    ]
+    sort = sort if sort in allowed_sort else '-rtime'
+    bills_qs = bills_qs.order_by(sort, '-bill_no')
+    
+    # Totals (before pagination)
     totals = bills_qs.aggregate(
         total_credit=Sum('credit_bill'),
-        total_debt=Sum('debt_bill')
+        total_debt=Sum('debt_bill'),
     )
-    total_credit = totals.get('total_credit') or 0
-    total_debt = totals.get('total_debt') or 0
+    total_credit = totals.get('total_credit') or Decimal('0')
+    total_debt = totals.get('total_debt') or Decimal('0')
     total_due = total_debt - total_credit
-
-    # Totals per Customer Group (cc_ID)
+    
+    # Per-grower totals
     class TotalObj:
         def __init__(self, credit, debt):
             self.credit = credit
             self.debt = debt
-
+    
     cg_totals = {}
-    cg_ids = bills_qs.values_list('cc_ID', flat=True).distinct()
-
-    for cg in cg_ids:
+    for cg in bills_qs.values_list('cc_ID', flat=True).distinct():
         agg = bills_qs.filter(cc_ID=cg).aggregate(
             total_credit=Sum('credit_bill'),
-            total_debt=Sum('debt_bill')
+            total_debt=Sum('debt_bill'),
         )
-        credit = agg.get('total_credit') or 0
-        debt = agg.get('total_debt') or 0
-        cg_totals[cg] = TotalObj(credit, debt)
-
+        cg_totals[cg] = TotalObj(
+            credit=agg.get('total_credit') or Decimal('0'),
+            debt=agg.get('total_debt') or Decimal('0')
+        )
+    
+    pagination = paginate_queryset(bills_qs, request)
+    
     return render(request, 'seed_growers/payment/cgbill_list.html', {
-        'bills': page_obj,
+        'bills': pagination['page_obj'],
+        'page_obj': pagination['page_obj'],
         'search': search_query,
+        'search_query': search_query,
+        'sort': sort,
+        'selected_sort': sort,
+        'per_page': pagination['per_page'],
+        'rows_per_page': pagination['rows_per_page'],
         'totals': totals,
+        'total_credit': total_credit,
+        'total_debt': total_debt,
         'total_due': total_due,
-        'cg_totals': cg_totals
+        'cg_totals': cg_totals,
     })
 
-#==========================
-
-# Total Cg bill PDFList all SeedSendToSPPC recordsT
-#==========================
-from django.http import HttpResponse
-from django.db.models import Sum, F, FloatField, ExpressionWrapper
-from django.contrib.staticfiles import finders
-from datetime import datetime
-
-from reportlab.platypus import (
-    SimpleDocTemplate, Table, TableStyle,
-    Paragraph, Spacer, Image
-)
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.lib.pagesizes import A4
-
-from .models import CgBill
-
-
-def total_cg_export_pdf(request):
-
-    user = request.user.profile
-    user_com_id = user.com_id
-    user_byear = user.byear
-    user_company_name =user.com_id.cname if user.com_id.cname else None
-
-    print("Company Name:", user_company_name)   # Debugging line
-    # ======================
-    # 📊 DATA (same as your view)
-    # ======================
-    cgbills = CgBill.objects.filter(
-        cc_ID__category=3,
-        com_id=user_com_id,
-        byear=user_byear
-    )
-
-    landlord_totals = (
-        cgbills.values('cc_ID', 'cc_ID__LName')
-        .annotate(
-            total_debt=Sum('debt_bill'),
-            total_credit=Sum('credit_bill'),
-            total_due=Sum(F('debt_bill') - F('credit_bill'), output_field=FloatField()),
-            credit_bill_percentage=ExpressionWrapper(
-                Sum('credit_bill') * 100.0 / Sum('debt_bill'),
-                output_field=FloatField()
-            ),
-            bill_count=Sum(1),
-        )
-        .order_by('cc_ID__LName')
-    )
-
-    grand_totals = cgbills.aggregate(
-        total_debt=Sum('debt_bill'),
-        total_credit=Sum('credit_bill'),
-        total_credit_percentage=ExpressionWrapper(
-            Sum('credit_bill') * 100.0 / Sum('debt_bill'),
-            output_field=FloatField()
-        )
-    )
-
-    grand_total_due = (grand_totals['total_debt'] or 0) - (grand_totals['total_credit'] or 0)
-
-    # ======================
-    # 📄 RESPONSE
-    # ======================
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename=cg_bill_summary.pdf'
-
-    doc = SimpleDocTemplate(
-        response,
-        pagesize=A4,
-        rightMargin=20,
-        leftMargin=20,
-        topMargin=40,
-        bottomMargin=60
-    )
-
-    styles = getSampleStyleSheet()
-    elements = []
-
-    # ======================
-    # 🏢 LOGO (FIXED SAFE WAY)
-    # ======================
-    #logo_path = finders.find("images/company_logo.png") # Adjust path as needed
-
-    # if logo_path:
-    #     logo = Image(logo_path, width=60, height=60)
-    #     elements.append(logo)
-
-    # ======================
-    # 🏢 HEADER
-    # ======================
-    elements.append(Paragraph("<b>{user_company_name}</b>", styles['Title']))
-    elements.append(Paragraph("CG Bills Summary Report", styles['Heading3']))
-    elements.append(Spacer(1, 10))
-
-    # ======================
-    # 📊 TABLE
-    # ======================
-    data = [[
-        "Seed Growers",
-        "Bills",
-        "Debt",
-        "Credit",
-        "Due",
-        "Credit %"
-    ]]
-
-    for l in landlord_totals:
-        debt = l['total_debt'] or 0
-        credit = l['total_credit'] or 0
-        due = debt - credit
-
-        percent = l['credit_bill_percentage'] or 0
-
-        data.append([
-            f"{l['cc_ID__LName']} ({l['cc_ID'][-7:] if l['cc_ID'] else ''})",
-            l['bill_count'] or 0,
-            round(debt, 2),
-            round(credit, 2),
-            round(due, 2),
-            f"{round(percent, 2)}%"
-        ])
-
-    data.append([
-        "GRAND TOTAL",
-        "",
-        round(grand_totals['total_debt'] or 0, 2),
-        round(grand_totals['total_credit'] or 0, 2),
-        round(grand_total_due, 2),
-        f"{round(grand_totals['total_credit_percentage'] or 0, 2)}%"
-    ])
-
-    table = Table(data, repeatRows=1)
-
-    table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.darkblue),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-        ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
-
-        ('BACKGROUND', (0, -1), (-1, -1), colors.lightgrey),
-        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-    ]))
-
-    elements.append(table)
-
-    # ======================
-    # ✍️ SIGNATURE BOX
-    # ======================
-    elements.append(Spacer(1, 40))
-    elements.append(Paragraph("__________________________", styles['Normal']))
-    elements.append(Paragraph("Manager Approval Signature", styles['Normal']))
-
-    # ======================
-    # 🖨️ FOOTER (PAGE + DATE + SYSTEM)
-    # ======================
-    def footer(canvas, doc):
-        canvas.saveState()
-
-        page = canvas.getPageNumber()
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-        canvas.setFont('Helvetica', 9)
-        canvas.drawString(30, 20, "Generated by system")
-        canvas.drawString(250, 20, now)
-        canvas.drawRightString(550, 20, f"Page {page}")
-
-        canvas.restoreState()
-
-    doc.build(elements, onFirstPage=footer, onLaterPages=footer)
-
-    return response
-    
-#==========================
-# Create new CgBill
-#==========================
-from django.conf import settings
-import os
-
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from django.utils import translation
-from seed_growers.models import CgBill
-from account.models import UserProfile
-from seed_growers.forms import CgBillForm
 
 @login_required
 def cg_bill_create(request):
-    # Get or create user profile
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
+    """Create a new CG bill."""
+    profile = get_user_profile(request)
+    
     if request.method == "POST":
         form = CgBillForm(request.POST, request.FILES, com_id=profile.com_id)
-
-        # Debugging (optional)
-        # print("POST data:", request.POST)
-        # print("FILES:", request.FILES)
-
         if form.is_valid():
             bill = form.save(commit=False)
-            
-            # Auto assign fields
             bill.com_id = profile.com_id
             bill.byear = profile.byear
             bill.entryperson = profile.login_emp
-
-            # Handle image safely
-            if bill.image:
-                try:
-                    print("File path:", bill.image.path)
-                except NotImplementedError:
-                    print("File name:", bill.image.name)
-
-            # Auto-generate bill_no if missing
+            
             if not bill.bill_no:
                 with transaction.atomic():
-                    bill.bill_no = bill.generate_bill_no()  # ensure atomic
-
+                    bill.bill_no = bill.generate_bill_no()
+            
             bill.save()
             messages.success(request, "CgBill created successfully!")
             return redirect('seed_growers:cg_bill_list')
         else:
-            print("Form errors:", form.errors)
-
+            messages.error(request, "Please correct the errors below.")
     else:
         form = CgBillForm(com_id=profile.com_id)
-
+    
     return render(request, 'seed_growers/payment/cgbill_form.html', {
         'form': form,
         'title': 'Add New CgBill'
     })
 
-    
-#==========================
-# Edit existing CgBill
-#==========================
-from datetime import datetime
-from django.contrib import messages
-from django.shortcuts import render, redirect, get_object_or_404
-
 
 @login_required
 def cg_bill_edit(request, bill_no):
-    # Get user profile
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
-    # Get the bill to edit
+    """Edit an existing CG bill."""
+    profile = get_user_profile(request)
     cgbill = get_object_or_404(CgBill, bill_no=bill_no)
-
+    
     if request.method == "POST":
-        # Bind form with POST data and files
         form = CgBillForm(request.POST, request.FILES, instance=cgbill, com_id=profile.com_id)
-
         if form.is_valid():
-            # Save form but don't commit yet
             bill = form.save(commit=False)
-
-            # --- Handle sfdate properly ---
-            # sfdate_str = request.POST.get('sfdate')
-            # if sfdate_str:
-            #     bill.sfdate = datetime.strptime(sfdate_str, '%Y-%m-%d').date()
-
-            # --- Ensure required fields ---
+            
+            # Handle date separately
+            sfdate_str = request.POST.get('sfdate')
+            if sfdate_str:
+                try:
+                    bill.sfdate = datetime.strptime(sfdate_str, "%Y-%m-%d").date()
+                except ValueError:
+                    messages.error(request, "Invalid date format.")
+                    return redirect('seed_growers:cg_bill_edit', bill_no=bill_no)
+            
             bill.com_id = profile.com_id
-            bill.byear = profile.byear              # must be a Byear instance
+            bill.byear = profile.byear
             bill.entryperson = profile.login_emp
-
-            # --- Handle cc_ID (Landlord FK) ---
-            # cc_id_value = request.POST.get('cc_ID')
-            # if cc_id_value:
-            #     # Assign by instance
-            #     try:
-            #         bill.cc_ID = Landlord.objects.get(pk=cc_id_value)
-            #     except Landlord.DoesNotExist:
-            #         messages.error(request, f"Selected Landlord ({cc_id_value}) does not exist.")
-            #         return redirect('seed_growers:cg_bill_edit', bill_no=bill_no)
-
-            # Save the bill
             bill.save()
-
+            
             messages.success(request, f"CgBill #{bill_no} updated successfully!")
             return redirect('seed_growers:cg_bill_list')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
-        # GET request: populate form with instance
         form = CgBillForm(instance=cgbill, com_id=profile.com_id)
-
+    
     return render(request, 'seed_growers/payment/cgbill_form.html', {
         'form': form,
         'title': f'Edit Bill {bill_no}',
@@ -458,11 +889,9 @@ def cg_bill_edit(request, bill_no):
     })
 
 
-#==========================
-# Delete CgBill
-#==========================
 @login_required
 def cg_bill_delete(request, bill_no):
+    """Delete a CG bill."""
     bill = get_object_or_404(CgBill, bill_no=bill_no)
     if request.method == "POST":
         bill.delete()
@@ -470,327 +899,179 @@ def cg_bill_delete(request, bill_no):
         return redirect('seed_growers:cg_bill_list')
     return render(request, 'seed_growers/payment/cgbill_confirm_delete.html', {'bill': bill})
 
-#==========================
-# View details of CgBill
-#==========================
+
 @login_required
 def cg_bill_detail(request, pk):
+    """View CG bill details."""
     bill = get_object_or_404(CgBill, pk=pk)
     return render(request, 'seed_growers/cgbill_detail.html', {'bill': bill})
-#=======================
-# Bii date Search
-#=======================
-from django.db.models import Q
+
+
+# ============================================================================
+# CG BILL SEARCH & REPORT VIEWS
+# ============================================================================
 
 @login_required
 def bill_date_search(request):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
+    """Search bills by date range with cumulative totals."""
+    ctx = get_company_context(request)
     
-    from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
-    search = request.GET.get('search', '')
-    search = search.strip()  # ✅ Remove leading/trailing spaces
+    cgbills = CgBill.objects.filter(com_id=ctx['com_id'], byear=ctx['byear']).order_by('bill_no')
     
-    cgbills = CgBill.objects.filter(com_id=user_com_id, byear=user_byear).order_by('bill_no')
+    # Date filters
+    from_date = request.GET.get('from_date', '').strip()
+    to_date = request.GET.get('to_date', '').strip()
+    cgbills = apply_date_filter(cgbills, from_date, to_date)
     
-    # Date range search           
-    if from_date and to_date:
-        cgbills = cgbills.filter(sfdate__range=[from_date,to_date])
-    
-    # Only from date    
-    elif from_date:
-       cgbills = cgbills.filter(sfdate__gte=from_date)
-        
-    elif to_date:
-        cgbills = cgbills.filter(sfdate__lte=to_date)   
-        
-    # Text search (Bill No / CG ID)
-    
+    # Text search
+    search = request.GET.get('search', '').strip()
     if search:
         cgbills = cgbills.filter(
-        Q(bill_no__icontains=search) |
-        Q(cc_ID__LLordID__icontains=search) |
-        Q(cc_ID__LName__icontains=search)
-    )   
+            Q(bill_no__icontains=search) |
+            Q(cc_ID__LLordID__icontains=search) |
+            Q(cc_ID__LName__icontains=search)
+        )
+    
+    # Totals (before pagination)
     totals = cgbills.aggregate(
-    total_credit=Sum('credit_bill'),
-    total_debt=Sum('debt_bill')
-   )
-
-    total_credit = totals['total_credit'] or 0
-    total_debt = totals['total_debt'] or 0
-
+        total_credit=Sum('credit_bill'),
+        total_debt=Sum('debt_bill'),
+    )
+    total_credit = totals.get('total_credit') or 0
+    total_debt = totals.get('total_debt') or 0
     dues = total_debt - total_credit
-        
-    return render(request, 'seed_growers/payment/bill_date_search.html',
-                  {'from_date' : from_date,
-                   'to_date' : to_date,
-                   'search' :  search,
-                   'cgbills' : cgbills,     
-                    'totals' : totals,
-                    'dues' : dues,
-                      })
+    
+    # Cumulative credit (before pagination)
+    cgbills = cgbills.annotate(
+        cumulative_credit=Window(
+            expression=Sum(Coalesce('credit_bill', 0, output_field=DecimalField(max_digits=18, decimal_places=2))),
+            order_by=F('bill_no').asc(),
+        )
+    )
+    
+    pagination = paginate_queryset(cgbills, request)
+    
+    return render(request, 'seed_growers/payment/bill_date_search.html', {
+        'from_date': from_date,
+        'to_date': to_date,
+        'search': search,
+        'cgbills': pagination['page_obj'].object_list,
+        'page_obj': pagination['page_obj'],
+        'per_page': pagination['per_page'],
+        'rows_per_page': pagination['rows_per_page'],
+        'totals': totals,
+        'total_credit': total_credit,
+        'total_debt': total_debt,
+        'dues': dues,
+    })
 
-#====================
-
-
-from django.db.models import Sum, F, FloatField, ExpressionWrapper
 
 @login_required
 def cgbill_total_bill(request):
-    user, created = UserProfile.objects.get_or_create(user=request.user)
-    user_com_id = user.com_id
-    user_byear = user.byear
+    """Get total bill summary by grower."""
+    ctx = get_company_context(request)
     
-
-    # Filter CgBill for category 3 Landlords and this company
-    cgbills = CgBill.objects.filter(cc_ID__category=3, com_id=user_com_id, byear=user_byear).order_by('cc_ID__LName')
+    cgbills = CgBill.objects.filter(
+        cc_ID__catagory=GROWER_CATEGORY,
+        com_id=ctx['com_id'],
+        byear=ctx['byear'],
+    ).order_by('cc_ID__LName')
     
-    # Compute total credit first (needed for percentage)
-    total_credit = cgbills.values('cc_ID', 'cc_ID__LName').aggregate(total=Sum('credit_bill'))['total'] or 1  # avoid division by zero 
+    # Subquery for total inputs
+    total_inputs_subquery = ComProductDelivery.objects.filter(
+        landlord_id=OuterRef('cc_ID'),
+        byear=ctx['byear'],
+    ).values('landlord_id').annotate(total=Sum('amount')).values('total')
     
-    # Group by Landlord
-    landlord_totals = (
-        cgbills
-        .values('cc_ID', 'cc_ID__LName')  # group by Landlord
-        .annotate(
-            total_debt=Sum('debt_bill'),
-            total_credit=Sum('credit_bill'),
-            total_due=Sum(F('debt_bill') - F('credit_bill'), output_field=FloatField()),
-            credit_bill_percentage=ExpressionWrapper(
-            Sum('credit_bill') * 100.0 / Sum('debt_bill'),
-            output_field=FloatField()
-        ),            
-            bill_count=Sum(1),  # optional: number of bills
-        )
-        .order_by('cc_ID__LName')
-    )
-
-    # Overall totals
-    grand_totals = cgbills.aggregate(
+    # Group by grower
+    landlord_totals_query = cgbills.values('cc_ID', 'cc_ID__FName', 'cc_ID__LName').annotate(
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill'),
-        total_credit_percentage=ExpressionWrapper(
-        Sum('credit_bill') * 100.0 / Sum('debt_bill'),
-        output_field=FloatField(), 
-        )
+        total_inputs=Coalesce(
+            Subquery(total_inputs_subquery, output_field=DecimalField(max_digits=12, decimal_places=2)),
+            Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
+        ),
+        bill_count=Count('bill_no'),
+    ).order_by('cc_ID__LName')
+    
+    # Calculate derived fields in Python
+    landlord_totals = list(landlord_totals_query)
+    for item in landlord_totals:
+        total_debt = float(item.get('total_debt') or 0)
+        total_credit = float(item.get('total_credit') or 0)
+        total_inputs = float(item.get('total_inputs') or 0)
+        item['total_due'] = total_debt - (total_credit + total_inputs)
+        item['credit_bill_percentage'] = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0
+    
+    # Grand totals
+    grand_totals_raw = cgbills.aggregate(
+        total_debt=Sum('debt_bill'),
+        total_credit=Sum('credit_bill'),
     )
-    grand_total_due = (grand_totals['total_debt'] or 0) - (grand_totals['total_credit'] or 0)
-
+    total_debt = float(grand_totals_raw['total_debt'] or 0)
+    total_credit = float(grand_totals_raw['total_credit'] or 0)
+    
+    total_inputs = float(
+        ComProductDelivery.objects.filter(
+            landlord__catagory=GROWER_CATEGORY,
+            landlord__com_id=ctx['com_id'],
+            byear=ctx['byear'],
+        ).aggregate(total=Sum('amount'))['total'] or 0
+    )
+    
+    credit_bill_percentage = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0
+    
     return render(request, 'seed_growers/payment/cgbill_total_bill.html', {
         'landlord_totals': landlord_totals,
-        'grand_totals': grand_totals,
-        'grand_total_due': grand_total_due
+        'grand_totals': {
+            'total_debt': total_debt,
+            'total_credit': total_credit,
+            'credit_bill_percentage': credit_bill_percentage,
+        },
+        'grand_total_due': total_debt - (total_credit + total_inputs),
+        'total_inputs': total_inputs,
     })
 
-# ============================
-# seed-growers-report-views-end
-# ============================
 
-# from decimal import Decimal
-
-# from django.shortcuts import render
-# from django.db.models import Sum, OuterRef, Subquery, DecimalField
-# from django.db.models.functions import Coalesce
-
-# from .models import CgBill
-# from account.models import Landlord, ComProductDelivery, UserProfile
-
-
-# def seed_grower_report(request):
-#     user, created = UserProfile.objects.get_or_create(user=request.user)
-
-#     selected_byear = user.byear
-
-#     # -------------------------
-#     # Subqueries
-#     # -------------------------
-
-#     debt_sq = (
-#         CgBill.objects
-#         .filter(cc_ID=OuterRef('pk'), byear_id=selected_byear)
-#         .values('cc_ID')
-#         .annotate(total=Sum('debt_bill'))
-#         .values('total')
-#     )
-
-#     credit_sq = (
-#         CgBill.objects
-#         .filter(cc_ID=OuterRef('pk'), byear_id=selected_byear)
-#         .values('cc_ID')
-#         .annotate(total=Sum('credit_bill'))
-#         .values('total')
-#     )
-
-#     delivery_sq = (
-#         ComProductDelivery.objects
-#         .filter(landlord=OuterRef('pk'), byear_id=selected_byear)
-#         .values('landlord')
-#         .annotate(total=Sum('amount'))
-#         .values('total')
-#     )
-
-#     # -------------------------
-#     # Main Queryset
-#     # -------------------------
-
-#     growers = (
-#         Landlord.objects
-#         .filter(category=3)
-#         .annotate(
-#             total_debt=Coalesce(
-#                 Subquery(debt_sq),
-#                 Decimal('0.00'),
-#                 output_field=DecimalField(max_digits=18, decimal_places=2)
-#             ),
-#             total_credit=Coalesce(
-#                 Subquery(credit_sq),
-#                 Decimal('0.00'),
-#                 output_field=DecimalField(max_digits=18, decimal_places=2)
-#             ),
-#             total_delivery_amount=Coalesce(
-#                 Subquery(delivery_sq),
-#                 Decimal('0.00'),
-#                 output_field=DecimalField(max_digits=18, decimal_places=2)
-#             ),
-#         )
-#         .order_by('LName', 'LLordID')
-#     )
-
-#     # -------------------------
-#     # Report Calculation
-#     # -------------------------
-
-#     report_data = []
-
-#     grand_debt = Decimal('0.00')
-#     grand_credit = Decimal('0.00')
-#     grand_due = Decimal('0.00')
-#     grand_delivery = Decimal('0.00')
-
-#     for g in growers:
-
-#         due = g.total_debt - (g.total_credit + g.total_delivery_amount)
-
-#         credit_percent = (
-#             ((g.total_credit + g.total_delivery_amount) / g.total_debt) * 100
-#             if g.total_debt > 0 else 0
-#         )
-
-#         report_data.append({
-#             'grower': g,
-#             'total_debt': g.total_debt,
-#             'total_credit': g.total_credit,
-#             'total_due': due,
-#             'total_delivery_amount': g.total_delivery_amount,
-#             'credit_percent': round(credit_percent, 2),
-#         })
-
-#         grand_debt += g.total_debt
-#         grand_credit += g.total_credit
-#         grand_due += due
-#         grand_delivery += g.total_delivery_amount
-
-#     grand_credit_percent = (
-#         ((grand_credit + grand_delivery) / grand_debt) * 100
-#         if grand_debt > 0 else 0
-#     )
-
-#     context = {
-#         'report_data': report_data,
-#         'grand_debt': grand_debt,
-#         'grand_credit': grand_credit,
-#         'grand_due': grand_due,
-#         'grand_delivery': grand_delivery,
-#         'grand_credit_percent': round(grand_credit_percent, 2),
-#     }
-
-#     return render(
-#         request,
-#         'seed_growers/reports/seed_grower_report.html',
-#         context
-#     )
-
-#=======THIS VERY MUCH HARD TO UNDERSTAND BUT FASTER ========
-from decimal import Decimal
-
-from django.shortcuts import render
-from django.db.models import Sum
-
-from .models import CgBill
-from account.models import Landlord, ComProductDelivery, UserProfile
-
+# ============================================================================
+# SEED GROWER REPORT VIEW
+# ============================================================================
 
 def seed_grower_report(request):
+    """Generate seed grower report."""
     user, created = UserProfile.objects.get_or_create(user=request.user)
     selected_byear = user.byear
-
-    # --------------------------------------
-    # 1. Aggregate ALL bills in ONE query
-    # --------------------------------------
-    bill_data = (
-        CgBill.objects
-        .filter(byear_id=selected_byear)
-        .values('cc_ID')
-        .annotate(
-            total_debt=Sum('debt_bill'),
-            total_credit=Sum('credit_bill'),
-        )
+    
+    # Aggregate bills in one query
+    bill_data = CgBill.objects.filter(byear=selected_byear).values('cc_ID').annotate(
+        total_debt=Sum('debt_bill'),
+        total_credit=Sum('credit_bill'),
     )
-
-    bill_map = {
-        row['cc_ID']: row for row in bill_data
-    }
-
-    # --------------------------------------
-    # 2. Aggregate ALL deliveries in ONE query
-    # --------------------------------------
-    delivery_data = (
-        ComProductDelivery.objects
-        .filter(byear_id=selected_byear)
-        .values('landlord')
-        .annotate(
-            total_delivery_amount=Sum('amount')
-        )
+    bill_map = {row['cc_ID']: row for row in bill_data}
+    
+    # Aggregate deliveries in one query
+    delivery_data = ComProductDelivery.objects.filter(byear=selected_byear).values('landlord').annotate(
+        total_delivery_amount=Sum('amount')
     )
-
-    delivery_map = {
-        row['landlord']: row['total_delivery_amount']
-        for row in delivery_data
-    }
-
-    # --------------------------------------
-    # 3. Fetch growers (no joins/subqueries)
-    # --------------------------------------
-    growers = Landlord.objects.filter(category=3).order_by('LName', 'LLordID')
-
-    # --------------------------------------
-    # 4. Build report in Python
-    # --------------------------------------
+    delivery_map = {row['landlord']: row['total_delivery_amount'] for row in delivery_data}
+    
+    # Fetch growers
+    growers = Landlord.objects.filter(catagory=GROWER_CATEGORY).order_by('LName', 'LLordID')
+    
+    # Build report
     report_data = []
-
-    grand_debt = Decimal('0.00')
-    grand_credit = Decimal('0.00')
-    grand_due = Decimal('0.00')
-    grand_delivery = Decimal('0.00')
-
+    grand_debt = grand_credit = grand_due = grand_delivery = Decimal('0.00')
+    
     for g in growers:
         bill = bill_map.get(g.pk, {})
         delivery = delivery_map.get(g.pk, Decimal('0.00'))
-
+        
         total_debt = bill.get('total_debt') or Decimal('0.00')
         total_credit = bill.get('total_credit') or Decimal('0.00')
         total_delivery = delivery or Decimal('0.00')
-
         due = total_debt - (total_credit + total_delivery)
-
-        credit_percent = (
-            ((total_credit + total_delivery) / total_debt) * 100
-            if total_debt > 0 else 0
-        )
-
+        credit_percent = ((total_credit + total_delivery) / total_debt * 100) if total_debt > 0 else 0
+        
         report_data.append({
             'grower': g,
             'total_debt': total_debt,
@@ -799,155 +1080,55 @@ def seed_grower_report(request):
             'total_delivery_amount': total_delivery,
             'credit_percent': round(credit_percent, 2),
         })
-
+        
         grand_debt += total_debt
         grand_credit += total_credit
         grand_due += due
         grand_delivery += total_delivery
-
-    grand_credit_percent = (
-        ((grand_credit + grand_delivery) / grand_debt) * 100
-        if grand_debt > 0 else 0
-    )
-
-    context = {
+    
+    grand_credit_percent = ((grand_credit + grand_delivery) / grand_debt * 100) if grand_debt > 0 else 0
+    
+    return render(request, 'seed_growers/reports/seed_grower_report.html', {
+        'selected_byear': selected_byear,
         'report_data': report_data,
         'grand_debt': grand_debt,
         'grand_credit': grand_credit,
         'grand_due': grand_due,
         'grand_delivery': grand_delivery,
         'grand_credit_percent': round(grand_credit_percent, 2),
-    }
-
-    return render(
-        request,
-        'seed_growers/reports/seed_grower_report.html',
-        context
-    )
-#======================================================================
+    })
 
 
-#====================
-# seed_growers/views.py
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
-from django.db.models import Q
-from django.http import JsonResponse
-from account.models import Landlord, Category
-
-@login_required
-def grower_list(request):
-    """
-    List growers with search, pagination, and AJAX inline edit support.
-    """
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    search_query = request.GET.get('search', '').strip()
-    growers_qs = Landlord.objects.filter(com_id=profile.com_id, category_id=3).order_by('LName', 'FName')
-
-    if search_query:
-        growers_qs = growers_qs.filter(
-            Q(LLordID__icontains=search_query) |
-            Q(LName__icontains=search_query) |
-            Q(FName__icontains=search_query) |
-            Q(Address__icontains=search_query) |
-            Q(LMobile__icontains=search_query)
-        )
-
-    growers_qs = growers_qs.order_by('LName', 'FName')
-
-    paginator = Paginator(growers_qs, 10)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    categories = Category.objects.all()
-
-    context = {
-        "growers": page_obj,
-        "categories": categories,
-        "search_query": search_query
-    }
-
-    return render(request, "seed_growers/about/grower_list.html", context)
-
-
-@login_required
-def grower_edit_ajax(request):
-    """
-    AJAX view to update a grower inline.
-    """
-    if request.method == "POST":
-        ll_id = request.POST.get("LLordID")
-        try:
-            grower = Landlord.objects.get(LLordID=ll_id)
-        except Landlord.DoesNotExist:
-            return JsonResponse({"success": False, "error": "Grower not found."})
-
-        grower.LName = request.POST.get("LName", grower.LName)
-        grower.FName = request.POST.get("FName", grower.FName)
-        grower.Address = request.POST.get("Address", grower.Address)
-        grower.LMobile = request.POST.get("LMobile", grower.LMobile)
-
-        cat_id = request.POST.get("category")
-        if cat_id:
-            try:
-                category = Category.objects.get(id=cat_id)
-                grower.category = category
-            except Category.DoesNotExist:
-                grower.category = None
-        else:
-            grower.category = None
-
-        grower.save()
-
-        return JsonResponse({
-            "success": True,
-            "updated_grower": {
-                "LLordID": grower.LLordID,
-                "LName": grower.LName,
-                "FName": grower.FName,
-                "Address": grower.Address,
-                "LMobile": grower.LMobile,
-                "category_id": grower.category.id if grower.category else None,
-                "category_name": grower.category.name if grower.category else ""
-            }
-        })
-
-    return JsonResponse({"success": False, "error": "Invalid request"})
-
-
-#========= CG Bank View Start======================
-from django.shortcuts import render, get_object_or_404, redirect
-from django.core.paginator import Paginator
-from .models import CGBank
-from .forms import CGBankForm
-from django.db.models import Q
+# ============================================================================
+# CG BANK VIEWS
+# ============================================================================
 
 @login_required
 def cg_bank_list(request):
-    search = request.GET.get('q', '').strip()  # Remove extra spaces
+    """List CG banks."""
+    search = request.GET.get('q', '').strip()
     banks = CGBank.objects.all().order_by('LLid')
-
+    
     if search:
         banks = banks.filter(
-            
             Q(BankName__icontains=search) |
             Q(AcNo__icontains=search) |
             Q(AcTitle__icontains=search)
         )
-
-    paginator = Paginator(banks, 10)  # 10 items per page
+    
+    paginator = Paginator(banks, 10)
     page_number = request.GET.get('page')
     banks_page = paginator.get_page(page_number)
-
-    context = {
+    
+    return render(request, 'seed_growers/cgbank/cg_bank_list.html', {
         'banks': banks_page,
         'search': search,
-    }
-    return render(request, 'seed_growers/cgbank/cg_bank_list.html', context)
+    })
+
 
 @login_required
 def cg_bank_add(request):
+    """Add a CG bank."""
     if request.method == 'POST':
         form = CGBankForm(request.POST)
         if form.is_valid():
@@ -955,10 +1136,12 @@ def cg_bank_add(request):
             return redirect('seed_growers:cg_bank_list')
     else:
         form = CGBankForm()
-
     return render(request, 'seed_growers/cgbank/cg_bank_form.html', {'form': form})
 
+
+@login_required
 def cg_bank_edit(request, pk):
+    """Edit a CG bank."""
     bank = get_object_or_404(CGBank, pk=pk)
     if request.method == 'POST':
         form = CGBankForm(request.POST, instance=bank)
@@ -967,282 +1150,212 @@ def cg_bank_edit(request, pk):
             return redirect('seed_growers:cg_bank_list')
     else:
         form = CGBankForm(instance=bank)
-
     return render(request, 'seed_growers/cgbank/cg_bank_form.html', {'form': form})
+
+
 @login_required
 def cg_bank_delete(request, pk):
+    """Delete a CG bank."""
     bank = get_object_or_404(CGBank, pk=pk)
     if request.method == 'POST':
         bank.delete()
         return redirect('seed_growers:cg_bank_list')
     return render(request, 'seed_growers/cgbank/cg_bank_confirm_delete.html', {'bank': bank})
 
-#======= CG Bank View End ================
 
+# ============================================================================
+# SEED PRODUCTION INFO VIEWS
+# ============================================================================
 
-# -------------------------------
-# DANGEROUS TOOLS PAGE
-# -------------------------------
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from django.contrib.auth.decorators import user_passes_test
-from django.apps import apps
-from django.conf import settings
-from django.utils.crypto import constant_time_compare
-
-# Your utility functions
-from seed_growers.utils import backup_table, reset_auto_increment
-
-
-# @user_passes_test(lambda u: u.is_superuser)
 @login_required
-def dangerous_tools(request):
-
-    app_models = apps.get_app_config('seed_growers').get_models()
-    model_names = [model.__name__ for model in app_models]
-
-    if request.method == 'POST':
-
-        input_pin = request.POST.get("pin", "").strip()
-        model_name = request.POST.get("model_name", "")
-
-        # PIN CHECK
-        if not constant_time_compare(input_pin, str(settings.DANGEROUS_TOOLS_PIN)):
-            messages.error(request, "❌ Wrong PIN! Action blocked.")
-            return redirect('seed_growers:dangerous_tools')
-
-        # MODEL CHECK
-        try:
-            Model = apps.get_model('seed_growers', model_name)
-        except LookupError:
-            messages.error(request, "❌ Invalid model selected.")
-            return redirect('seed_growers:dangerous_tools')
-
-        # AUTO BACKUP
-        backup_file = backup_table(Model)
-
-        # DELETE ALL RECORDS
-        deleted_count, _ = Model.objects.all().delete()
-
-        # RESET AUTO INCREMENT / PRIMARY KEY
-        reset_auto_increment(Model._meta.db_table, Model)
-
-        messages.warning(
-            request,
-            f"⚠️ Deleted {deleted_count} rows from {model_name}. "
-            f"Backup saved at: {backup_file}"
-        )
-
-        return redirect('seed_growers:dangerous_tools')
-
-    return render(request, 'seed_growers/dangerous_tools.html', {
-        'model_list': model_names,
+def seed_production_info_list(request):
+    """List seed production information."""
+    ctx = get_company_context(request)
+    landlords = Landlord.objects.filter(com_id=ctx['com_id'], catagory_id=GROWER_CATEGORY)
+    infos = SeedProductionInfo.objects.filter(person__in=landlords, byear=ctx['byear']).order_by('person__LName')
+    
+    return render(request, 'seed_growers/production/seed_production_info_list.html', {
+        'infos': infos,
+        'total_acre': infos.aggregate(total=Sum('land_acreage'))['total'] or 0,
+        'total_row_quantity': infos.aggregate(total=Sum('row_quantity'))['total'] or 0,
+        'avg_loss': infos.aggregate(total=Avg('grad_loss'))['total'] or 0,
+        'total_quantity': infos.aggregate(total=Sum('quantity'))['total'] or 0,
+        'total_price': infos.aggregate(total=Sum('total_price'))['total'] or 0,
     })
 
 
-from django.shortcuts import render
-from django.db.models import Q, Sum
-from common.models import Invoice
-@login_required
-def invoice_search(request):
-    from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
-    search = request.GET.get('search')
-
-    invoices = Invoice.objects.all().order_by('invoice_no')
-
-    # Date range search
-    if from_date and to_date:
-        invoices = invoices.filter(sfdate__range=[from_date, to_date])
-    elif from_date:
-        invoices = invoices.filter(sfdate__gte=from_date)
-    elif to_date:
-        invoices = invoices.filter(sfdate__lte=to_date)
-
-    # Text search (invoice number / customer name)
-    if search:
-        invoices = invoices.filter(
-            Q(invoice_no__icontains=search) |
-            Q(customer_name__icontains=search)
-        )
-
-    # Totals calculation
-    totals = invoices.aggregate(
-        total_amount=Sum('total_amount'),
-        total_paid=Sum('paid_amount'),
-        total_due=Sum('total_amount') - Sum('paid_amount')
-    )
-
-    context = {
-        'from_date': from_date,
-        'to_date': to_date,
-        'search': search,
-        'invoices': invoices,
-        'totals': totals,
-    }
-
-    return render(request, 'seed_growers/invoice/invoice_search.html', context)
-
-@login_required
-def  seed_production_info_list(request):
-    user_profile = UserProfile.objects.get(user=request.user)
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
-    
-    landlords = Landlord.objects.filter(com_id=user_com_id, category_id=3 )
-    infos = SeedProductionInfo.objects.filter(person__in=landlords, byear=user_byear).order_by('person__LName')
-    total_acre = infos.aggregate(total=Sum('land_acreage'))['total'] or 0
-    total_quantity = infos.aggregate(total=Sum('quantity'))['total'] or 0
-    total_price = infos.aggregate(total=Sum('total_price'))['total'] or 0
-    
-    
-    return render(request, 'seed_growers/production/seed_production_info_list.html',
-                  {'infos': infos,
-                   'total_acre': total_acre,
-                   'total_quantity': total_quantity,
-                   'total_price': total_price,
-                   })
 @login_required
 def seed_production_info_add(request):
-    user_profile = UserProfile.objects.get(user=request.user)
+    """Add seed production information."""
+    ctx = get_company_context(request)
     
-    user_byear = user_profile.byear
-    user_login_emp = user_profile.login_emp
     if request.method == 'POST':
-        form = SeedProductionInfoForm(request.POST)
+        form = SeedProductionInfoForm(request.POST, user=request.user)
         if form.is_valid():
             info = form.save(commit=False)
-            info.created_by = user_login_emp           
-            info.byear = user_byear 
+            info.created_by = ctx['login_emp']
+            info.byear = ctx['byear']
+            info.com_id = ctx['com_id']
             info.save()
             return redirect('seed_growers:seed_production_info_list')
     else:
-        form = SeedProductionInfoForm()
-    return render(request, 'seed_growers/production/seed_production_info_form.html', {'form': form})
+        form = SeedProductionInfoForm(user=request.user)
+    
+    return render(request, 'seed_growers/production/seed_production_info_form.html', {
+        'form': form,
+        'is_edit': False,
+    })
+
 
 @login_required
 def seed_production_info_edit(request, pk):
+    """Edit seed production information."""
     info = get_object_or_404(SeedProductionInfo, pk=pk)
-    user_profile = UserProfile.objects.get(user=request.user)
-    user_com_id = user_profile.com_id
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
-        form = SeedProductionInfoForm(request.POST, instance=info)
+        form = SeedProductionInfoForm(request.POST, instance=info, user=request.user)
         if form.is_valid():
-            form.save()
+            obj = form.save(commit=False)
+            obj.com_id = ctx['com_id']
+            obj.byear = ctx['byear']
+            if obj.created_by is None:
+                obj.created_by = ctx['login_emp']
+            obj.save()
             return redirect('seed_growers:seed_production_info_list')
     else:
-        form = SeedProductionInfoForm(instance=info)
-    return render(request, 'seed_growers/production/seed_production_info_form.html', {'form': form})
+        form = SeedProductionInfoForm(instance=info, user=request.user)
+    
+    return render(request, 'seed_growers/production/seed_production_info_form.html', {
+        'form': form,
+        'seed': info,
+        'is_edit': True,
+    })
 
 
 @login_required
 def seed_production_info_delete(request, pk):
+    """Delete seed production information."""
     info = get_object_or_404(SeedProductionInfo, pk=pk)
-    if request.method == 'POST':    
+    if request.method == 'POST':
         info.delete()
-        return redirect('seed_growers:seed_production_info_list')     
+        return redirect('seed_growers:seed_production_info_list')
     return render(request, 'seed_growers/production/seed_production_info_confirm_delete.html', {'info': info})
 
 
+@login_required
+def sp_totalDue_bill(request):
+    """Get total due bill for seed production."""
+    ctx = get_company_context(request)
+    landlords = Landlord.objects.filter(com_id=ctx['com_id'], catagory_id=GROWER_CATEGORY)
+    infos = SeedProductionInfo.objects.filter(person__in=landlords, byear=ctx['byear']).order_by("person__LName")
+    
+    rows = []
+    grand_inputs = grand_cash = grand_paid = grand_due = Decimal("0.00")
+    
+    for info in infos:
+        landlord = info.person
+        total_inputs = ComProductDelivery.objects.filter(landlord=landlord, byear=ctx['byear']).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        total_cash = CgBill.objects.filter(cc_ID=landlord, byear=ctx['byear']).aggregate(total=Sum("credit_bill"))["total"] or Decimal("0.00")
+        total_paid = total_inputs + total_cash
+        total_due = info.total_price - total_paid
+        
+        rows.append({
+            "info": info,
+            "inputs": total_inputs,
+            "cash": total_cash,
+            "paid": total_paid,
+            "due": total_due,
+        })
+        
+        grand_inputs += total_inputs
+        grand_cash += total_cash
+        grand_paid += total_paid
+        grand_due += total_due
+    
+    return render(request, "seed_growers/production/sp_bill_due_info.html", {
+        "byear": ctx['byear'],
+        "rows": rows,
+        "total_acre": infos.aggregate(total=Sum("land_acreage"))["total"] or 0,
+        "total_row_quantity": infos.aggregate(total=Sum("row_quantity"))["total"] or 0,
+        "avg_loss": infos.aggregate(total=Avg("grad_loss"))["total"] or 0,
+        "total_quantity": infos.aggregate(total=Sum("quantity"))["total"] or 0,
+        "total_price": infos.aggregate(total=Sum("total_price"))["total"] or 0,
+        "total_inputs": grand_inputs,
+        "total_cgbill": grand_cash,
+        "total_paid_bill": grand_paid,
+        "total_due_bill": grand_due,
+    })
+
+
+# ============================================================================
+# SEED SEND TO SPPC VIEWS
+# ============================================================================
+
+@login_required
 def seed_send_to_sppc(request):
-    """
-    SPPC তে বীজ পাঠানোর View
-    """
-
-    user_profile = UserProfile.objects.get(user=request.user)
-
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
-    user_login_emp = user_profile.login_emp
-
-    # ব্লকের তালিকা
-    blocks = BlockName.objects.all().order_by('b_id')
-
-    # জাতের তালিকা
-    varieties = HVariety.objects.all().order_by('variety_name')
-
-    cg_list = Landlord.objects.filter(
-        com_id=user_com_id,
-        category_id=3
-    ).order_by('LName')
-
+    """Send seed to SPPC."""
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
-        cg_id = request.POST.get('cc_list')
-        bid = request.POST.get('bid')
-        vno = request.POST.get('vno')
-        adate = request.POST.get('adate')
-        hvn = request.POST.get('HVN')
-        sw = request.POST.get('sw')
-        sm = request.POST.get('sm')
-        tno = request.POST.get('TNO')
-        dm = request.POST.get('dm')
-        rcom = request.POST.get('rcom')
-        ds = request.POST.get('ds')
-        note = request.POST.get('note')
-
-        img_file = request.FILES.get('img_file')
-
         try:
-            # ✅ FIX: Convert IDs to objects
-            cg = Landlord.objects.get(LLordID=cg_id)
-            block = BlockName.objects.get(b_id=bid)
-
+            cg = Landlord.objects.get(LLordID=request.POST.get('cc_list'))
+            block = BlockName.objects.get(b_id=request.POST.get('bid'))
+            
             SeedSendToSPPC.objects.create(
-                cg_id=cg,   # ✅ object not string
+                cg_id=cg,
                 block=block,
-                voucher_no=vno,
-                picture_file=img_file,
-                send_date=adate,
-                variety_name=hvn,
-                seed_weight=sw,
-                seed_moisture=sm,
-                truck_no=tno,
-                driver_mobile=dm,
-                receiver_company=rcom,
-                destination=ds,
-                note=note,
-                byear=user_byear,
-                com_id=user_com_id
+                voucher_no=request.POST.get('vno'),
+                picture_file=request.FILES.get('img_file'),
+                send_date=request.POST.get('adate'),
+                variety_name=request.POST.get('HVN'),
+                seed_weight=request.POST.get('sw'),
+                seed_moisture=request.POST.get('sm'),
+                truck_no=request.POST.get('TNO'),
+                driver_mobile=request.POST.get('dm'),
+                receiver_company=request.POST.get('rcom'),
+                destination=request.POST.get('ds'),
+                note=request.POST.get('note'),
+                byear=ctx['byear'],
+                com_id=ctx['com_id']
             )
-
-            messages.success(request, "SPPC তে বীজ সফলভাবে পাঠানো হয়েছে।")
+            messages.success(request, "Seed successfully sent to SPPC.")
             return redirect('seed_growers:seed_send_to_sppc')
-
-        except Landlord.DoesNotExist:
-            messages.error(request, "Landlord খুঁজে পাওয়া যায়নি।")
-
-        except BlockName.DoesNotExist:
-            messages.error(request, "Block খুঁজে পাওয়া যায়নি।")
-
+        except (Landlord.DoesNotExist, BlockName.DoesNotExist) as e:
+            messages.error(request, f"Error: {e}")
         except Exception as e:
             messages.error(request, f"Error: {e}")
-
-    context = {
-        'blocks': blocks,
-        'varieties': varieties,
-        'cg_list': cg_list,
-    }
-
-    return render(
-        request,
-        'seed_growers/seed_transport/seed_send_to_sppc.html',
-        context
-    )
     
-    
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import SeedSendToSPPC
-from django.core.paginator import Paginator
-from django.db.models import Q, Sum
+    return render(request, 'seed_growers/seed_transport/seed_send_to_sppc.html', {
+        'blocks': BlockName.objects.all().order_by('b_id'),
+        'varieties': HVariety.objects.all().order_by('variety_name'),
+        'cg_list': Landlord.objects.filter(com_id=ctx['com_id'], catagory_id=GROWER_CATEGORY, status='ON').order_by('FName'),
+    })
 
+
+
+
+
+@login_required
 def seed_send_to_sppc_list(request):
-    
-    search = request.GET.get('search')
-    
+    """List seed sent to SPPC with search, date filter and pagination."""
+
+    ctx = get_company_context(request)
+
+    # ---------------------------------------------------------
+    # Base QuerySet
+    # ---------------------------------------------------------
     data = SeedSendToSPPC.objects.filter(
-         com_id=request.user.profile.com_id,
-         byear=request.user.profile.byear
-         ).order_by('-id')
+        com_id=ctx['com_id'],
+        byear=ctx['byear']
+    ).select_related(
+        'cg_id'
+    ).order_by('-id')
+
+    # ---------------------------------------------------------
+    # Search
+    # ---------------------------------------------------------
+    search = request.GET.get('search', '').strip()
 
     if search:
         data = data.filter(
@@ -1252,335 +1365,81 @@ def seed_send_to_sppc_list(request):
             Q(truck_no__icontains=search) |
             Q(receiver_company__icontains=search) |
             Q(destination__icontains=search) |
-            Q(cg_id__LName__icontains=search) |            
+            Q(cg_id__LName__icontains=search) |
+            Q(cg_id__LLordID__icontains=search) |
             Q(seed_weight__icontains=search)
         )
-    # data = SeedSendToSPPC.objects.all(         
-    #      ).order_by('-id')
-    
-    
-    total_weight = data.aggregate(total=Sum('seed_weight'))['total'] or 0
-    # total_weight = data.aggregate(total=models.Sum('seed_weight'))['total'] or 0
-    
-    
 
-    paginator = Paginator(data, 10)
-    page_number = request.GET.get('page')
+    # ---------------------------------------------------------
+    # Date Filter
+    # ---------------------------------------------------------
+    from_date = request.GET.get('from_date', '').strip()
+    to_date = request.GET.get('to_date', '').strip()
+
+    data = apply_date_filter_sppc(
+        data,
+        from_date,
+        to_date
+    )
+
+    # ---------------------------------------------------------
+    # Total Weight
+    # ---------------------------------------------------------
+    total_weight = (
+        data.aggregate(total=Sum('seed_weight'))['total']
+        or 0
+    )
+
+    # ---------------------------------------------------------
+    # Rows Per Page
+    # ---------------------------------------------------------
+    try:
+        per_page = int(request.GET.get('per_page', 10))
+    except (TypeError, ValueError):
+        per_page = 10
+
+    allowed_per_page = [10, 25, 50, 100, 250]
+
+    if per_page not in allowed_per_page:
+        per_page = 10
+
+    # ---------------------------------------------------------
+    # Pagination
+    # ---------------------------------------------------------
+    paginator = Paginator(data, per_page)
+
+    page_number = request.GET.get('page', 1)
+
     page_obj = paginator.get_page(page_number)
 
-    return render(request, 'seed_growers/seed_transport/seed_send_to_sppc_list.html', {
-        'data': page_obj,
-        'search': search,
-        'total_weight': total_weight,
-
-    })    
-# ==========================
-# word, excel, pdf export views
-# =========================
-
-
-from django.shortcuts import get_object_or_404
-from urllib.parse import unquote
-
-from .models import SeedSendToSPPC
-
-from django.http import HttpResponse
-from docx import Document
-from docx.shared import Inches, Pt
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from django.conf import settings
-import os
-
-
-def export_cg_word(request, cg):
-    
-    # Step 1: validate cg
-    if not cg:
-        return HttpResponse("CG not provided", status=400)
-
-    # Step 2: queryset
-    records = SeedSendToSPPC.objects.filter(
-        com_id=request.user.profile.com_id,
-        byear=request.user.profile.byear,
-        cg_id=cg
-    ).select_related('cg_id').order_by('-id')
-
-    # Step 3: empty check
-    if not records.exists():
-        return HttpResponse("No records found.", status=404)
-
-    first = records.first()
-
-    cg_name = getattr(first.cg_id, "LName", "")
-    b_year = getattr(first, "byear", "")
-
-    # ---------------- DOC GENERATION ----------------
-    doc = Document()
-
-    section = doc.sections[0]
-    header = section.header
-
-    table = header.add_table(rows=1, cols=2, width=Inches(6.5))
-    table.autofit = False
-
-    # LOGO
-    logo_cell = table.cell(0, 0)
-    logo_path = os.path.join(settings.BASE_DIR, "static/images/logo.png")
-
-    try:
-        run = logo_cell.paragraphs[0].add_run()
-        run.add_picture(logo_path, width=Inches(1.0))
-    except:
-        logo_cell.text = "LOGO"
-
-    # TITLE
-    title_cell = table.cell(0, 1)
-    p1 = title_cell.paragraphs[0]
-    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    r1 = p1.add_run("AGRI SEED COMPANY PVT. LTD.\n")
-    r1.bold = True
-    r1.font.size = Pt(16)
-
-    r2 = p1.add_run("Quality Seeds for a Better Tomorrow")
-    r2.font.size = Pt(11)
-
-    doc.add_paragraph("")
-
-    # REPORT TITLE
-    h = doc.add_heading(f"CG Report: {cg}", level=1)
-    h.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    doc.add_paragraph("")
-
-    # META TABLE
-    meta = doc.add_table(rows=2, cols=2)
-    meta.style = "Table Grid"
-
-    meta.cell(0, 0).text = "CG Name"
-    meta.cell(0, 1).text = str(cg_name)
-
-    meta.cell(1, 0).text = "B Year"
-    meta.cell(1, 1).text = str(b_year)
-
-    doc.add_paragraph("")
-
-    # ---------------- DATA TABLE (FIXED) ----------------
-    table = doc.add_table(rows=1, cols=8)   # ✅ FIXED
-    table.style = "Table Grid"
-
-    hdr = table.rows[0].cells
-    hdr[0].text = "Challan No"
-    hdr[1].text = "Date"
-    hdr[2].text = "Variety"
-    hdr[3].text = "Weight"
-    hdr[4].text = "Moisture"
-    hdr[5].text = "Truck"
-    hdr[6].text = "Receiver"
-    hdr[7].text = "Destination"
-
-    for item in records:
-        row = table.add_row().cells
-        row[0].text = str(item.voucher_no or "")
-        row[1].text = str(item.send_date or "")
-        row[2].text = str(item.variety_name or "")
-        row[3].text = str(item.seed_weight or "")
-        row[4].text = str(item.seed_moisture or "")
-        row[5].text = str(item.truck_no or "")
-        row[6].text = str(item.receiver_company or "")
-        row[7].text = str(item.destination or "")
-        
-        
-        
-
-    # ---------------- SIGNATURE (NO BORDER TABLE) ----------------
-    doc.add_paragraph("\n")
-
-    sig = doc.add_table(rows=3, cols=2)
-    sig.style = "Table Grid"
-
-    # remove borders
-    from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
-
-    tbl = sig._element
-    tblPr = tbl.tblPr
-
-    borders = OxmlElement('w:tblBorders')
-    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
-        e = OxmlElement(f'w:{edge}')
-        e.set(qn('w:val'), 'nil')
-        borders.append(e)
-
-    tblPr.append(borders)
-
-    # Row 1
-    sig.cell(0, 0).text = f"CG: {cg_name}\n\nSignature: ____________"
-    sig.cell(0, 1).text = "Authorized\n\nSignature: ____________"
-
-    # Row 2
-    cell = sig.cell(1, 0).merge(sig.cell(1, 1))
-    cell.text = "Director, Sonali Agro Firm.\n\nSignature: ____________"
-
-    # Row 3
-    sig.cell(2, 0).text = "Date: ____________"
-    sig.cell(2, 1).text = "Place: ____________"
-
-    # RESPONSE
-    response = HttpResponse(
-        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    # ---------------------------------------------------------
+    # Context
+    # ---------------------------------------------------------
+    return render(
+        request,
+        'seed_growers/seed_transport/seed_send_to_sppc_list.html',
+        {
+            'data': page_obj,
+            'search': search,
+            'from_date': from_date,
+            'to_date': to_date,
+            'total_weight': total_weight,
+            'per_page': per_page,
+            'per_page_options': allowed_per_page,
+        }
     )
 
-    response["Content-Disposition"] = f'attachment; filename="cg_report_{cg}.docx"'
-
-    doc.save(response)
-    return response
-
-
-import openpyxl
-from django.http import HttpResponse
-from .models import SeedSendToSPPC
-
-
-def export_seed_send_excel(request):
-
-    mode = request.GET.get('mode', 'all')  # all | page | filtered
-
-    base_qs = SeedSendToSPPC.objects.filter(
-        com_id=request.user.profile.com_id,
-        byear=request.user.profile.byear
-    ).order_by('-id')
-
-    # 🔎 FILTERED MODE
-    search = request.GET.get('search', '')
-    if search:
-        base_qs = base_qs.filter(
-            voucher_no__icontains=search
-        )
-
-    # 📄 PAGE MODE (export only current page)
-    if mode == 'page':
-        page = int(request.GET.get('page', 1))
-        per_page = 10
-        start = (page - 1) * per_page
-        end = start + per_page
-        data = base_qs[start:end]
-
-    # 🔎 FILTERED MODE (search only)
-    elif mode == 'filtered':
-        data = base_qs
-
-    # 🌍 ALL DATA
-    else:
-        data = base_qs
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Seed SPPC"
-
-    # Header
-    ws.append([
-        "ID", "CG", "ChallanNo", "Block", "Date",
-        "Variety", "Weight", "Moisture", "Truck",
-        "Receiver", "Destination"
-    ])
-
-    # Rows
-    for i in data:
-        ws.append([
-            i.id,
-            i.cg_id.LName if i.cg_id else "",
-            i.voucher_no,
-            i.block if i.block else "",
-            str(i.send_date),
-            i.variety_name,
-            i.seed_weight,
-            i.seed_moisture,
-            i.truck_no,
-            i.receiver_company,
-            i.destination
-        ])
-
-    response = HttpResponse(
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    )
-    response['Content-Disposition'] = 'attachment; filename=seed_send.xlsx'
-
-    wb.save(response)
-    return response
-
-    
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
-from reportlab.lib import colors
-from django.http import HttpResponse
-
-
-def export_seed_send_pdf(request):
-
-    mode = request.GET.get('mode', 'all')
-    search = request.GET.get('search', '')
-
-    data = SeedSendToSPPC.objects.filter(
-        com_id=request.user.profile.com_id,
-        byear=request.user.profile.byear
-    ).order_by('-id')
-
-    if search:
-        data = data.filter(voucher_no__icontains=search)
-
-    if mode == 'page':
-        page = int(request.GET.get('page', 1))
-        per_page = 10
-        data = data[(page-1)*per_page:page*per_page]
-
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename=seed_send.pdf'
-
-    doc = SimpleDocTemplate(response)
-
-    table_data = [[
-        "ID", "CG", "challanNo", "Block", "Date", "Weight"
-    ]]
-
-    for i in data:
-        table_data.append([
-            i.id,
-            i.cg_id.LName if i.cg_id else "",
-            i.voucher_no,
-            i.block if i.block else "",
-            str(i.send_date),
-            str(i.seed_weight)
-        ])
-
-    table = Table(table_data)
-
-    table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-    ]))
-
-    doc.build([table])
-    return response
-
-from django.shortcuts import render, redirect, get_object_or_404
-# from .models import SeedSendToSPPC, Block, Variety   # adjust model names
-
+@login_required
 def seed_send_to_sppc_edit(request, id):
-
+    """Edit seed sent to SPPC."""
     obj = get_object_or_404(SeedSendToSPPC, id=id)
-    user_com_id=request.user.profile.com_id,
-
-    blocks = BlockName.objects.filter(com_id=user_com_id,)
-    varieties = HVariety.objects.filter(company=user_com_id,)
-    cg_list = Landlord.objects.filter(com_id=user_com_id, category_id=3).order_by('LName')
-
-    if request.method == "POST":
+    ctx = get_company_context(request)
     
+    if request.method == "POST":
         cc_list = request.POST.get('cc_list')
         if cc_list:
             obj.cg_id = Landlord.objects.filter(LLordID=cc_list).first()
-
+        
         obj.block = request.POST.get('bid')
         obj.voucher_no = request.POST.get('vno')
         obj.send_date = request.POST.get('adate')
@@ -1592,30 +1451,1327 @@ def seed_send_to_sppc_edit(request, id):
         obj.receiver_company = request.POST.get('rcom')
         obj.destination = request.POST.get('ds')
         obj.note = request.POST.get('note')
-
+        
         if request.FILES.get('img_file'):
             obj.picture_file = request.FILES.get('img_file')
-
+        
         obj.save()
-
         return redirect('seed_growers:seed_send_to_sppc_list')
-
-    context = {
-        'seed': obj,
-        'blocks': blocks,
-        'varieties': varieties,
-        'cg_list': cg_list,
-    }
-
-    return render(
-        request,
-        'seed_growers/seed_transport/seed_send_to_sppc_edit.html',
-        context
-    )
-
-def seed_send_to_sppc_delete(request, id):
     
+    return render(request, 'seed_growers/seed_transport/seed_send_to_sppc_edit.html', {
+        'seed': obj,
+        'blocks': BlockName.objects.filter(com_id=ctx['com_id']),
+        'varieties': HVariety.objects.filter(company=ctx['com_id']),
+        'cg_list': Landlord.objects.filter(com_id=ctx['com_id'], catagory_id=GROWER_CATEGORY).order_by('LName'),
+    })
+
+
+@login_required
+def seed_send_to_sppc_delete(request, id):
+    """Delete seed sent to SPPC."""
     obj = get_object_or_404(SeedSendToSPPC, id=id)
     obj.delete()
-
     return redirect('seed_growers:seed_send_to_sppc_list')
+
+
+# seed_growers/views.py
+
+
+
+
+@login_required
+def seed_send_to_sppc_chart(request):
+    """
+    Seed SPPC বার গ্রাফ ডেটা তৈরির জন্য view
+    """
+    ctx = get_company_context(request)
+    
+    # ============================================================
+    # 1. YEARLY DATA (byear অনুযায়ী)
+    # ============================================================
+    yearly_data = (
+        SeedSendToSPPC.objects
+        .filter(com_id=ctx['com_id'])
+        .values('byear__byear')
+        .annotate(
+            total_weight=Sum('seed_weight'),
+            total_count=Count('id'),
+            avg_weight=Avg('seed_weight')
+        )
+        .order_by('byear__byear')
+    )
+    
+    # ============================================================
+    # 2. MONTHLY DATA (send_date অনুযায়ী - বর্তমান byear এর জন্য)
+    # ============================================================
+    current_byear = ctx['byear']
+    
+    monthly_data = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=ctx['com_id'],
+            byear=current_byear,
+            send_date__isnull=False
+        )
+        .values('send_date__month')
+        .annotate(
+            total_weight=Sum('seed_weight'),
+            total_count=Count('id')
+        )
+        .order_by('send_date__month')
+    )
+    
+    # মাসের নামের জন্য mapping
+    month_names = {
+        1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'May', 6: 'Jun',
+        7: 'Jul', 8: 'Aug', 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dec'
+    }
+    
+    # ============================================================
+    # 3. DAILY DATA (শেষ 30 দিনের ডেটা)
+    # ============================================================
+    last_30_days = datetime.now().date() - timedelta(days=30)
+    
+    daily_data = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=ctx['com_id'],
+            byear=current_byear,
+            send_date__gte=last_30_days
+        )
+        .values('send_date')
+        .annotate(
+            total_weight=Sum('seed_weight')
+        )
+        .order_by('send_date')
+    )
+    
+    # ============================================================
+    # 4. GROWER-WISE DATA (cg_id অনুযায়ী)
+    # ============================================================
+    grower_data = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=ctx['com_id'],
+            byear=current_byear,
+            cg_id__isnull=False
+        )
+        .values('cg_id__LName', 'cg_id__LLordID')
+        .annotate(
+            total_weight=Sum('seed_weight'),
+            total_count=Count('id')
+        )
+        .order_by('-total_weight')[:10]  # Top 10 growers
+    )
+    
+    # ============================================================
+    # 5. JSON DATA FOR CHARTS
+    # ============================================================
+    
+    # Yearly Chart Data
+    yearly_labels = [item['byear__byear'] or 'N/A' for item in yearly_data]
+    yearly_weights = [float(item['total_weight'] or 0) for item in yearly_data]
+    yearly_counts = [item['total_count'] or 0 for item in yearly_data]
+    
+    # Monthly Chart Data
+    monthly_labels = []
+    monthly_weights = []
+    monthly_counts = []
+    
+    # All months 1-12
+    month_data_dict = {item['send_date__month']: item for item in monthly_data}
+    
+    for month in range(1, 13):
+        monthly_labels.append(month_names.get(month, str(month)))
+        if month in month_data_dict:
+            monthly_weights.append(float(month_data_dict[month]['total_weight'] or 0))
+            monthly_counts.append(month_data_dict[month]['total_count'] or 0)
+        else:
+            monthly_weights.append(0)
+            monthly_counts.append(0)
+    
+    # Daily Chart Data (শেষ 30 দিন)
+    daily_labels = [item['send_date'].strftime('%d-%b') for item in daily_data]
+    daily_weights = [float(item['total_weight'] or 0) for item in daily_data]
+    
+    # Grower Chart Data
+    grower_labels = []
+    grower_weights = []
+    for item in grower_data:
+        name = item['cg_id__LName'] or item['cg_id__LLordID'] or 'Unknown'
+        grower_labels.append(name)
+        grower_weights.append(float(item['total_weight'] or 0))
+    
+    # ============================================================
+    # 6. SUMMARY STATISTICS
+    # ============================================================
+    
+    summary = SeedSendToSPPC.objects.filter(
+        com_id=ctx['com_id'],
+        byear=current_byear
+    ).aggregate(
+        total_weight=Sum('seed_weight'),
+        total_shipments=Count('id'),
+        avg_weight=Avg('seed_weight'),
+        total_growers=Count('cg_id', distinct=True),
+    )
+    
+    # ============================================================
+    # 7. CONTEXT
+    # ============================================================
+    
+    context = {
+        # Yearly Data
+        'yearly_labels': json.dumps(yearly_labels),
+        'yearly_weights': json.dumps(yearly_weights),
+        'yearly_counts': json.dumps(yearly_counts),
+        
+        # Monthly Data
+        'monthly_labels': json.dumps(monthly_labels),
+        'monthly_weights': json.dumps(monthly_weights),
+        'monthly_counts': json.dumps(monthly_counts),
+        
+        # Daily Data
+        'daily_labels': json.dumps(daily_labels),
+        'daily_weights': json.dumps(daily_weights),
+        
+        # Grower Data
+        'grower_labels': json.dumps(grower_labels),
+        'grower_weights': json.dumps(grower_weights),
+        
+        # Summary
+        'summary': summary,
+        'current_byear': current_byear,
+        
+        # Raw data for debugging
+        'yearly_data': yearly_data,
+        'monthly_data': monthly_data,
+        'daily_data': daily_data,
+        'grower_data': grower_data,
+    }
+    
+    return render(request, 'seed_growers/charts/seed_sppc_chart.html', context)
+
+
+
+
+
+
+# ============================================================================
+# INVOICE SEARCH VIEW
+# ============================================================================
+
+@login_required
+def invoice_search(request):
+    """Search invoices by date range and text."""
+    invoices = Invoice.objects.all().order_by('invoice_no')
+    
+    from_date = request.GET.get('from_date')
+    to_date = request.GET.get('to_date')
+    search = request.GET.get('search')
+    
+    if from_date and to_date:
+        invoices = invoices.filter(sfdate__range=[from_date, to_date])
+    elif from_date:
+        invoices = invoices.filter(sfdate__gte=from_date)
+    elif to_date:
+        invoices = invoices.filter(sfdate__lte=to_date)
+    
+    if search:
+        invoices = invoices.filter(
+            Q(invoice_no__icontains=search) |
+            Q(customer_name__icontains=search)
+        )
+    
+    totals = invoices.aggregate(
+        total_amount=Sum('total_amount'),
+        total_paid=Sum('paid_amount'),
+        total_due=Sum('total_amount') - Sum('paid_amount')
+    )
+    
+    return render(request, 'seed_growers/invoice/invoice_search.html', {
+        'from_date': from_date,
+        'to_date': to_date,
+        'search': search,
+        'invoices': invoices,
+        'totals': totals,
+    })
+
+
+# ============================================================================
+# DANGEROUS TOOLS VIEW
+# ============================================================================
+
+@login_required
+def dangerous_tools(request):
+    """Dangerous tools page for deleting table records."""
+    app_models = apps.get_app_config('seed_growers').get_models()
+    model_names = [model.__name__ for model in app_models]
+    
+    if request.method == 'POST':
+        input_pin = request.POST.get("pin", "").strip()
+        model_name = request.POST.get("model_name", "")
+        
+        # PIN check
+        if not constant_time_compare(input_pin, str(settings.DANGEROUS_TOOLS_PIN)):
+            messages.error(request, "❌ Wrong PIN! Action blocked.")
+            return redirect('seed_growers:dangerous_tools')
+        
+        # Model check
+        try:
+            Model = apps.get_model('seed_growers', model_name)
+        except LookupError:
+            messages.error(request, "❌ Invalid model selected.")
+            return redirect('seed_growers:dangerous_tools')
+        
+        # Auto backup
+        backup_file = backup_table(Model)
+        
+        # Delete all records
+        deleted_count, _ = Model.objects.all().delete()
+        
+        # Reset auto increment
+        reset_auto_increment(Model._meta.db_table, Model)
+        
+        messages.warning(
+            request,
+            f"⚠️ Deleted {deleted_count} rows from {model_name}. Backup saved at: {backup_file}"
+        )
+        return redirect('seed_growers:dangerous_tools')
+    
+    return render(request, 'seed_growers/dangerous_tools.html', {
+        'model_list': model_names,
+    })
+
+
+# ============================================================================
+# EXPORT VIEWS (PDF, DOCX, EXCEL)
+# ============================================================================
+
+from django.db.models import (
+    Sum,
+    F,
+    FloatField,
+    ExpressionWrapper,
+    Count,
+)
+from django.db.models.functions import NullIf
+
+
+def total_cg_export_pdf(request):
+    """Export CG bill summary to PDF."""
+
+    # ------------------------------------------------------------------------
+    # USER PROFILE / COMPANY INFORMATION
+    # ------------------------------------------------------------------------
+    profile = get_user_profile(request)
+
+    user_com_id = profile.com_id
+    user_byear = profile.byear
+
+    user_company_name = (
+        profile.com_id.cname
+        if profile.com_id
+        else "Company"
+    )
+
+    # ------------------------------------------------------------------------
+    # GET CG BILLS
+    # ------------------------------------------------------------------------
+    cgbills = CgBill.objects.filter(
+        cc_ID__catagory=GROWER_CATEGORY,
+        com_id=user_com_id,
+        byear=user_byear
+    )
+
+    # ------------------------------------------------------------------------
+    # TOTALS BY SEED GROWER
+    # ------------------------------------------------------------------------
+    landlord_totals = (
+        cgbills
+        .values(
+            'cc_ID',
+            'cc_ID__LName'
+        )
+        .annotate(
+            total_debt=Sum('debt_bill'),
+
+            total_credit=Sum('credit_bill'),
+
+            total_due=ExpressionWrapper(
+                Sum('debt_bill') - Sum('credit_bill'),
+                output_field=FloatField()
+            ),
+
+            # Prevent division by zero when total_debt = 0
+            credit_bill_percentage=ExpressionWrapper(
+                Sum('credit_bill') * 100.0
+                / NullIf(Sum('debt_bill'), 0),
+                output_field=FloatField()
+            ),
+
+            bill_count=Count('pk'),
+        )
+        .order_by('cc_ID__LName')
+    )
+
+    # ------------------------------------------------------------------------
+    # GRAND TOTALS
+    # ------------------------------------------------------------------------
+    grand_totals = cgbills.aggregate(
+        total_debt=Sum('debt_bill'),
+
+        total_credit=Sum('credit_bill'),
+
+        # Prevent division by zero when total_debt = 0
+        total_credit_percentage=ExpressionWrapper(
+            Sum('credit_bill') * 100.0
+            / NullIf(Sum('debt_bill'), 0),
+            output_field=FloatField()
+        )
+    )
+
+    grand_total_debt = grand_totals['total_debt'] or 0
+    grand_total_credit = grand_totals['total_credit'] or 0
+
+    grand_total_due = (
+        grand_total_debt - grand_total_credit
+    )
+
+    grand_total_percentage = (
+        grand_totals['total_credit_percentage'] or 0
+    )
+
+    # ------------------------------------------------------------------------
+    # PDF RESPONSE
+    # ------------------------------------------------------------------------
+    response = HttpResponse(
+        content_type='application/pdf'
+    )
+
+    response['Content-Disposition'] = (
+        'attachment; filename=cg_bill_summary.pdf'
+    )
+
+    # ------------------------------------------------------------------------
+    # PDF DOCUMENT
+    # ------------------------------------------------------------------------
+    doc = SimpleDocTemplate(
+        response,
+        pagesize=A4,
+        rightMargin=20,
+        leftMargin=20,
+        topMargin=40,
+        bottomMargin=60
+    )
+
+    styles = getSampleStyleSheet()
+
+    elements = []
+
+    # ------------------------------------------------------------------------
+    # HEADER
+    # ------------------------------------------------------------------------
+    elements.append(
+        Paragraph(
+            f"<b>{user_company_name}</b>",
+            styles['Title']
+        )
+    )
+
+    elements.append(
+        Paragraph(
+            "CG Bills Summary Report",
+            styles['Heading3']
+        )
+    )
+
+    elements.append(
+        Spacer(1, 10)
+    )
+
+    # ------------------------------------------------------------------------
+    # TABLE HEADER
+    # ------------------------------------------------------------------------
+    data = [
+        [
+            "Seed Growers",
+            "Bills",
+            "Debt",
+            "Credit",
+            "Due",
+            "Credit %"
+        ]
+    ]
+
+    # ------------------------------------------------------------------------
+    # ADD SEED GROWER TOTALS
+    # ------------------------------------------------------------------------
+    for l in landlord_totals:
+
+        debt = l['total_debt'] or 0
+        credit = l['total_credit'] or 0
+
+        due = debt - credit
+
+        percent = (
+            l['credit_bill_percentage']
+            or 0
+        )
+
+        grower_id = l['cc_ID'] or ''
+
+        grower_name = (
+            l['cc_ID__LName']
+            or 'Unknown'
+        )
+
+        # Last 7 characters of grower ID
+        grower_short_id = (
+            grower_id[-7:]
+            if grower_id
+            else ''
+        )
+
+        data.append(
+            [
+                f"{grower_name} ({grower_short_id})",
+
+                l['bill_count'] or 0,
+
+                round(debt, 2),
+
+                round(credit, 2),
+
+                round(due, 2),
+
+                f"{round(percent, 2)}%"
+            ]
+        )
+
+    # ------------------------------------------------------------------------
+    # GRAND TOTAL ROW
+    # ------------------------------------------------------------------------
+    data.append(
+        [
+            "GRAND TOTAL",
+
+            "",
+
+            round(grand_total_debt, 2),
+
+            round(grand_total_credit, 2),
+
+            round(grand_total_due, 2),
+
+            f"{round(grand_total_percentage, 2)}%"
+        ]
+    )
+
+    # ------------------------------------------------------------------------
+    # CREATE TABLE
+    # ------------------------------------------------------------------------
+    table = Table(
+        data,
+        repeatRows=1
+    )
+
+    table.setStyle(
+        TableStyle(
+            [
+                # Header
+                (
+                    'BACKGROUND',
+                    (0, 0),
+                    (-1, 0),
+                    colors.darkblue
+                ),
+
+                (
+                    'TEXTCOLOR',
+                    (0, 0),
+                    (-1, 0),
+                    colors.whitesmoke
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, 0),
+                    (-1, 0),
+                    'Helvetica-Bold'
+                ),
+
+                # Grid
+                (
+                    'GRID',
+                    (0, 0),
+                    (-1, -1),
+                    0.5,
+                    colors.black
+                ),
+
+                # Alignment
+                (
+                    'ALIGN',
+                    (1, 1),
+                    (-1, -1),
+                    'CENTER'
+                ),
+
+                # Grand total
+                (
+                    'BACKGROUND',
+                    (0, -1),
+                    (-1, -1),
+                    colors.lightgrey
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, -1),
+                    (-1, -1),
+                    'Helvetica-Bold'
+                ),
+            ]
+        )
+    )
+
+    elements.append(table)
+
+    # ------------------------------------------------------------------------
+    # SIGNATURE
+    # ------------------------------------------------------------------------
+    elements.append(
+        Spacer(1, 40)
+    )
+
+    elements.append(
+        Paragraph(
+            "__________________________",
+            styles['Normal']
+        )
+    )
+
+    elements.append(
+        Paragraph(
+            "Manager Approval Signature",
+            styles['Normal']
+        )
+    )
+
+    # ------------------------------------------------------------------------
+    # FOOTER
+    # ------------------------------------------------------------------------
+    def footer(canvas, doc):
+
+        canvas.saveState()
+
+        canvas.setFont(
+            'Helvetica',
+            9
+        )
+
+        canvas.drawString(
+            30,
+            20,
+            "Generated by system"
+        )
+
+        canvas.drawString(
+            250,
+            20,
+            datetime.now().strftime(
+                "%Y-%m-%d %H:%M"
+            )
+        )
+
+        canvas.drawRightString(
+            550,
+            20,
+            f"Page {canvas.getPageNumber()}"
+        )
+
+        canvas.restoreState()
+
+    # ------------------------------------------------------------------------
+    # BUILD PDF
+    # ------------------------------------------------------------------------
+    doc.build(
+        elements,
+        onFirstPage=footer,
+        onLaterPages=footer
+    )
+
+    return response
+
+# ============================================================================
+# EXPORT VIEWS (WORD, EXCEL, PDF)
+# ============================================================================
+
+def export_cg_word(request, cg):
+    """Export CG report to Word document."""
+
+    if not cg:
+        return HttpResponse(
+            "CG not provided",
+            status=400
+        )
+
+    # ------------------------------------------------------------------------
+    # USER PROFILE
+    # ------------------------------------------------------------------------
+    profile = get_user_profile(request)
+
+    user_com_id = profile.com_id
+    user_byear = profile.byear
+
+    # ------------------------------------------------------------------------
+    # GET RECORDS
+    # ------------------------------------------------------------------------
+    records = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=user_com_id,
+            byear=user_byear,
+            cg_id=cg
+        )
+        .select_related('cg_id')
+        .order_by('-id')
+    )
+
+    if not records.exists():
+        return HttpResponse(
+            "No records found.",
+            status=404
+        )
+
+    # ------------------------------------------------------------------------
+    # FIRST RECORD / CG INFORMATION
+    # ------------------------------------------------------------------------
+    first = records.first()
+
+    cg_name = getattr(
+        first.cg_id,
+        "LName",
+        ""
+    )
+
+    b_year = getattr(
+        first,
+        "byear",
+        ""
+    )
+
+    # ------------------------------------------------------------------------
+    # CREATE WORD DOCUMENT
+    # ------------------------------------------------------------------------
+    doc = Document()
+
+    # ------------------------------------------------------------------------
+    # HEADER WITH LOGO
+    # ------------------------------------------------------------------------
+    section = doc.sections[0]
+
+    header = section.header
+
+    header_table = header.add_table(
+        rows=1,
+        cols=2,
+        width=Inches(6.5)
+    )
+
+    header_table.autofit = False
+
+    # Logo
+    logo_cell = header_table.cell(0, 0)
+
+    logo_path = os.path.join(
+        settings.BASE_DIR,
+        "static/images/logo.png"
+    )
+
+    try:
+        run = logo_cell.paragraphs[0].add_run()
+
+        run.add_picture(
+            logo_path,
+            width=Inches(1.0)
+        )
+
+    except Exception:
+        logo_cell.text = "LOGO"
+
+    # Company title
+    title_cell = header_table.cell(0, 1)
+
+    p1 = title_cell.paragraphs[0]
+
+    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    r1 = p1.add_run(
+        "AGRI SEED COMPANY PVT. LTD.\n"
+    )
+
+    r1.bold = True
+    r1.font.size = Pt(16)
+
+    r2 = p1.add_run(
+        "Quality Seeds for a Better Tomorrow"
+    )
+
+    r2.font.size = Pt(11)
+
+    doc.add_paragraph("")
+
+    # ------------------------------------------------------------------------
+    # REPORT TITLE
+    # ------------------------------------------------------------------------
+    h = doc.add_heading(
+        f"CG Report: {cg}",
+        level=1
+    )
+
+    h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    doc.add_paragraph("")
+
+    # ------------------------------------------------------------------------
+    # META INFORMATION
+    # ------------------------------------------------------------------------
+    meta = doc.add_table(
+        rows=2,
+        cols=2
+    )
+
+    meta.style = "Table Grid"
+
+    meta.cell(0, 0).text = "CG Name"
+    meta.cell(0, 1).text = str(cg_name)
+
+    meta.cell(1, 0).text = "B Year"
+    meta.cell(1, 1).text = str(b_year)
+
+    doc.add_paragraph("")
+
+    # ------------------------------------------------------------------------
+    # DATA TABLE
+    # ------------------------------------------------------------------------
+    data_table = doc.add_table(
+        rows=1,
+        cols=8
+    )
+
+    data_table.style = "Table Grid"
+
+    hdr = data_table.rows[0].cells
+
+    headers = [
+        "Challan No",
+        "Date",
+        "Variety",
+        "Weight",
+        "Moisture",
+        "Truck",
+        "Receiver",
+        "Destination"
+    ]
+
+    for index, header_text in enumerate(headers):
+        hdr[index].text = header_text
+
+    # ------------------------------------------------------------------------
+    # ADD RECORDS
+    # ------------------------------------------------------------------------
+    for item in records:
+
+        row = data_table.add_row().cells
+
+        row[0].text = str(
+            item.voucher_no or ""
+        )
+
+        row[1].text = str(
+            item.send_date or ""
+        )
+
+        row[2].text = str(
+            item.variety_name or ""
+        )
+
+        row[3].text = str(
+            item.seed_weight or ""
+        )
+
+        row[4].text = str(
+            item.seed_moisture or ""
+        )
+
+        row[5].text = str(
+            item.truck_no or ""
+        )
+
+        row[6].text = str(
+            item.receiver_company or ""
+        )
+
+        row[7].text = str(
+            item.destination or ""
+        )
+
+    # ------------------------------------------------------------------------
+    # SIGNATURE SECTION
+    # ------------------------------------------------------------------------
+    doc.add_paragraph("\n")
+
+    sig = doc.add_table(
+        rows=3,
+        cols=2
+    )
+
+    # ------------------------------------------------------------------------
+    # REMOVE SIGNATURE TABLE BORDERS
+    # ------------------------------------------------------------------------
+    sig.style = "Table Grid"
+
+    tbl = sig._element
+    tblPr = tbl.tblPr
+
+    borders = OxmlElement('w:tblBorders')
+
+    for edge in (
+        'top',
+        'left',
+        'bottom',
+        'right',
+        'insideH',
+        'insideV'
+    ):
+        element = OxmlElement(
+            f'w:{edge}'
+        )
+
+        element.set(
+            qn('w:val'),
+            'nil'
+        )
+
+        borders.append(element)
+
+    tblPr.append(borders)
+
+    # ------------------------------------------------------------------------
+    # SIGNATURE CONTENT
+    # ------------------------------------------------------------------------
+    sig.cell(
+        0,
+        0
+    ).text = (
+        f"CG: {cg_name}\n\n"
+        "Signature: ____________"
+    )
+
+    sig.cell(
+        0,
+        1
+    ).text = (
+        "Authorized\n\n"
+        "Signature: ____________"
+    )
+
+    merged_cell = sig.cell(
+        1,
+        0
+    ).merge(
+        sig.cell(1, 1)
+    )
+
+    merged_cell.text = (
+        "Director, Sonali Agro Firm.\n\n"
+        "Signature: ____________"
+    )
+
+    sig.cell(
+        2,
+        0
+    ).text = "Date: ____________"
+
+    sig.cell(
+        2,
+        1
+    ).text = "Place: ____________"
+
+    # ------------------------------------------------------------------------
+    # WORD RESPONSE
+    # ------------------------------------------------------------------------
+    response = HttpResponse(
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "wordprocessingml.document"
+        )
+    )
+
+    response["Content-Disposition"] = (
+        f'attachment; filename="cg_report_{cg}.docx"'
+    )
+
+    doc.save(response)
+
+    return response
+
+
+# ============================================================================
+# EXPORT SEED SEND DATA TO EXCEL
+# ============================================================================
+
+def export_seed_send_excel(request):
+    """Export seed send data to Excel."""
+
+    # ------------------------------------------------------------------------
+    # USER PROFILE
+    # ------------------------------------------------------------------------
+    profile = get_user_profile(request)
+
+    user_com_id = profile.com_id
+    user_byear = profile.byear
+
+    # ------------------------------------------------------------------------
+    # EXPORT MODE
+    # ------------------------------------------------------------------------
+    mode = request.GET.get(
+        'mode',
+        'all'
+    )
+
+    # ------------------------------------------------------------------------
+    # BASE QUERYSET
+    # ------------------------------------------------------------------------
+    base_qs = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=user_com_id,
+            byear=user_byear
+        )
+        .select_related('cg_id')
+        .order_by('-id')
+    )
+
+    # ------------------------------------------------------------------------
+    # SEARCH
+    # ------------------------------------------------------------------------
+    search = request.GET.get(
+        'search',
+        ''
+    ).strip()
+
+    if search:
+        base_qs = base_qs.filter(
+            voucher_no__icontains=search
+        )
+
+    # ------------------------------------------------------------------------
+    # PAGINATION / MODE
+    # ------------------------------------------------------------------------
+    if mode == 'page':
+
+        try:
+            page = int(
+                request.GET.get(
+                    'page',
+                    1
+                )
+            )
+        except (TypeError, ValueError):
+            page = 1
+
+        if page < 1:
+            page = 1
+
+        per_page = 10
+
+        data = base_qs[
+            (page - 1) * per_page:
+            page * per_page
+        ]
+
+    else:
+        # all / filtered
+        data = base_qs
+
+    # ------------------------------------------------------------------------
+    # CREATE EXCEL WORKBOOK
+    # ------------------------------------------------------------------------
+    wb = openpyxl.Workbook()
+
+    ws = wb.active
+
+    ws.title = "Seed SPPC"
+
+    # ------------------------------------------------------------------------
+    # HEADER
+    # ------------------------------------------------------------------------
+    ws.append([
+        "ID",
+        "CG",
+        "ChallanNo",
+        "Block",
+        "Date",
+        "Variety",
+        "Weight",
+        "Moisture",
+        "Truck",
+        "Receiver",
+        "Destination"
+    ])
+
+    # ------------------------------------------------------------------------
+    # DATA
+    # ------------------------------------------------------------------------
+    for item in data:
+
+        ws.append([
+            item.id,
+
+            (
+                item.cg_id.LName
+                if item.cg_id
+                else ""
+            ),
+
+            item.voucher_no or "",
+
+            item.block or "",
+
+            str(
+                item.send_date or ""
+            ),
+
+            item.variety_name or "",
+
+            item.seed_weight or "",
+
+            item.seed_moisture or "",
+
+            item.truck_no or "",
+
+            item.receiver_company or "",
+
+            item.destination or ""
+        ])
+
+    # ------------------------------------------------------------------------
+    # EXCEL RESPONSE
+    # ------------------------------------------------------------------------
+    response = HttpResponse(
+        content_type=(
+            'application/vnd.openxmlformats-officedocument.'
+            'spreadsheetml.sheet'
+        )
+    )
+
+    response['Content-Disposition'] = (
+        'attachment; filename=seed_send.xlsx'
+    )
+
+    wb.save(response)
+
+    return response
+
+
+# ============================================================================
+# EXPORT SEED SEND DATA TO PDF
+# ============================================================================
+
+def export_seed_send_pdf(request):
+    """Export seed send data to PDF."""
+
+    # ------------------------------------------------------------------------
+    # USER PROFILE
+    # ------------------------------------------------------------------------
+    profile = get_user_profile(request)
+
+    user_com_id = profile.com_id
+    user_byear = profile.byear
+
+    # ------------------------------------------------------------------------
+    # EXPORT MODE / SEARCH
+    # ------------------------------------------------------------------------
+    mode = request.GET.get(
+        'mode',
+        'all'
+    )
+
+    search = request.GET.get(
+        'search',
+        ''
+    ).strip()
+
+    # ------------------------------------------------------------------------
+    # BASE QUERYSET
+    # ------------------------------------------------------------------------
+    data = (
+        SeedSendToSPPC.objects
+        .filter(
+            com_id=user_com_id,
+            byear=user_byear
+        )
+        .select_related('cg_id')
+        .order_by('-id')
+    )
+
+    # ------------------------------------------------------------------------
+    # SEARCH
+    # ------------------------------------------------------------------------
+    if search:
+        data = data.filter(
+            voucher_no__icontains=search
+        )
+
+    # ------------------------------------------------------------------------
+    # PAGE MODE
+    # ------------------------------------------------------------------------
+    if mode == 'page':
+
+        try:
+            page = int(
+                request.GET.get(
+                    'page',
+                    1
+                )
+            )
+        except (TypeError, ValueError):
+            page = 1
+
+        if page < 1:
+            page = 1
+
+        per_page = 10
+
+        data = data[
+            (page - 1) * per_page:
+            page * per_page
+        ]
+
+    # ------------------------------------------------------------------------
+    # PDF RESPONSE
+    # ------------------------------------------------------------------------
+    response = HttpResponse(
+        content_type='application/pdf'
+    )
+
+    response['Content-Disposition'] = (
+        'attachment; filename=seed_send.pdf'
+    )
+
+    # ------------------------------------------------------------------------
+    # PDF DOCUMENT
+    # ------------------------------------------------------------------------
+    doc = SimpleDocTemplate(
+        response,
+        pagesize=A4,
+        rightMargin=20,
+        leftMargin=20,
+        topMargin=30,
+        bottomMargin=30
+    )
+
+    # ------------------------------------------------------------------------
+    # TABLE DATA
+    # ------------------------------------------------------------------------
+    table_data = [
+        [
+            "ID",
+            "CG",
+            "ChallanNo",
+            "Block",
+            "Date",
+            "Weight"
+        ]
+    ]
+
+    for item in data:
+
+        table_data.append([
+            item.id,
+
+            (
+                item.cg_id.LName
+                if item.cg_id
+                else ""
+            ),
+
+            item.voucher_no or "",
+
+            item.block or "",
+
+            str(
+                item.send_date or ""
+            ),
+
+            str(
+                item.seed_weight or ""
+            )
+        ])
+
+    # ------------------------------------------------------------------------
+    # PDF TABLE
+    # ------------------------------------------------------------------------
+    table = Table(
+        table_data,
+        repeatRows=1
+    )
+
+    table.setStyle(
+        TableStyle([
+            (
+                'BACKGROUND',
+                (0, 0),
+                (-1, 0),
+                colors.grey
+            ),
+
+            (
+                'TEXTCOLOR',
+                (0, 0),
+                (-1, 0),
+                colors.whitesmoke
+            ),
+
+            (
+                'FONTNAME',
+                (0, 0),
+                (-1, 0),
+                'Helvetica-Bold'
+            ),
+
+            (
+                'GRID',
+                (0, 0),
+                (-1, -1),
+                0.5,
+                colors.black
+            ),
+
+            (
+                'ALIGN',
+                (0, 0),
+                (-1, -1),
+                'CENTER'
+            ),
+
+            (
+                'VALIGN',
+                (0, 0),
+                (-1, -1),
+                'MIDDLE'
+            ),
+        ])
+    )
+
+    # ------------------------------------------------------------------------
+    # BUILD PDF
+    # ------------------------------------------------------------------------
+    doc.build([
+        table
+    ])
+
+    return response

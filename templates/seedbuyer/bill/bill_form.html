@@ -1,18 +1,21 @@
 {% extends "common_code/account_base.html" %}
 {% load static %}
+{% load widget_tweaks %}
 
 {% block content %}
 <!-- Include header info -->
 {% include "seedbuyer/header_sbc.html" %}
+
 <!-- Messages -->
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        {% endfor %}
-    {% endif %}
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    {% endfor %}
+{% endif %}
+
 <!-- Form -->
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
@@ -33,15 +36,23 @@
             {{ form.cc_ID.errors }}
         </div>
 
+        {% if request.user.is_superuser %}
         <div class="col-md-4">
             {{ form.debt_bill.label_tag }}
             {{ form.debt_bill }}
+            <small class="fw-bold text-warning d-block mt-1">
+                In Words: <span id="debt_amount_words"></span>
+            </small>
             {{ form.debt_bill.errors }}
         </div>
+        {% endif %}
 
         <div class="col-md-4">
             {{ form.credit_bill.label_tag }}
             {{ form.credit_bill }}
+            <small class="fw-bold text-warning d-block mt-1">
+                In Words: <span id="credit_amount_words"></span>
+            </small>
             {{ form.credit_bill.errors }}
         </div>
 
@@ -60,6 +71,19 @@
             {{ form.sms_status.label_tag }}
             {{ form.sms_status }}
         </div>
+        <div class="mb-3">
+            <label for="{{ form.byear.id_for_label }}" class="form-label">
+                Business Year
+            </label>
+
+            {{ form.byear }}
+
+            {% if form.byear.errors %}
+                <div class="text-danger">
+                    {{ form.byear.errors }}
+                </div>
+            {% endif %}
+        </div>
 
     </div>
 
@@ -72,15 +96,69 @@
 <script>
 const imageInput = document.getElementById("image");
 const preview = document.getElementById("imagePreview");
-imageInput.addEventListener("change", function(event){
-    const file = event.target.files[0];
-    if(file){
-        preview.src = URL.createObjectURL(file);
-        preview.style.display = "block";
-    } else {
-        preview.src = "";
-        preview.style.display = "none";
+if (imageInput && preview) {
+    imageInput.addEventListener("change", function(event){
+        const file = event.target.files[0];
+        if (file) {
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = "block";
+        } else {
+            preview.src = "";
+            preview.style.display = "none";
+        }
+    });
+}
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function numberToWords(num) {
+        if (!num || isNaN(num) || parseInt(num) === 0) {
+            return "";
+        }
+        num = parseInt(num);
+
+        const ones = [
+            "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+            "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+            "Seventeen", "Eighteen", "Nineteen"
+        ];
+        const tens = [
+            "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+        ];
+
+        function convert(n) {
+            if (n < 20) return ones[n];
+            if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+            if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + convert(n % 100) : "");
+            if (n < 100000) return convert(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + convert(n % 1000) : "");
+            if (n < 10000000) return convert(Math.floor(n / 100000)) + " Lakh" + (n % 100000 ? " " + convert(n % 100000) : "");
+            return convert(Math.floor(n / 10000000)) + " Crore" + (n % 10000000 ? " " + convert(n % 10000000) : "");
+        }
+
+        return convert(num).trim() + " Only";
     }
+
+    function bindInWords(inputId, targetId) {
+        const inputElem = document.getElementById(inputId);
+        const targetElem = document.getElementById(targetId);
+
+        if (inputElem && targetElem) {
+            const updateWords = () => {
+                targetElem.innerHTML = numberToWords(inputElem.value);
+            };
+
+            // Triggers on typing, backspacing, or pasting
+            inputElem.addEventListener("input", updateWords);
+
+            // Run once on load in case field is pre-populated
+            updateWords();
+        }
+    }
+
+    // Attach listeners to both fields (Django auto-prefixes input IDs with 'id_')
+    bindInWords("id_debt_bill", "debt_amount_words");
+    bindInWords("id_credit_bill", "credit_amount_words");
 });
 </script>
 {% endblock %}

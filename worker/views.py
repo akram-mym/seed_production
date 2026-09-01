@@ -277,7 +277,7 @@ def worker_list(request):
     user_com_id = user_profile.com_id
     user_b_id = user_profile.blockid
 
-    workers = Landlord.objects.filter(category_id=6,                                      
+    workers = Landlord.objects.filter(catagory_id=6,                                      
                                       com_id=user_com_id,
                                       b_id=user_b_id,                                      
                                       ).order_by("LName")

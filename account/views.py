@@ -1,58 +1,163 @@
-from datetime import date, datetime
-from multiprocessing import context
-import profile
-from django.shortcuts import render, redirect, get_object_or_404
+# account/views.py
+
+import logging
+import os
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+from django.apps import apps
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
-from django.db.models import Max
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
-
-from account.models import (
-    Category, BlockName, Byear, Employee_Info,
-     Head, UserProfile, Landlord
-)
-from account.forms import (
-    CustomRegisterForm, HeadForm, UserProfileForm, CategoryForm,
-    BlockNameForm, ByearForm, EmployeeInfoForm,
-    LandlordForm,BasicExpanseOfficeForm
-)
-
-
-from django.contrib.admin.views.decorators import staff_member_required
-from django.apps import apps
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from django.conf import settings
-from django.db import connection
-import os
+from django.contrib.auth import update_session_auth_hash
 from django.core import serializers
+from django.core.cache import cache
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db import connection, transaction
+from django.db.models import Q, Sum, Avg, Max, Count, F, FloatField, Value, OuterRef, Subquery, Case, When
+from django.db.models.functions import Coalesce, Cast, Substr
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.views.decorators.cache import cache_page
+from django.views.decorators.http import require_GET
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 
-# gimine 
-# import google.generativeai as genai
-
-from django.conf import settings
-from django.shortcuts import render
+from common.utils import birth_day
 
 from investment.models import Expense
 from product.models import ProductBill
-from seed_growers.models import CgBill
+from seed_growers.models import CgBill, SeedProductionInfo
 from seedbuyer.models import SBCBill
-from .models import  MRR, BasicExpanseOffice, ComProductDelivery, CommonExpense, HVariety, Knowledge
+from shareholder.models import BussinessShareInvest
 
-
-
-from django.shortcuts import render
-from django.db.models import Sum
+from .forms import (
+    CustomRegisterForm, HeadForm, UserProfileForm, CategoryForm,
+    BlockNameForm, ByearForm, EmployeeInfoForm, LandlordForm,
+    BasicExpanseOfficeForm, UserForm, UserProfileForm as UserProfileForm2,
+    UserUpdateForm, UserProfileUpdateForm, ComProductDeliveryForm,
+    CommonExpenseForm, SubHeadForm, HVarietyForm, MRRForm,
+    ImediateDueBillForm, ImediateDueBillFormUpdate, UserCreateForm,
+    UserUpdateForm1
+)
+from .models import (
+    Category, BlockName, Byear, Employee_Info, Head, UserProfile,
+    Landlord, MRR, BasicExpanseOffice, ComProductDelivery, CommonExpense,
+    HVariety, Knowledge, PrivacySettings, EmpPermition, ImediateDueBill,
+    SubHead,Company,
+)
+from permissions.models import RoleGroup, URLPermission
+from decimal import Decimal
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
 from decimal import Decimal
 
+from django.db.models import Sum, Avg, Count
+from django.shortcuts import render
+
+# ============================================================================
+# CONSTANTS
+# ============================================================================
+
+ROWS_PER_PAGE_OPTIONS = [10, 20, 50, 100, 250, 500]
+DEFAULT_PER_PAGE = 20
+
+
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+
+def get_user_profile(request):
+    """Get user profile."""
+    return get_object_or_404(UserProfile, user=request.user)
+
+
+def get_company_context(request):
+    """Get company context from user profile."""
+    profile = get_user_profile(request)
+    return {
+        'profile': profile,
+        'com_id': profile.com_id,
+        'byear': profile.byear,
+        'login_emp': profile.login_emp,
+    }
+
+
+def get_paginated_queryset(queryset, request, per_page=DEFAULT_PER_PAGE):
+    """Get paginated queryset."""
+    try:
+        per_page = int(request.GET.get('per_page', per_page))
+    except (TypeError, ValueError):
+        per_page = per_page
+    
+    if per_page not in ROWS_PER_PAGE_OPTIONS:
+        per_page = DEFAULT_PER_PAGE
+    
+    paginator = Paginator(queryset, per_page)
+    page_number = request.GET.get('page', 1)
+    
+    try:
+        page_obj = paginator.page(page_number)
+    except PageNotAnInteger:
+        page_obj = paginator.page(1)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages)
+    
+    return page_obj
+
+
+def reset_auto_increment(table_name, model):
+    """Reset auto-increment for a table."""
+    vendor = connection.vendor
+    
+    with connection.cursor() as cursor:
+        if vendor == 'mysql':
+            cursor.execute(f"ALTER TABLE `{table_name}` AUTO_INCREMENT = 1;")
+        elif vendor == 'sqlite':
+            cursor.execute(f"DELETE FROM sqlite_sequence WHERE name='{table_name}';")
+        elif vendor == 'postgresql':
+            pk_field = model._meta.pk.name
+            seq_name = f"{table_name}_{pk_field}_seq"
+            cursor.execute(f"ALTER SEQUENCE {seq_name} RESTART WITH 1;")
+
+
+def backup_table(model):
+    """Backup table data to JSON."""
+    table_name = model._meta.db_table
+    backup_dir = os.path.join(settings.BASE_DIR, 'backups')
+    os.makedirs(backup_dir, exist_ok=True)
+    
+    backup_file = os.path.join(backup_dir, f"{table_name}.json")
+    data = serializers.serialize("json", model.objects.all())
+    
+    with open(backup_file, "w", encoding="utf-8") as f:
+        f.write(data)
+    
+    return backup_file
+
+
+# ============================================================================
+# DASHBOARD VIEWS
+# ============================================================================
+
 def main_dashboard(request):
+    """Main dashboard view."""
     total_seedbuyerbill = SBCBill.objects.aggregate(
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill')
     )
-
+    
     total_common_expense = CommonExpense.objects.aggregate(
         total_amount=Sum('amount')
     )
@@ -61,351 +166,131 @@ def main_dashboard(request):
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill')
     )
+    
     total_ProductBill = ProductBill.objects.aggregate(
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill')
     )
     
-    # Convert None to Decimal
     total_sbb_credit = total_seedbuyerbill['total_credit'] or Decimal('0.00')
-    total_sbb_debt = total_seedbuyerbill['total_debt'] or Decimal('0.00')    
+    total_sbb_debt = total_seedbuyerbill['total_debt'] or Decimal('0.00')
     total_expense = total_common_expense['total_amount'] or Decimal('0.00')
-    total_cgb_debt = total_growerbill['total_credit'] or Decimal('0.00')
-    total_cgb_credit = total_growerbill['total_debt'] or Decimal('0.00')
+    total_cgb_credit = total_growerbill['total_credit'] or Decimal('0.00')
+    total_cgb_debt = total_growerbill['total_debt'] or Decimal('0.00')
     total_product_debt = total_ProductBill['total_debt'] or Decimal('0.00')
     total_product_credit = total_ProductBill['total_credit'] or Decimal('0.00')
     
-    total_income = total_cgb_credit + total_sbb_credit + total_product_credit or Decimal('0.00')
-    total_expenses = total_expense + total_sbb_debt + total_cgb_debt +total_product_debt or Decimal('0.00')
+    total_income = total_cgb_credit + total_sbb_credit + total_product_credit
+    total_expenses = total_expense + total_sbb_debt + total_cgb_debt + total_product_debt
     
-    net_profit= Decimal('0.00')
     context = {
         'title': 'Main Dashboard',
         'total_seedbuyerbill_credit': total_sbb_credit,
         'total_seedbuyerbill_debt': total_sbb_debt,
         'total_seedbuyerbill_due': total_sbb_debt - total_sbb_credit,
-        
         'total_common_expense': total_expense,
-        
         'total_growerbill_credit': total_cgb_credit,
         'total_growerbill_debt': total_cgb_debt,
         'total_growerbill_due': total_cgb_debt - total_cgb_credit,
-        
         'total_product_debt': total_product_debt,
         'total_product_credit': total_product_credit,
-        'total_product_due':  total_product_credit - total_product_debt,
-        
+        'total_product_due': total_product_credit - total_product_debt,
         'total_income': total_income,
         'total_expenses': total_expenses,
         'total_dues': total_income - total_expenses,
-        'net_profit': net_profit,
+        'net_profit': Decimal('0.00'),
     }
-
+    
     return render(request, 'account/dashboard/main_dashboard.html', context)
 
-# Create client
-# genai.configure(api_key=settings.GEMINI_API_KEY)
-# model = genai.GenerativeModel("gemini-1.5-flash")
 
-
-# def ask_question(request):
-#     question = request.GET.get("q")
-#     answer = None
-#     source = None
-
-#     if question:
-#         clean_q = question.strip().lower()
-
-#         # 1️⃣ Database check
-#         data = Knowledge.objects.filter(
-#             question__iexact=clean_q
-#         ).first()
-
-#         if data:
-#             answer = data.answer
-#             source = "Database"
-#         else:
-#             try:
-#                 # 2️⃣ Gemini AI
-#                 response = model.generate_content(
-#                     f"প্রশ্নটি সহজ বাংলায় উত্তর দাও:\n{question}"
-#                 )
-
-#                 answer = response.text.strip()
-#                 source = "Gemini AI"
-
-#                 # 3️⃣ Auto save
-#                 Knowledge.objects.create(
-#                     question=clean_q,
-#                     answer=answer,
-#                     source="AI"
-#                 )
-
-#             except Exception as e:
-#                 answer = "এই মুহূর্তে উত্তর দেওয়া যাচ্ছে না।"
-#                 source = "Error"
-#                 print("Gemini Error:", e)
-
-#     return render(request, "account/ask_question.html", {
-#         "question": question,
-#         "answer": answer,
-#         "source": source
-#     })
-
-
-
-    
-
-
-#========================
-# Birth day Employees
-#========================
-from common.utils import birth_day
-
-def emp_birthday(request):
-    birthdays = birth_day()
-     # Debug: check count in console
-    print("Today's Birthday Count:", birthdays.count())
-    return render(request,'account/person/today_emp_birthday.html',{
-                  'birthdays' : birthdays
-    }
-    )
-    
-
-# -------------------------------
-# RESET AUTO-INCREMENT FIXED
-# -------------------------------
-def reset_auto_increment(table_name, model):
-    vendor = connection.vendor
-
-    with connection.cursor() as cursor:
-
-        if vendor == 'mysql':
-            cursor.execute(f"ALTER TABLE `{table_name}` AUTO_INCREMENT = 1;")
-
-        elif vendor == 'sqlite':
-            cursor.execute(f"DELETE FROM sqlite_sequence WHERE name='{table_name}';")
-
-        elif vendor == 'postgresql':
-            # Dynamic sequence name based on primary key field
-            pk_field = model._meta.pk.name
-            seq_name = f"{table_name}_{pk_field}_seq"
-            cursor.execute(f"ALTER SEQUENCE {seq_name} RESTART WITH 1;")
-
-
-
-# -------------------------------
-# AUTO BACKUP FUNCTION
-# -------------------------------
-def backup_table(model):
-    table_name = model._meta.db_table
-
-    # Correct project root dir
-    BASE_DIR = settings.BASE_DIR
-
-    backup_dir = os.path.join(BASE_DIR, 'backups')
-    os.makedirs(backup_dir, exist_ok=True)
-
-    backup_file = os.path.join(backup_dir, f"{table_name}.json")
-
-    data = serializers.serialize("json", model.objects.all())
-
-    with open(backup_file, "w", encoding="utf-8") as f:
-        f.write(data)
-
-    return backup_file
-
-
-
-# -------------------------------
-# DANGEROUS TOOLS PAGE
-# -------------------------------
-@staff_member_required
-def dangerous_tools(request):
-
-    app_models = apps.get_app_config('account').get_models()
-    model_names = [model.__name__ for model in app_models]
-
-    if request.method == 'POST':
-
-        input_pin = request.POST.get("pin")
-        model_name = request.POST.get("model_name")
-
-        # PIN CHECK
-        if input_pin != str(settings.DANGEROUS_TOOLS_PIN):
-            messages.error(request, "❌ Wrong PIN! Action blocked.")
-            return redirect('account:dangerous_tools')
-
-        Model = apps.get_model('account', model_name)
-
-        # AUTO BACKUP
-        backup_file = backup_table(Model)
-
-        # DELETE ALL
-        deleted_count, _ = Model.objects.all().delete()
-
-        # RESET PK
-        reset_auto_increment(Model._meta.db_table, Model)
-
-        messages.warning(
-            request,
-            f"⚠️ Deleted {deleted_count} rows from {model_name}. Backup saved at: {backup_file}"
-        )
-
-        return redirect('account:dangerous_tools')
-
-    return render(request, 'account/dangerous_tools.html', {
-        'model_list': model_names
-    })
-
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
-from django.contrib import messages
-from django.views.decorators.cache import cache_page
-from django.conf import settings
-from django.core.cache import cache
-from django.db.models.functions import Coalesce
-from datetime import datetime
-
-from .models import Company, Employee_Info, UserProfile
-from myapp.models import Budget
-from seed_growers.models import CgBill
-from seedbuyer.models import SBCBill
-from django.shortcuts import render
-from django.db.models import Sum
-from decimal import Decimal
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-
-
-@login_required(login_url='account:user_login')
-
-
+@login_required
 def dashboard(request):
-    """
-    Main dashboard view showing overview statistics and charts
-    """    
-
-    # Get or create user profile
-    user_profile, created = UserProfile.objects.get_or_create(user=request.user)
+    """Main dashboard view showing overview statistics and charts."""
+    user_profile = get_user_profile(request)
     
-    # --- CG Bill Totals ---
+    # CG Bill Totals
     cg_agg = CgBill.objects.aggregate(
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill')
     )
     total_CG_bill_debt = cg_agg['total_debt'] or Decimal('0.00')
     total_CG_bill_credit = cg_agg['total_credit'] or Decimal('0.00')
-    
-    total_CG_bill_credit_percent = ( 0 if total_CG_bill_debt == 0
-    else (total_CG_bill_credit / total_CG_bill_debt) * 100 )
-    
+    total_CG_bill_credit_percent = (0 if total_CG_bill_debt == 0
+                                    else (total_CG_bill_credit / total_CG_bill_debt) * 100)
     total_CG_bill_due = total_CG_bill_debt - total_CG_bill_credit
-
-    # --- SBC Bill Totals ---
+    
+    # SBC Bill Totals
     sbc_agg = SBCBill.objects.aggregate(
         total_debt=Sum('debt_bill'),
         total_credit=Sum('credit_bill')
     )
     total_SBC_bill_debt = sbc_agg['total_debt'] or Decimal('0.00')
     total_SBC_bill_credit = sbc_agg['total_credit'] or Decimal('0.00')
-    
-    total_SBC_bill_credit_percent = ( 0 if total_SBC_bill_debt == 0
-    else (total_SBC_bill_credit / total_SBC_bill_debt) * 100 )
-    
+    total_SBC_bill_credit_percent = (0 if total_SBC_bill_debt == 0
+                                     else (total_SBC_bill_credit / total_SBC_bill_debt) * 100)
     total_SBC_bill_due = total_SBC_bill_debt - total_SBC_bill_credit
+    total_rest_amount = total_SBC_bill_debt - total_CG_bill_debt
     
-    # rest in hand cash
-    total_rest_amount =  total_SBC_bill_debt - total_CG_bill_debt
-
-
-    # --- Budget, Company, Employee Stats ---
-    total_budget = Budget.objects.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    total_company = Company.objects.count()    
+    # Stats
+    total_company = Company.objects.count()
     total_employee = Employee_Info.objects.count()
-
-    # --- Context ---
+    
     context = {
         'user_profile': user_profile,
-
-        'total_budget': total_budget,
         'total_company': total_company,
         'total_employee': total_employee,
-
         'total_CG_bill_debt': total_CG_bill_debt,
         'total_CG_bill_credit': total_CG_bill_credit,
         'total_CG_bill_credit_percent': total_CG_bill_credit_percent,
         'total_CG_bill_due': total_CG_bill_due,
-
         'total_SBC_bill_debt': total_SBC_bill_debt,
         'total_SBC_bill_credit': total_SBC_bill_credit,
         'total_SBC_bill_credit_percent': total_SBC_bill_credit_percent,
         'total_SBC_bill_due': total_SBC_bill_due,
-        
-        'total_rest_amount' : total_rest_amount,
-
+        'total_rest_amount': total_rest_amount,
         'monthly_data': get_monthly_summary(),
         'recent_companies': Company.objects.order_by('-cname')[:5],
         'recent_employees': Employee_Info.objects.order_by('-em_Name')[:5],
-
         'page_title': 'Dashboard',
         'dashboard_active': True,
     }
-
+    
     return render(request, 'account/dashboard/dashboard.html', context)
 
+
 def get_monthly_summary():
-    """
-    Temporary chart data
-    Replace with real aggregation later
-    """
+    """Temporary chart data."""
     return {
         'labels': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
         'companies_data': [12, 19, 15, 25, 22, 30, 40],
         'employees_data': [10, 15, 13, 20, 18, 25, 35],
-        'budget_data': [10000, 12000, 15000, 18000, 20000, 22000, 25000],
     }
 
-@cache_page(300 if not settings.DEBUG else 0)
-def public_dashboard(request):
-    """
-    Public dashboard (no login)
-    """
 
-    # Visitor counter
+@cache_page(300)
+def public_dashboard(request):
+    """Public dashboard (no login required)."""
     visitor_count = cache.get('visitor_count', 0) + 1
     cache.set('visitor_count', visitor_count, 60 * 60 * 24)
-
+    
     context = {
         'total_company': Company.objects.filter(is_public=True).count(),
-        'total_employee': Employee_Info.objects.filter(
-            company__is_public=True
-        ).count(),
-
+        'total_employee': Employee_Info.objects.filter(company__is_public=True).count(),
         'visitor_count': visitor_count,
         'current_year': datetime.now().year,
         'is_public': True,
         'page_title': 'Public Dashboard',
     }
-
+    
     return render(request, 'account/dashboard/dashboard_public.html', context)
 
 
-
-# Optional: AJAX endpoint for dashboard data
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
-
 @require_GET
-
 def dashboard_data_api(request):
-    """
-    API endpoint for AJAX dashboard data updates
-    """
+    """API endpoint for AJAX dashboard data updates."""
     try:
         data = {
-            'total_budget': float(Budget.objects.aggregate(total=Sum('amount'))['total'] or 0),
             'total_company': Company.objects.count(),
             'total_employee': Employee_Info.objects.count(),
             'monthly_summary': get_monthly_summary(),
@@ -414,350 +299,399 @@ def dashboard_data_api(request):
         return JsonResponse(data)
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+def dashboard_info(request):
+    """Dashboard info view."""
+    ctx = get_company_context(request)
     
- #===============================================
- # manager_home for manager page access control
- #==============================================
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
-from django.shortcuts import render
-
-@login_required
-def manager_home(request):
-
-    profile = getattr(request.user, 'profile', None)
-
-    if not profile or profile.app_page != 'manager_home':
-        return HttpResponseForbidden("Access Denied")
-
-    return render(
-        request,
-        'account/manager_home.html',
-        {'profile': profile}
-    )
-#=====================
-# Person list & search
-#=====================
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
-from django.db.models import Q
-from django.http import JsonResponse
-from django.template.loader import render_to_string
-
-from .models import Landlord, Category
-
-@login_required
-def person_list(request):
-    user_profile = request.user.profile
-    user_com_id=user_profile.com_id
-
-    q = request.GET.get('q', '').strip()
-    category_id = request.GET.get('category', '')
-    page_number = request.GET.get('page')
-
-    landlords = Landlord.objects.filter(com_id=user_com_id).select_related('category')
-
-    # 🔎 Search
-    if q:
-        landlords = landlords.filter(
-            Q(LLordID__icontains=q) |
-            Q(LName__icontains=q) |
-            Q(LMobile__icontains=q) |
-            Q(category__catagory__icontains=q)
-        )
-
-    # 🔽 Category filter (FIXED)
-    if category_id:
-        landlords = landlords.filter(
-            category__catagory_id=category_id
-        )
-
-    paginator = Paginator(landlords.order_by('LName'), 10)
-    page_obj = paginator.get_page(page_number)
-
-    context = {
-        'page_obj': page_obj,
-        'categories': Category.objects.all(),
-        'query': q,
-        'selected_category': category_id,
-    }
-
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        html = render_to_string(
-            'account/landlord/person_table.html',
-            context,
-            request=request
-        )
-        return JsonResponse({'html': html})
-
-    return render(
-        request,
-        'account/landlord/person_list.html',
-        context
-    )
-
-@login_required
-def person_edit(request, LLordID):
-    user_profile = getattr(request.user, 'profile', None)
-    if not user_profile:
-        messages.error(request, "User profile not found.")
-        return redirect('account:person_list')
-
-    profile_com_id = user_profile.com_id
-    landlord = get_object_or_404(Landlord, LLordID=LLordID)
-
-    if request.method == 'POST':
-        form = LandlordForm(request.POST, instance=landlord)
-        if form.is_valid():
-            # Save instance but don't commit yet
-            instance = form.save(commit=False)
-            # Assign company ID to prevent IntegrityError
-            instance.com_id = profile_com_id
-            instance.save()
-
-            messages.success(request, 'Landlord updated successfully!')
-            return redirect('account:person_list')
-        else:
-            messages.error(request, 'Please correct the errors below.')
-
+    SBCDebtBill = SBCBill.objects.filter(com_id=ctx['com_id'], byear=ctx['byear'])
+    total_sbc_debt_bill = SBCDebtBill.aggregate(total=Sum('debt_bill'))['total'] or 0
+    
+    CgDebtBill = CgBill.objects.filter(com_id=ctx['com_id'], byear=ctx['byear'])
+    total_cg_debt_bill = CgDebtBill.aggregate(total=Sum('debt_bill'))['total'] or 0
+    
+    common_expense = CommonExpense.objects.filter(com_id=ctx['com_id'], byear=ctx['byear'])
+    total_common_expense = common_expense.aggregate(total=Sum('amount'))['total'] or 0
+    
+    deff = total_sbc_debt_bill - (total_cg_debt_bill + total_common_expense)
+    deff_percent = round((deff / total_sbc_debt_bill) * 100 if total_sbc_debt_bill > 0 else 0, 2)
+    
+    if deff > 0:
+        title = 'Profit'
+        color_class = 'text-success'
+    elif deff < 0:
+        title = 'Loss'
+        color_class = 'text-danger'
     else:
-        form = LandlordForm(instance=landlord)
+        title = 'No Profit No Loss'
+        color_class = 'text-secondary'
+    
+    context = {
+        'total_sbc_debt_bill': total_sbc_debt_bill,
+        'total_cg_debt_bill': total_cg_debt_bill,
+        'total_common_expense': total_common_expense,
+        'deff': deff,
+        'deff_percent': deff_percent,
+        'title': title,
+        'color_class': color_class,
+    }
+    
+    return render(request, 'account/dashboard/dashboard_info.html', context)
 
-    return render(request, 'account/landlord/person_edit.html', {
-        'form': form,
-        'landlord': landlord,
+
+# ============================================================================
+# EMPLOYEE BIRTHDAY
+# ============================================================================
+
+def emp_birthday(request):
+    """Employee birthday list."""
+    birthdays = birth_day()
+    return render(request, 'account/person/today_emp_birthday.html', {
+        'birthdays': birthdays
     })
+
+
+# ============================================================================
+# DANGEROUS TOOLS
+# ============================================================================
+
+@staff_member_required
+def dangerous_tools(request):
+    """Dangerous tools for deleting table data."""
+    app_models = apps.get_app_config('seed_growers').get_models()
+    model_names = [model.__name__ for model in app_models]
     
+    if request.method == 'POST':
+        input_pin = request.POST.get("pin")
+        model_name = request.POST.get("model_name")
+        
+        if input_pin != str(settings.DANGEROUS_TOOLS_PIN):
+            messages.error(request, "❌ Wrong PIN! Action blocked.")
+            return redirect('account:dangerous_tools')
+        
+        Model = apps.get_model('seed_growers', model_name)
+        backup_file = backup_table(Model)
+        deleted_count, _ = Model.objects.all().delete()
+        reset_auto_increment(Model._meta.db_table, Model)
+        
+        messages.warning(
+            request,
+            f"⚠️ Deleted {deleted_count} rows from {model_name}. Backup saved at: {backup_file}"
+        )
+        return redirect('account:dangerous_tools')
     
+    return render(request, 'account/dangerous_tools.html', {
+        'model_list': model_names
+    })
 
 
+# ============================================================================
+# AUTHENTICATION VIEWS
+# ============================================================================
 
-
-# -----------------------
-# Registration & Login
-# -----------------------
 def register(request):
+    """User registration view."""
     if request.method == 'POST':
         form = CustomRegisterForm(request.POST, request.FILES)
         if form.is_valid():
             user = form.save()
-            profile = UserProfile.objects.get(user=user)
-            profile.save()
+            UserProfile.objects.get(user=user).save()
             messages.success(request, "Account created successfully! Please login.")
             return redirect('account:user_login')
     else:
         form = CustomRegisterForm()
     return render(request, 'account/register.html', {'form': form})
 
+# account/views.py
+
+from django.utils import timezone
+from django.contrib.auth import authenticate, login
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.conf import settings
+
+
+def user_login(request):
+    """
+    User login view with session initialization.
+    """
+    
+    # ✅ If user already logged in, redirect to dashboard
+    if request.user.is_authenticated:
+        messages.info(request, "You are already logged in.")
+        return redirect('account:dashboard')
+    
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        
+        user = authenticate(request, username=username, password=password)
+        
+        if user:
+            login(request, user)
+            
+            # ✅ Session initialization
+            request.session['last_activity'] = timezone.now().isoformat()
+            request.session.set_expiry(settings.SESSION_COOKIE_AGE)
+            request.session['user_id'] = user.id
+            request.session['username'] = user.username
+            request.session['user_email'] = user.email
+            
+            if hasattr(user, 'profile'):
+                request.session['profile_id'] = user.profile.id
+                request.session['company_id'] = user.profile.com_id_id if user.profile.com_id else None
+            
+            request.session['login_time'] = timezone.now().isoformat()
+            request.session['login_count'] = request.session.get('login_count', 0) + 1
+            
+            messages.success(request, f"Welcome {user.username}!")
+            
+            # ✅ Redirect to next parameter if exists
+            next_url = request.GET.get('next')
+            if next_url:
+                # ✅ Ensure next URL is safe
+                from django.urls import resolve
+                try:
+                    resolve(next_url)  # Check if URL exists
+                    return redirect(next_url)
+                except:
+                    return redirect('account:dashboard')
+            
+            return redirect('account:dashboard')
+        else:
+            messages.error(request, "Invalid username or password")
+    
+    return render(request, 'account/login.html')
+
+
 # def user_login(request):
+#     """User login view."""
 #     if request.method == 'POST':
 #         username = request.POST.get('username')
 #         password = request.POST.get('password')
 #         user = authenticate(request, username=username, password=password)
+        
 #         if user:
 #             login(request, user)
 #             messages.success(request, f"Welcome {user.username}!")
 #             return redirect('account:dashboard')
-#             # return redirect('account:common_dashboard')
 #         else:
 #             messages.error(request, "Invalid username or password")
+    
 #     return render(request, 'account/login.html')
 
-# def common_dashboard(request):
-#     profile = getattr(request.user, 'profile', None)
-#     return render(request, 'account/common.html', {'profile': profile})
+# account/views.py
 
-from django.contrib.auth import authenticate, login
-from django.contrib import messages
-from django.shortcuts import render, redirect
+from django.http import JsonResponse
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
 
-def user_login(request):
-    if request.method == 'POST':
-        username = request.POST.get('username')
-        password = request.POST.get('password')
+@login_required
+def ping_session(request):
+    """
+    AJAX endpoint to keep session alive.
+    This prevents auto-logout while user is active.
+    """
+    if request.method == 'GET':
+        # Update last activity time
+        request.session['last_activity'] = timezone.now().isoformat()
+        
+        # Extend session expiry
+        request.session.set_expiry(600)  # 10 minutes
+        
+        return JsonResponse({
+            'status': 'success',
+            'message': 'Session extended',
+            'expiry': request.session.get_expiry_age(),
+        })
+    
+    return JsonResponse({
+        'status': 'error',
+        'message': 'Invalid request method'
+    }, status=400)
 
-        user = authenticate(request, username=username, password=password)
 
-        if user:
-            login(request, user)
-            messages.success(request, f"Welcome {user.username}!")
-
-            profile = getattr(user, 'profile', None)
-
-            # 🧠 ROLE + APP PAGE LOGIC
-            if profile:
-
-                # 1. ROLE BASED CONTROL (optional safety layer)
-                if profile.role == 'admin':
-                    return redirect('account:dashboard')
-
-                elif profile.role == 'manager':
-                    return redirect('account:manager_home')
-
-                #elif profile.role == 'sales':
-                #    return redirect('account:sales_home')
-
-                # 2. DATABASE CONTROLLED PAGE (fallback dynamic)
-                if profile.app_page:
-                    return redirect(f"account:{profile.app_page}")
-
-            # default fallback
-            return redirect('account:dashboard')
-
-        else:
-            messages.error(request, "Invalid username or password")
-
-    return render(request, 'account/login.html')
+@login_required
+def employee_permission_status(request):
+    """
+    Get employee permission status.
+    """
+    try:
+        from .models import UserProfile, EmpPermition, Byear
+        
+        profile = UserProfile.objects.select_related('login_emp', 'byear', 'com_id').get(user=request.user)
+        permission = EmpPermition.objects.select_related('byear', 'employee_id__login_emp').filter(employee_id=profile).first()
+        
+        if not permission:
+            return JsonResponse({
+                'active': False,
+                'message': 'No permission found'
+            })
+        
+        now = timezone.now()
+        
+        if permission.end_time <= now:
+            return JsonResponse({
+                'active': False,
+                'expired': True,
+                'message': 'Permission expired'
+            })
+        
+        if permission.start_time > now:
+            return JsonResponse({
+                'active': False,
+                'upcoming': True,
+                'start_time': permission.start_time.isoformat(),
+                'message': 'Permission not started yet'
+            })
+        
+        employee_name = str(profile.login_emp) if profile.login_emp else (request.user.get_full_name() or request.user.username)
+        current_byear = permission.byear.byear if permission.byear else '-'
+        
+        active_byear = Byear.objects.filter(com_id=profile.com_id, current_status='ON').order_by('byear').first()
+        next_byear = active_byear.byear if active_byear else '-'
+        
+        return JsonResponse({
+            'active': True,
+            'employee_id': permission.employee_id.pk,
+            'employee_name': employee_name,
+            'current_byear': current_byear,
+            'next_byear': next_byear,
+            'end_time': permission.end_time.isoformat(),
+            'time_remaining': (permission.end_time - now).total_seconds(),
+        })
+        
+    except Exception as e:
+        return JsonResponse({
+            'active': False,
+            'error': str(e)
+        }, status=500)
 
 
 @login_required
 def user_logout(request):
+    """User logout view."""
     logout(request)
     messages.success(request, "Logged out successfully!")
     return redirect('account:user_login')
-#=================
-# Password Change
-#=================
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordChangeForm
-from django.contrib.auth import update_session_auth_hash
-from django.shortcuts import render, redirect
-from django.contrib import messages
+
 
 @login_required
 def change_password(request):
+    """Change user password."""
     if request.method == 'POST':
         form = PasswordChangeForm(request.user, request.POST)
         if form.is_valid():
             user = form.save()
-            update_session_auth_hash(request, user)  # session logout হওয়া আটকায়
+            update_session_auth_hash(request, user)
             messages.success(request, 'Password successfully changed!')
-            return redirect('account:userprofile_list')  # নিজের dashboard url দিন
+            return redirect('account:userprofile_list')
     else:
         form = PasswordChangeForm(request.user)
-
+    
     return render(request, 'account/change_password.html', {'form': form})
 
 
-#==================
-# Email Change
-#=================
 @login_required
 def change_email(request):
+    """Change user email."""
     if request.method == 'POST':
         new_email = request.POST.get('email')
-
         if not new_email:
             messages.error(request, 'Email is required.')
             return redirect('account:change_email')
-
-        # Optional: email uniqueness check
+        
         if User.objects.filter(email=new_email).exclude(id=request.user.id).exists():
             messages.error(request, 'This email is already in use.')
             return redirect('account:change_email')
-
+        
         request.user.email = new_email
         request.user.save()
-
         messages.success(request, 'Email successfully updated!')
         return redirect('account:change_email')
-
+    
     return render(request, 'account/change_email.html')
 
-#====================
-# privacy_settings
-#====================
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from .models import PrivacySettings
 
 @login_required
 def privacy_settings(request):
-    privacy, created = PrivacySettings.objects.get_or_create(
-        user=request.user
-    )
-
+    """Privacy settings view."""
+    privacy, created = PrivacySettings.objects.get_or_create(user=request.user)
+    
     if request.method == 'POST':
         privacy.show_email = 'show_email' in request.POST
         privacy.show_mobile = 'show_mobile' in request.POST
         privacy.show_profile = 'show_profile' in request.POST
         privacy.save()
-
         messages.success(request, 'Privacy settings updated successfully!')
         return redirect('account:privacy_settings')
+    
+    return render(request, 'account/privacy_settings.html', {'privacy': privacy})
 
-    return render(
-        request,
-        'account/privacy_settings.html',
-        {'privacy': privacy}
-    )
-
-#==================
-#delete_account
-#=================
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import logout
-from django.contrib import messages
-from django.shortcuts import render, redirect
-from django.contrib.auth.hashers import check_password
 
 @login_required
 def delete_account(request):
+    """Delete user account."""
     if request.method == 'POST':
         password = request.POST.get('password')
-
         if not check_password(password, request.user.password):
             messages.error(request, 'Incorrect password.')
             return redirect('account:delete_account')
-
+        
         user = request.user
-        logout(request)        # session destroy
-        user.delete()          # delete user
-
+        logout(request)
+        user.delete()
         messages.success(request, 'Your account has been deleted.')
-        return redirect('user_login')   # আপনার login URL দিন
-
+        return redirect('user_login')
+    
     return render(request, 'account/delete_account.html')
 
 
+# ============================================================================
+# ROLE-BASED HOME VIEWS
+# ============================================================================
 
-# -----------------------
-# Profile Views
-# -----------------------
+@login_required
+def manager_home(request):
+    """Manager home page."""
+    profile = getattr(request.user, 'profile', None)
+    if not profile or profile.app_page != 'manager_home':
+        return HttpResponseForbidden("Access Denied, update app-page.")
+    return render(request, 'account/manager_home.html', {'profile': profile})
+
+
+@login_required
+def sales_home(request):
+    """Sales home page."""
+    profile = getattr(request.user, 'profile', None)
+    if not profile or profile.app_page != 'sales_home':
+        return HttpResponseForbidden("Access Denied, update app-page.")
+    return render(request, 'account/sales_home.html', {'profile': profile})
+
+
+# ============================================================================
+# USER PROFILE VIEWS
+# ============================================================================
+
 @login_required
 def profile_view(request):
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    
-    return render(request, 'account/profile.html', {
-        'profile': profile
-        })
+    """User profile view."""
+    profile = get_user_profile(request)
+    return render(request, 'account/profile.html', {'profile': profile})
 
-
-    
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from .models import UserProfile
-from .forms import  ComProductDeliveryForm, CommonExpenseForm, ImediateDueBillFormUpdate,  UserForm,  UserUpdateForm, UserProfileForm
 
 @login_required
 def profile_update(request):
-    profile, created = UserProfile.objects.get_or_create(
-        user=request.user
-    )
-
+    """Update user profile."""
+    profile = get_user_profile(request)
+    
     if request.method == 'POST':
-        user_form = UserUpdateForm(
-            request.POST,
-            instance=request.user
-        )
-        profile_form = UserProfileForm(
-            request.POST,
-            instance=profile
-        )
-
+        user_form = UserUpdateForm(request.POST, instance=request.user)
+        profile_form = UserProfileForm2(request.POST, instance=profile)
+        
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
             profile_form.save()
@@ -765,669 +699,205 @@ def profile_update(request):
             return redirect('account:profile_update')
     else:
         user_form = UserUpdateForm(instance=request.user)
-        profile_form = UserProfileForm(instance=profile)
-
-    context = {
+        profile_form = UserProfileForm2(instance=profile)
+    
+    return render(request, 'account/profile_update.html', {
         'user_form': user_form,
         'profile_form': profile_form
-    }
+    })
 
-    return render(
-        request,
-        'account/profile_update.html',
-        context
-    )
 
-# -----------------------
-# Category Views
-# -----------------------
-@login_required
-def category_list(request):
-    """
-    Display list of all categories for the user's company
-    """
-    try:
-        # Get user's company from their profile
-        user_profile, created = UserProfile.objects.get_or_create(user=request.user)
-        
-        company_id = user_profile.com_id
-                
-        # Filter categories by company
-        categories = Category.objects.filter(com_id=company_id).order_by('id')
-        
-        # Get statistics for dashboard
-        total_categories = categories.count()
-        
-        # Get unique category counts by first letter for analytics
-        category_stats = {
-            'total': total_categories,
-            'by_first_letter': {}
-        }
-        
-        for category in categories:
-            first_letter = category.catagory[0].upper() if category.catagory else 'Other'
-            category_stats['by_first_letter'][first_letter] = category_stats['by_first_letter'].get(first_letter, 0) + 1
-        
-        context = {
-            'categories': categories,
-            'total_categories': total_categories,
-            'category_stats': category_stats,
-            'company_name': getattr(user_profile.com_id, 'cname', 'Your Company')
-        }
-        
-    except AttributeError:
-        # Handle case where user doesn't have a profile
-        categories = Category.objects.none()
-        messages.warning(request, 'Please complete your profile to manage categories.')
-        context = {
-            'categories': categories,
-            'total_categories': 0,
-            'category_stats': {'total': 0, 'by_first_letter': {}},
-            'company_name': 'Unknown Company'
-        }
-    
-    return render(request, 'account/person/category_list.html', context)
+# ============================================================================
+# USER MANAGEMENT VIEWS
+# ============================================================================
 
 @login_required
-def category_create(request):
-    """
-    Create a new category
-    """
-    success_message = None
+def user_list(request):
+    """List all users."""
+    search_query = request.GET.get('search', '')
+    users = User.objects.all().order_by('-date_joined')
     
+    if search_query:
+        users = users.filter(
+            Q(username__icontains=search_query) |
+            Q(email__icontains=search_query) |
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query)
+        )
+    
+    page_obj = get_paginated_queryset(users, request)
+    
+    return render(request, 'account/user/user_list.html', {
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'total_users': users.count(),
+    })
+
+
+@login_required
+def user_create(request):
+    """Create new user."""
     if request.method == 'POST':
-        form = CategoryForm(request.POST, user=request.user)
+        form = UserCreateForm(request.POST)
         if form.is_valid():
-            try:
-                category = form.save(commit=False)
-                
-                # Set company ID from user's profile
-                try:
-                    user_profile, created = UserProfile.objects.get_or_create(user=request.user)
-                    
-                    category.com_id = user_profile.com_id
-                except AttributeError:
-                    messages.error(request, 'User profile not found. Please contact administrator.')
-                    return redirect('account:category_list')
-                
-                # Auto-generate category_id if not provided
-                if not category.catagory_id and category.catagory:
-                    # Generate from category name initials
-                    import re
-                    cleaned_name = re.sub(r'[^\w\s]', '', category.catagory)
-                    words = cleaned_name.split()
-                    initials = ''.join(word[0].upper() for word in words if word)
-                    
-                    if len(initials) < 2:
-                        initials = cleaned_name[:3].upper()
-                    
-                    category.catagory_id = f"{category.com_id}_{initials}"
-                
-                # Check for duplicates
-                if Category.objects.filter(catagory=category.catagory, com_id=category.com_id).exists():
-                    messages.error(request, f'A category with name "{category.catagory}" already exists.')
-                    return render(request, 'account/person/category_form.html', {'form': form})
-                
-                category.save()
-                
-                # Success message with details
-                success_message = f'Category "{category.catagory}" created successfully!'
-                messages.success(request, success_message)
-                
-                # Check if user wants to add another
-                if 'save_and_add_another' in request.POST:
-                    form = CategoryForm(user=request.user)
-                    messages.info(request, f'Previous category created. Add another one.')
-                else:
-                    return redirect('account:category_list')
-                    
-            except Exception as e:
-                messages.error(request, f'Error creating category: {str(e)}')
+            user = form.save(commit=False)
+            user.password = make_password(form.cleaned_data['password'])
+            user.save()
+            messages.success(request, f'User "{user.username}" created successfully!')
+            return redirect('account:user_list')
+        else:
+            messages.error(request, 'Please correct the errors below.')
     else:
-        form = CategoryForm(user=request.user)
+        form = UserCreateForm()
     
-    context = {
+    return render(request, 'account/user/user_form.html', {
         'form': form,
-        'action': 'Create',
-        'success_message': success_message
-    }
-    return render(request, 'account/person/category_form.html', context)
+        'title': 'Create User',
+        'is_edit': False
+    })
 
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib import messages
-from account.models import Category
-from account.forms import CategoryForm
-
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib import messages
-from .models import Category, UserProfile
-from .forms import CategoryForm
 
 @login_required
-def category_update(request, pk):
-    """
-    Update an existing category
-    """
-    category = get_object_or_404(Category, pk=pk)
-    user_profile, created = UserProfile.objects.get_or_create(user=request.user)
-    user_com_id = getattr(user_profile, 'com_id', None)
+def user_detail(request, pk):
+    """User detail view."""
+    user = get_object_or_404(User, pk=pk)
+    return render(request, 'account/user/user_detail.html', {'user': user})
 
-    # Debug
-    print(f"User's Company ID: {user_com_id}")
 
-    if user_com_id is None:
-        messages.error(request, 'User profile or company ID not found. You cannot edit this category.')
-        return redirect('account:category_list')
-
-    # # Optional: check permission
-    if getattr(category, 'com_id', None) != user_com_id:
-        messages.error(request, 'You do not have permission to edit this category.')
-        return redirect('account:category_list')
-
+@login_required
+def user_update(request, pk):
+    """Update user."""
+    user = get_object_or_404(User, pk=pk)
+    
+    if request.user != user and not request.user.is_superuser:
+        messages.error(request, 'You can only update your own profile!')
+        return redirect('account:user_list')
+    
     if request.method == 'POST':
-        form = CategoryForm(request.POST, instance=category, user=request.user)
+        form = UserUpdateForm1(request.POST, instance=user)
         if form.is_valid():
-            try:
-                updated_category = form.save(commit=False)  # Don't save yet
-
-                # Assign logged-in user's company ID (as string, not instance)
-                updated_category.com_id = user_com_id
-
-                # Now save to DB
-                updated_category.save()
-
-                # Success message
-                success_message = f'Category "{updated_category.catagory}" updated successfully!'
-                messages.success(request, success_message)
-
-                # Check where to redirect
-                if 'save_and_continue' in request.POST:
-                    # Stay on edit page
-                    form = CategoryForm(instance=updated_category, user=request.user)
-                    context = {
-                        'form': form,
-                        'action': 'Edit',
-                        'category': updated_category,
-                        'success_message': success_message
-                    }
-                    return render(request, 'account/person/category_form.html', context)
-                else:
-                    return redirect('account:category_list')
-
-            except Exception as e:
-                messages.error(request, f'Error updating category: {str(e)}')
+            user = form.save(commit=False)
+            if 'password' in form.cleaned_data and form.cleaned_data['password']:
+                user.password = make_password(form.cleaned_data['password'])
+            user.save()
+            messages.success(request, f'User "{user.username}" updated successfully!')
+            return redirect('account:user_detail', pk=user.pk)
+        else:
+            messages.error(request, 'Please correct the errors below.')
     else:
-        form = CategoryForm(instance=category, user=request.user)
-
-    context = {
+        form = UserUpdateForm1(instance=user)
+    
+    return render(request, 'account/user/user_form.html', {
         'form': form,
-        'action': 'Edit',
-        'category': category
-    }
-    return render(request, 'account/person/category_form.html', context)
+        'user': user,
+        'title': 'Update User',
+        'is_edit': True
+    })
 
 
 @login_required
-def category_delete(request, pk):
-    """
-    Delete a category with confirmation
-    """
-    category = get_object_or_404(Category, pk=pk)
+def user_delete(request, pk):
+    """Delete user."""
+    user = get_object_or_404(User, pk=pk)
     
-    # Check if user has permission to delete this category
-    try:
-        user_profile = request.user.userprofile
-        if category.com_id != user_profile.com_id:
-            messages.error(request, 'You do not have permission to delete this category.')
-            return redirect('account:category_list')
-    except AttributeError:
-        messages.error(request, 'User profile not found.')
-        return redirect('account:category_list')
+    if request.user == user:
+        messages.error(request, 'You cannot delete your own account!')
+        return redirect('account:user_list')
     
-    # Check if category is being used anywhere (optional)
-    # You can add checks here if category has related records
+    if not request.user.is_superuser:
+        messages.error(request, 'Only super users can delete accounts!')
+        return redirect('account:user_list')
     
-    if request.method == "POST":
-        category_name = category.catagory
-        try:
-            category.delete()
-            messages.success(request, f'Category "{category_name}" deleted successfully!')
-            return redirect('account:category_list')
-        except Exception as e:
-            messages.error(request, f'Error deleting category: {str(e)}')
-            return redirect('account:category_list')
-    
-    context = {
-        'category': category,
-        'category_name': category.catagory,
-        'category_id': category.catagory_id,
-        'can_delete': True  # You can add logic to check if deletion is allowed
-    }
-    return render(request, 'account/person/category_confirm_delete.html', context)
-
-@login_required
-def category_detail(request, pk):
-    """
-    View category details
-    """
-    category = get_object_or_404(Category, pk=pk)
-    
-    # Check permission
-    try:
-        user_profile = request.user.userprofile
-        if category.com_id != user_profile.com_id:
-            messages.error(request, 'You do not have permission to view this category.')
-            return redirect('account:category_list')
-    except AttributeError:
-        messages.error(request, 'User profile not found.')
-        return redirect('account:category_list')
-    
-    # Get related data if needed
-    # related_items = SomeModel.objects.filter(category=category)
-    
-    context = {
-        'category': category,
-        # 'related_items': related_items,
-        'created_date': category.created_at if hasattr(category, 'created_at') else 'Unknown',
-        'last_updated': category.updated_at if hasattr(category, 'updated_at') else 'Unknown'
-    }
-    
-    return render(request, 'account/person/category_detail.html', context)
-
-@login_required
-def category_bulk_delete(request):
-    """
-    Bulk delete categories (optional feature)
-    """
     if request.method == 'POST':
-        category_ids = request.POST.getlist('category_ids[]')
+        username = user.username
+        user.delete()
+        messages.success(request, f'User "{username}" deleted successfully!')
+        return redirect('account:user_list')
+    
+    return render(request, 'account/user/user_confirm_delete.html', {'user': user})
+
+
+@login_required
+def user_change_password(request, pk):
+    """Change user password."""
+    user = get_object_or_404(User, pk=pk)
+    
+    if request.user != user and not request.user.is_superuser:
+        messages.error(request, 'You can only change your own password!')
+        return redirect('account:user_list')
+    
+    if request.method == 'POST':
+        password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
         
-        if not category_ids:
-            messages.warning(request, 'No categories selected for deletion.')
-            return redirect('account:category_list')
-        
-        try:
-            user_profile = request.user.userprofile
-            company_id = user_profile.com_id
-            
-            # Filter by company and selected IDs
-            categories_to_delete = Category.objects.filter(
-                pk__in=category_ids,
-                com_id=company_id
-            )
-            
-            deleted_count = categories_to_delete.count()
-            
-            if deleted_count > 0:
-                # Store names for success message
-                category_names = list(categories_to_delete.values_list('catagory', flat=True))
-                categories_to_delete.delete()
-                
-                if deleted_count == 1:
-                    messages.success(request, f'1 category deleted successfully.')
-                else:
-                    messages.success(request, f'{deleted_count} categories deleted successfully.')
-            else:
-                messages.warning(request, 'No valid categories found for deletion.')
-                
-        except Exception as e:
-            messages.error(request, f'Error during bulk delete: {str(e)}')
+        if password != confirm_password:
+            messages.error(request, 'Passwords do not match!')
+        elif len(password) < 8:
+            messages.error(request, 'Password must be at least 8 characters long!')
+        else:
+            user.password = make_password(password)
+            user.save()
+            messages.success(request, 'Password changed successfully!')
+            return redirect('account:user_detail', pk=user.pk)
     
-    return redirect('account:category_list')
-
-@login_required
-def category_export(request):
-    """
-    Export categories to CSV or Excel (optional feature)
-    """
-    try:
-        user_profile = request.user.userprofile
-        company_id = user_profile.com_id
-        
-        categories = Category.objects.filter(com_id=company_id).order_by('catagory')
-        
-        # You can implement CSV/Excel export here
-        # For now, just show a message
-        messages.info(request, f'Export feature would export {categories.count()} categories.')
-        
-    except Exception as e:
-        messages.error(request, f'Error preparing export: {str(e)}')
-    
-    return redirect('account:category_list')
-# -----------------------
-# Block Views
-# -----------------------
-@login_required
-def block_list(request):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    blocks = BlockName.objects.filter(com_id=user_com_id)
-    return render(request, 'account/person/block_list.html', {'blocks': blocks})
-
-@login_required
-def block_create(request):
-    if request.method == 'POST':
-        form = BlockNameForm(request.POST, user=request.user)
-        if form.is_valid():
-            user_profile = request.user.profile
-            user_com_id = user_profile.com_id
-            
-            block = form.save(commit=False)
-            last_block = BlockName.objects.filter(com_id=user_com_id).order_by('-b_id').first()
-            new_num = int(last_block.b_id[1:]) + 1 if last_block and last_block.b_id.startswith('B') else 1
-            block.b_id = f"B{new_num:04d}"
-            block.save()
-            messages.success(request, f"Block added successfully with ID {block.b_id}.")
-            return redirect('account:block_list')
-    else:
-        form = BlockNameForm(user=request.user)
-    return render(request, 'account/person/block_form.html', {'form': form, 'title': 'Add Block'})
-
-@login_required
-def block_edit(request, pk):
-    block = get_object_or_404(BlockName, b_id=pk)
-    if request.method == 'POST':
-        form = BlockNameForm(request.POST, instance=block, user=request.user)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Block updated successfully.")
-            return redirect('account:block_list')
-    else:
-        form = BlockNameForm(instance=block, user=request.user)
-    return render(request, 'account/person/block_form.html', {'form': form, 'title': 'Edit Block'})
-
-@login_required
-def block_delete(request, pk):
-    block = get_object_or_404(BlockName, pk=pk)
-    if request.method == 'POST':
-        block.delete()
-        messages.success(request, "Block deleted successfully!")
-        return redirect('account:block_list')
-    return render(request, 'account/person/block_confirm_delete.html', {'block': block})
-
-# -----------------------
-# CurrentBlockEmployee Views
-# -----------------------
-@login_required
-def current_block_list(request):
-    items = UserProfileForm.objects.all().order_by('-created_at')
-    return render(request, 'account/block/current_block_list.html', {'items': items})
+    return render(request, 'account/user/user_change_password.html', {'user': user})
 
 
+# ============================================================================
+# USER PROFILE MANAGEMENT
+# ============================================================================
 
-@login_required
-def current_block_edit(request, pk):
-    # Get the UserProfile object or return 404 if not found
-    item = get_object_or_404(UserProfile, pk=pk)
-
-    if request.method == 'POST':
-        # Bind form with POST data and the existing instance
-        form = UserProfileForm(request.POST, instance=item, user=request.user)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Record updated successfully!")
-            return redirect('account:current_block_list')
-    else:
-        # Display form with initial values from the instance
-        form = UserProfileForm(instance=item, user=request.user)
-
-    return render(request, 'account/block/current_block_form.html', {'form': form})
-
-
-@login_required
-def current_block_delete(request, pk):
-    item = get_object_or_404(UserProfile, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, "Record deleted successfully!")
-        return redirect('account:current_block_list')
-    return render(request, 'account/block/current_block_confirm_delete.html', {'item': item})
-
-# -----------------------
-# Byear Views
-# -----------------------
-@login_required
-def byear_list(request):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    items = Byear.objects.filter(com_id=user_com_id).order_by('byear')
-    
-    return render(request, 'account/block/byear_list.html', {'years': items})
-
-@login_required
-def byear_add(request):
-    if request.method == 'POST':
-        form = ByearForm(request.POST, user=request.user)
-        if form.is_valid():
-            byear = form.save(commit=False)
-
-            # Fix: assign com_id as string, not Company object
-            if hasattr(request.user, 'profile') and hasattr(request.user.profile, 'com_id'):
-                byear.com_id = request.user.profile.com_id  # ✅ string
-
-            byear.save()
-            messages.success(request, "Year created successfully.")
-            return redirect('account:byear_list')
-    else:
-        form = ByearForm(user=request.user)
-
-    return render(request, 'account/block/byear_form.html', {'form': form})
-
-
-@login_required
-def byear_edit(request, pk):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-
-    # get the Byear instance
-    byear_obj = get_object_or_404(Byear, byear__iexact=pk, com_id=user_com_id)
-
-    if request.method == "POST":
-        form = ByearForm(request.POST, instance=byear_obj, user=request.user)
-        if form.is_valid():
-            updated_byear = form.save(commit=False)
-            updated_byear.com_id = user_com_id
-            updated_byear.save()
-
-            # ⚡ Auto-switch all users in the same company to this Byear
-            UserProfile.objects.filter(com_id=user_com_id).update(byear=updated_byear)
-
-            messages.success(request, f"Financial year updated and all users switched to {updated_byear.byear}.")
-            return redirect('account:byear_list')
-    else:
-        form = ByearForm(instance=byear_obj, user=request.user)
-
-    return render(request, 'account/block/byear_form.html', {'form': form, 'object': byear_obj})
-
-
-@login_required
-def byear_delete(request, byear):
-    obj = get_object_or_404(Byear, byear=byear)
-    if request.method == 'POST':
-        obj.delete()
-        messages.success(request, "Year deleted.")
-        return redirect('account:byear_list')
-    return render(request, 'account/block/byear_confirm_delete.html', {'item': obj})
-
-# -----------------------
-# Employee Views
-# -----------------------
-@login_required
-def employee_list(request):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    employees = Employee_Info.objects.filter(com_id=user_com_id).order_by('em_Name')
-    return render(request, 'account/employee/employee_list.html', {'employees': employees})
-
-from django.db.models import Max
-from django.contrib import messages
-from django.shortcuts import render, redirect
-from django.contrib.auth.decorators import login_required
-from .forms import EmployeeInfoForm
-from .models import Employee_Info
-
-
-@login_required
-def employee_add(request):
-    if request.method == 'POST':
-        form = EmployeeInfoForm(request.POST, user=request.user)
-        if form.is_valid():
-            emp = form.save(commit=False)
-            # generate new em_Id if needed
-            last_emp = Employee_Info.objects.aggregate(max_id=Max('em_Id'))['max_id']
-            new_number = int(last_emp[1:]) + 1 if last_emp else 1
-            emp.em_Id = f"E{new_number:04d}"
-            emp.save()
-            messages.success(request, f"Employee added successfully with ID {emp.em_Id}!")
-            return redirect('account:employee_list')
-    else:
-        form = EmployeeInfoForm(user=request.user)
-    return render(request, 'account/employee/employee_form.html', {'form': form})
-
-
-
-@login_required
-def employee_edit(request, pk):
-    employee = get_object_or_404(Employee_Info, pk=pk)
-    if request.method == 'POST':
-        form = EmployeeInfoForm(request.POST, instance=employee, user=request.user)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Employee updated successfully!")
-            return redirect('account:employee_list')
-    else:
-        form = EmployeeInfoForm(instance=employee, user=request.user)
-    return render(request, 'account/employee/employee_form.html', {'form': form})
-
-
-@login_required
-def add_employee_form(request, pk=None):
-    """
-    Add or Edit Employee_Info.
-    If pk is provided, it edits the existing employee; otherwise, it adds a new one.
-    Automatically assigns logged-in user's company ID (com_id).
-    """
-    if pk:
-        # Edit mode
-        employee = get_object_or_404(Employee_Info, pk=pk)
-    else:
-        # Add mode
-        employee = None
-
-    if request.method == 'POST':
-        form = EmployeeInfoForm(request.POST, request.FILES, instance=employee, user=request.user)
-        if form.is_valid():
-            emp = form.save(commit=False)
-
-            # Always assign logged-in user's company ID (as string)
-            emp.com_id = request.user.profile.com_id
-
-            # If adding new employee, generate new ID
-            if not employee:
-                last_emp = Employee_Info.objects.aggregate(max_id=Max('em_Id'))['max_id']
-                new_number = int(last_emp[1:]) + 1 if last_emp else 1
-                emp.em_Id = f"E{new_number:04d}"
-
-            emp.save()
-
-            if employee:
-                messages.success(request, "Employee updated successfully!")
-            else:
-                messages.success(request, f"Employee added successfully with ID {emp.em_Id}!")
-
-            return redirect('account:employee_list')
-    else:
-        form = EmployeeInfoForm(instance=employee, user=request.user)
-
-    return render(request, 'account/employee/employee_form.html', {'form': form})
-
-
-
-@login_required
-def employee_delete(request, pk):
-    employee = get_object_or_404(Employee_Info, pk=pk)
-    if request.method == 'POST':
-        employee.delete()
-        messages.success(request, "Employee deleted successfully!")
-        return redirect('account:employee_list')
-    return render(request, 'account/employee/employee_confirm_delete.html', {'employee': employee})
-
-# -----------------------
-# UserProfile Views
-# -----------------------
-#======================
-# List all UserProfiles
-#======================
 @login_required
 def userprofile_list(request):
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    profiles = UserProfile.objects.filter(com_id=user_com_id).order_by('-created_at')
+    """List all user profiles."""
+    ctx = get_company_context(request)
+    profiles = UserProfile.objects.filter(com_id=ctx['com_id']).order_by('-created_at')
     return render(request, 'account/block/userprofile_list.html', {'profiles': profiles})
 
-#======================
-# Add new UserProfile
-#======================
 
-from django.shortcuts import render, redirect
-from django.contrib.auth.models import User
-from django.contrib import messages
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
-from django.contrib.auth.models import User
-from .forms import UserForm, UserProfileForm
-
-@login_required
 @login_required
 def add_user_with_profile(request):
-    user_profile = get_object_or_404(UserProfile, user=request.user)
-    user_com_id = user_profile.com_id
-        
+    """Add user with profile."""
+    profile = get_user_profile(request)
+    
     if request.method == 'POST':
         user_form = UserForm(request.POST)
         profile_form = UserProfileForm(request.POST)
-
+        
         if user_form.is_valid() and profile_form.is_valid():
-            # Create User first
-            user = user_form.save()
-
-            # Create UserProfile linked to this user
-            profile = profile_form.save(commit=False)
-            profile.user = user
-            profile.com_id = user_com_id            
-            profile.save()
-
-            messages.success(request, "User and profile created successfully!")
-            return redirect('account:userprofile_list')
+            try:
+                user = user_form.save()
+                role_groups = profile_form.cleaned_data.get('role_groups', [])
+                
+                profile_obj = profile_form.save(commit=False)
+                profile_obj.user = user
+                profile_obj.com_id = profile.com_id
+                profile_obj.save()
+                
+                if role_groups and role_groups.exists():
+                    profile_obj.role_groups.set(role_groups)
+                else:
+                    profile_obj.role_groups.clear()
+                
+                messages.success(request, "User and profile created successfully!")
+                return redirect('account:userprofile_list')
+            except Exception as e:
+                messages.error(request, f"Error: {str(e)}")
         else:
-            # Form validation failed
             messages.error(request, "Please correct the errors below")
-    
     else:
         user_form = UserForm()
         profile_form = UserProfileForm()
-
+    
     return render(request, 'account/block/add_user_profile.html', {
         'user_form': user_form,
         'profile_form': profile_form
     })
-    
 
-#======================
-# Edit existing UserProfile
-#======================
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-from .forms import UserUpdateForm, UserProfileUpdateForm
-from .models import UserProfile
 
 @login_required
 def update_user_profile(request, pk):
-    # Get the UserProfile instance
+    """Update user profile."""
     profile = get_object_or_404(UserProfile, pk=pk)
     
     if request.method == 'POST':
@@ -1437,11 +907,10 @@ def update_user_profile(request, pk):
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
             profile_form.save()
-            
             messages.success(request, "User profile updated successfully!")
-            return redirect('account:userprofile_list')  # or wherever you want to redirect
-        
-        messages.error(request, "Please correct the errors below")
+            return redirect('account:userprofile_list')
+        else:
+            messages.error(request, "Please correct the errors below")
     else:
         user_form = UserUpdateForm(instance=profile.user)
         profile_form = UserProfileUpdateForm(instance=profile)
@@ -1454,451 +923,945 @@ def update_user_profile(request, pk):
     })
 
 
-
-    
-
-#======================
-# Delete UserProfile
-#======================
 @login_required
 def userprofile_delete(request, pk):
-    profile = get_object_or_404(UserProfile, pk=pk)
+    """Delete user profile."""
+    user = get_object_or_404(User, pk=pk)
     if request.method == 'POST':
-        profile.delete()
+        user.delete()
         messages.success(request, "User profile deleted successfully!")
         return redirect('account:userprofile_list')
+    return render(request, 'account/block/userprofile_confirm_delete.html', {'profile': user})
 
-    return render(
-        request,
-        'account/block/userprofile_confirm_delete.html',
-        {'profile': profile}
-    )
-# -----------------------
-# Landlord Views
-# -----------------------
 
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import Landlord
-from .forms import LandlordForm
+# ============================================================================
+# PERSON/LANDLORD VIEWS
+# ============================================================================
 
-# LLordID generator
+@login_required
+def person_list(request):
+    """List all persons/landlords."""
+    ctx = get_company_context(request)
+    
+    landlords = Landlord.objects.filter(com_id=ctx['com_id']).select_related('b_id', 'catagory')
+    
+    # Search
+    search = request.GET.get('search', '').strip()
+    if search:
+        landlords = landlords.filter(
+            Q(LLordID__icontains=search) |
+            Q(FName__icontains=search) |
+            Q(LName__icontains=search) |
+            Q(LMobile__icontains=search) |
+            Q(Address__icontains=search)
+        )
+    
+    # Block filter
+    block_id = request.GET.get('block', '').strip()
+    if block_id:
+        landlords = landlords.filter(b_id_id=block_id)
+    
+    # Category filter
+    category_id = request.GET.get('category', '').strip()
+    if category_id:
+        landlords = landlords.filter(catagory_id=category_id)
+    
+    # Status filter
+    status = request.GET.get('status', '').strip()
+    if status in ['ON', 'OFF']:
+        landlords = landlords.filter(status=status)
+    
+    # Sorting
+    sort = request.GET.get('sort', 'LLordID')
+    allowed_sort = ['LLordID', '-LLordID', 'FName', '-FName', 'LName', '-LName', 'LMobile', '-LMobile', 'status', '-status']
+    if sort in allowed_sort:
+        landlords = landlords.order_by(sort)
+    else:
+        landlords = landlords.order_by('LLordID')
+    
+    # Pagination
+    page_obj = get_paginated_queryset(landlords, request)
+    
+    context = {
+        'landlords': landlords,
+        'page_obj': page_obj,
+        'blocks': BlockName.objects.all(),
+        'categories': Category.objects.all(),
+        'per_page': page_obj.paginator.per_page,
+        'rows_per_page': ROWS_PER_PAGE_OPTIONS,
+    }
+    
+    return render(request, 'account/landlord/person_list.html', context)
+
+
 def generate_LLordID(com_id, b_id, catagory_id):
+    """Generate landlord ID."""
     prefix = f"{com_id}{b_id}{catagory_id}"
     count = Landlord.objects.filter(LLordID__startswith=prefix).count()
     serial = str(count + 1).zfill(4)
     return f"{prefix}{serial}"
 
 
-# Add Landlord
+@login_required
 def add_landlord(request):
-    user_profile = get_object_or_404(UserProfile, user=request.user)
-    user_com_id = user_profile.com_id
-    user_b_id = user_profile.blockid
+    """Add new landlord."""
+    ctx = get_company_context(request)
     
-    # b_id = getattr(user_profile, 'blockid', None)
-    if not user_b_id:
+    if not ctx['profile'].blockid:
         return render(request, 'account/landlord/error.html', {'message': 'Block ID not set for your profile.'})
-
+    
     if request.method == 'POST':
         form = LandlordForm(request.POST, request.FILES, user=request.user)
         if form.is_valid():
             landlord = form.save(commit=False)
-            category_obj = form.cleaned_data['category']
-            cat_id = category_obj.catagory_id if category_obj else '00'
-            landlord.LLordID = generate_LLordID(user_com_id, user_b_id, cat_id)
-            landlord.com_id = user_com_id
-            landlord.b_id = user_b_id
+            catagory_obj = form.cleaned_data.get('catagory')
+            cat_id = catagory_obj.catagory_id if catagory_obj else '00'
+            
+            landlord.LLordID = generate_LLordID(ctx['com_id'], ctx['profile'].blockid, cat_id)
+            landlord.com_id = ctx['com_id']
+            landlord.b_id = ctx['profile'].blockid
             landlord.save()
             return redirect('account:landlord_list')
     else:
         form = LandlordForm(user=request.user)
+    
+    return render(request, 'account/landlord/add_edit_landlord.html', {
+        'form': form,
+        'title': 'Add Person'
+    })
 
-    return render(request, 'account/landlord/add_edit_landlord.html', 
-                  {'form': form, 'title': 'Add Person'})
 
-
-# Edit Landlord
+@login_required
 def edit_landlord(request, pk):
+    """Edit landlord."""
     landlord = get_object_or_404(Landlord, LLordID=pk)
-    user_profile = get_object_or_404(UserProfile, user=request.user)
-    x_com_id = user_profile.com_id
-
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
         form = LandlordForm(request.POST, request.FILES, instance=landlord, user=request.user)
         if form.is_valid():
             updated_landlord = form.save(commit=False)
-            updated_landlord.com_id = x_com_id
-
-            # Assign new photo if uploaded
+            updated_landlord.com_id = ctx['com_id']
             if request.FILES.get('photo'):
-                updated_landlord.photo = request.FILES['photo']  # assign only
-
-            updated_landlord.save()  # save triggers LLordPhotoPath rename
-
-            # Optional: remove old file manually if different
-            # (after save to avoid I/O closed file)
-            # old_photo_path = landlord.photo.path
-            # if os.path.exists(old_photo_path) and old_photo_path != updated_landlord.photo.path:
-            #     os.remove(old_photo_path)
-
-            return redirect('account:landlord_list')
+                updated_landlord.photo = request.FILES['photo']
+            updated_landlord.save()
+            return redirect('account:person_list')
     else:
         form = LandlordForm(instance=landlord, user=request.user)
-
+    
     return render(request, 'account/landlord/add_edit_landlord.html', {
         'form': form,
         'title': 'Edit Person'
     })
 
 
-
-
-# Landlord list
-def landlord_list(request):
-    user_profile = UserProfile.objects.get(user=request.user)
-    user_com_id = user_profile.com_id
-
-    landlords = Landlord.objects.filter(com_id=user_com_id).order_by('LLordID')
+@login_required
+def person_edit(request, LLordID):
+    """Edit person."""
+    ctx = get_company_context(request)
+    landlord = get_object_or_404(Landlord, LLordID=LLordID, com_id=ctx['com_id'])
     
+    if request.method == 'POST':
+        form = LandlordForm(request.POST, request.FILES, instance=landlord, user=request.user)
+        if form.is_valid():
+            instance = form.save(commit=False)
+            instance.com_id = ctx['com_id']
+            instance.save()
+            messages.success(request, 'Landlord updated successfully!')
+            return redirect('account:person_list')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = LandlordForm(instance=landlord, user=request.user)
+    
+    return render(request, 'account/landlord/person_edit.html', {
+        'form': form,
+        'landlord': landlord,
+    })
+
+
+@login_required
+def landlord_list(request):
+    """List landlords."""
+    ctx = get_company_context(request)
+    landlords = Landlord.objects.filter(com_id=ctx['com_id']).order_by('LLordID')
     return render(request, 'account/landlord/landlord_list.html', {'landlords': landlords})
 
 
-
-# Landlord detail
+@login_required
 def landlord_detail(request, id):
+    """Landlord detail view."""
     landlord = get_object_or_404(Landlord, LLordID=id)
     return render(request, 'account/landlord/landlord_detail.html', {'landlord': landlord})
 
 
 @login_required
 def delete_landlord(request, id):
-    user_profile = UserProfile.objects.get(user=request.user)
-    landlord = get_object_or_404(Landlord, LLordID=id, com_id=user_profile.com_id)
+    """Delete landlord."""
+    ctx = get_company_context(request)
+    landlord = get_object_or_404(Landlord, LLordID=id, com_id=ctx['com_id'])
     landlord.delete()
     return redirect('account:landlord_list')
 
 
-#==================
-# Head Form view
-#==================
+# ============================================================================
+# CATEGORY VIEWS
+# ============================================================================
+
+@login_required
+def category_list(request):
+    """List all categories."""
+    ctx = get_company_context(request)
+    categories = Category.objects.filter(com_id=ctx['com_id']).order_by('id')
+    
+    context = {
+        'categories': categories,
+        'total_categories': categories.count(),
+        'company_name': getattr(ctx['com_id'], 'cname', 'Your Company')
+    }
+    return render(request, 'account/person/category_list.html', context)
+
+
+@login_required
+def category_create(request):
+    """Create new category."""
+    ctx = get_company_context(request)
+    
+    if request.method == 'POST':
+        form = CategoryForm(request.POST, user=request.user)
+        if form.is_valid():
+            try:
+                category = form.save(commit=False)
+                category.com_id = ctx['com_id']
+                
+                if not category.catagory_id and category.catagory:
+                    import re
+                    cleaned_name = re.sub(r'[^\w\s]', '', category.catagory)
+                    words = cleaned_name.split()
+                    initials = ''.join(word[0].upper() for word in words if word)
+                    if len(initials) < 2:
+                        initials = cleaned_name[:3].upper()
+                    category.catagory_id = f"{ctx['com_id']}_{initials}"
+                
+                if Category.objects.filter(catagory=category.catagory, com_id=category.com_id).exists():
+                    messages.error(request, f'A category with name "{category.catagory}" already exists.')
+                    return render(request, 'account/person/category_form.html', {'form': form})
+                
+                category.save()
+                messages.success(request, f'Category "{category.catagory}" created successfully!')
+                
+                if 'save_and_add_another' in request.POST:
+                    form = CategoryForm(user=request.user)
+                    messages.info(request, 'Previous category created. Add another one.')
+                else:
+                    return redirect('account:category_list')
+            except Exception as e:
+                messages.error(request, f'Error creating category: {str(e)}')
+    else:
+        form = CategoryForm(user=request.user)
+    
+    return render(request, 'account/person/category_form.html', {
+        'form': form,
+        'action': 'Create'
+    })
+
+
+@login_required
+def category_update(request, pk):
+    """Update category."""
+    category = get_object_or_404(Category, pk=pk)
+    ctx = get_company_context(request)
+    
+    if category.com_id != ctx['com_id']:
+        messages.error(request, 'You do not have permission to edit this category.')
+        return redirect('account:category_list')
+    
+    if request.method == 'POST':
+        form = CategoryForm(request.POST, instance=category, user=request.user)
+        if form.is_valid():
+            try:
+                updated_category = form.save(commit=False)
+                updated_category.com_id = ctx['com_id']
+                updated_category.save()
+                messages.success(request, f'Category "{updated_category.catagory}" updated successfully!')
+                
+                if 'save_and_continue' in request.POST:
+                    form = CategoryForm(instance=updated_category, user=request.user)
+                    return render(request, 'account/person/category_form.html', {
+                        'form': form,
+                        'action': 'Edit',
+                        'category': updated_category,
+                    })
+                return redirect('account:category_list')
+            except Exception as e:
+                messages.error(request, f'Error updating category: {str(e)}')
+    else:
+        form = CategoryForm(instance=category, user=request.user)
+    
+    return render(request, 'account/person/category_form.html', {
+        'form': form,
+        'action': 'Edit',
+        'category': category
+    })
+
+
+@login_required
+def category_delete(request, pk):
+    """Delete category."""
+    category = get_object_or_404(Category, pk=pk)
+    ctx = get_company_context(request)
+    
+    if category.com_id != ctx['com_id']:
+        messages.error(request, 'You do not have permission to delete this category.')
+        return redirect('account:category_list')
+    
+    if request.method == "POST":
+        category_name = category.catagory
+        category.delete()
+        messages.success(request, f'Category "{category_name}" deleted successfully!')
+        return redirect('account:category_list')
+    
+    return render(request, 'account/person/category_confirm_delete.html', {'category': category})
+
+
+@login_required
+def category_detail(request, pk):
+    """Category detail view."""
+    category = get_object_or_404(Category, pk=pk)
+    ctx = get_company_context(request)
+    
+    if category.com_id != ctx['com_id']:
+        messages.error(request, 'You do not have permission to view this category.')
+        return redirect('account:category_list')
+    
+    return render(request, 'account/person/category_detail.html', {'category': category})
+
+
+@login_required
+def category_bulk_delete(request):
+    """Bulk delete categories."""
+    if request.method == 'POST':
+        category_ids = request.POST.getlist('category_ids[]')
+        if not category_ids:
+            messages.warning(request, 'No categories selected for deletion.')
+            return redirect('account:category_list')
+        
+        ctx = get_company_context(request)
+        categories_to_delete = Category.objects.filter(pk__in=category_ids, com_id=ctx['com_id'])
+        deleted_count = categories_to_delete.count()
+        
+        if deleted_count > 0:
+            categories_to_delete.delete()
+            messages.success(request, f'{deleted_count} categories deleted successfully.')
+        else:
+            messages.warning(request, 'No valid categories found for deletion.')
+    
+    return redirect('account:category_list')
+
+
+# ============================================================================
+# BLOCK VIEWS
+# ============================================================================
+
+@login_required
+def block_list(request):
+    """List all blocks."""
+    ctx = get_company_context(request)
+    blocks = BlockName.objects.filter(com_id=ctx['com_id'])
+    return render(request, 'account/person/block_list.html', {'blocks': blocks})
+
+
+@login_required
+def block_create(request):
+    """Create new block."""
+    ctx = get_company_context(request)
+    
+    if request.method == 'POST':
+        form = BlockNameForm(request.POST, user=request.user)
+        if form.is_valid():
+            block = form.save(commit=False)
+            last_block = BlockName.objects.filter(com_id=ctx['com_id']).order_by('-b_id').first()
+            new_num = int(last_block.b_id[1:]) + 1 if last_block and last_block.b_id.startswith('B') else 1
+            block.b_id = f"B{new_num:04d}"
+            block.save()
+            messages.success(request, f"Block added successfully with ID {block.b_id}.")
+            return redirect('account:block_list')
+    else:
+        form = BlockNameForm(user=request.user)
+    
+    return render(request, 'account/person/block_form.html', {'form': form, 'title': 'Add Block'})
+
+
+@login_required
+def block_edit(request, pk):
+    """Edit block."""
+    block = get_object_or_404(BlockName, b_id=pk)
+    
+    if request.method == 'POST':
+        form = BlockNameForm(request.POST, instance=block, user=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Block updated successfully.")
+            return redirect('account:block_list')
+    else:
+        form = BlockNameForm(instance=block, user=request.user)
+    
+    return render(request, 'account/person/block_form.html', {'form': form, 'title': 'Edit Block'})
+
+
+@login_required
+def block_delete(request, pk):
+    """Delete block."""
+    block = get_object_or_404(BlockName, pk=pk)
+    if request.method == 'POST':
+        block.delete()
+        messages.success(request, "Block deleted successfully!")
+        return redirect('account:block_list')
+    return render(request, 'account/person/block_confirm_delete.html', {'block': block})
+
+
+# ============================================================================
+# BYEAR VIEWS
+# ============================================================================
+
+@login_required
+def byear_list(request):
+    """List all business years."""
+    ctx = get_company_context(request)
+    years = Byear.objects.filter(com_id=ctx['com_id']).order_by('byear')
+    return render(request, 'account/block/byear_list.html', {'years': years})
+
+
+@login_required
+def byear_add(request):
+    """Add new business year."""
+    ctx = get_company_context(request)
+    
+    if request.method == 'POST':
+        form = ByearForm(request.POST, user=request.user)
+        if form.is_valid():
+            byear = form.save(commit=False)
+            byear.com_id = ctx['com_id']
+            byear.save()
+            messages.success(request, "Year created successfully.")
+            return redirect('account:byear_list')
+    else:
+        form = ByearForm(user=request.user)
+    
+    return render(request, 'account/block/byear_form.html', {'form': form})
+
+
+@login_required
+def byear_edit(request, pk):
+    """Edit business year."""
+    ctx = get_company_context(request)
+    byear_obj = get_object_or_404(Byear, byear__iexact=pk, com_id=ctx['com_id'])
+    
+    if request.method == "POST":
+        form = ByearForm(request.POST, instance=byear_obj, user=request.user)
+        if form.is_valid():
+            updated_byear = form.save(commit=False)
+            updated_byear.com_id = ctx['com_id']
+            updated_byear.save()
+            UserProfile.objects.filter(com_id=ctx['com_id']).update(byear=updated_byear)
+            messages.success(request, f"Financial year updated and all users switched to {updated_byear.byear}.")
+            return redirect('account:byear_list')
+    else:
+        form = ByearForm(instance=byear_obj, user=request.user)
+    
+    return render(request, 'account/block/byear_form.html', {'form': form, 'object': byear_obj})
+
+
+@login_required
+def byear_delete(request, byear):
+    """Delete business year."""
+    obj = get_object_or_404(Byear, byear=byear)
+    if request.method == 'POST':
+        obj.delete()
+        messages.success(request, "Year deleted.")
+        return redirect('account:byear_list')
+    return render(request, 'account/block/byear_confirm_delete.html', {'item': obj})
+
+
+# ============================================================================
+# EMPLOYEE VIEWS
+# ============================================================================
+
+@login_required
+def employee_list(request):
+    """List all employees."""
+    ctx = get_company_context(request)
+    employees = Employee_Info.objects.filter(com_id=ctx['com_id']).order_by('em_Name')
+    return render(request, 'account/employee/employee_list.html', {'employees': employees})
+
+
+@login_required
+def add_employee_form(request, pk=None):
+    """Add or edit employee."""
+    is_edit = pk is not None
+    employee = None
+    
+    if is_edit:
+        employee = get_object_or_404(Employee_Info, pk=pk)
+        if employee.com_id != request.user.profile.com_id:
+            messages.error(request, "You don't have permission to edit this employee.")
+            return redirect('account:employee_list')
+    
+    if request.method == 'POST':
+        form = EmployeeInfoForm(request.POST, request.FILES, instance=employee, user=request.user)
+        if form.is_valid():
+            emp = form.save(commit=False)
+            emp.com_id = request.user.profile.com_id
+            
+            if not is_edit:
+                last_emp = Employee_Info.objects.filter(com_id=request.user.profile.com_id).aggregate(
+                    max_id=Max('em_Id')
+                )['max_id']
+                new_number = int(last_emp[1:]) + 1 if last_emp else 1
+                emp.em_Id = f"E{new_number:04d}"
+            
+            emp.save()
+            messages.success(request, f"Employee {'updated' if is_edit else 'added'} successfully!")
+            return redirect('account:employee_list')
+    else:
+        form = EmployeeInfoForm(instance=employee, user=request.user)
+    
+    return render(request, 'account/employee/employee_form.html', {
+        'form': form,
+        'is_edit': is_edit,
+        'employee': employee,
+    })
+
+
+@login_required
+def employee_edit(request, pk):
+    """Edit employee (legacy)."""
+    return add_employee_form(request, pk)
+
+
+@login_required
+def employee_delete(request, pk):
+    """Delete employee."""
+    employee = get_object_or_404(Employee_Info, pk=pk)
+    
+    if employee.com_id != request.user.profile.com_id:
+        messages.error(request, "You don't have permission to delete this employee.")
+        return redirect('account:employee_list')
+    
+    if request.method == 'POST':
+        employee_name = employee.em_Name
+        employee.delete()
+        messages.success(request, f"Employee '{employee_name}' deleted successfully.")
+        return redirect('account:employee_list')
+    
+    return render(request, 'account/employee/employee_confirm_delete.html', {'employee': employee})
+
+
+# ============================================================================
+# HEAD VIEWS
+# ============================================================================
+
 @login_required
 def head_list(request):
-    """
-    Show Head list filtered by user's company
-    """
-    profile = UserProfile.objects.get(user=request.user)
+    """List all heads."""
+    ctx = get_company_context(request)
+    heads = Head.objects.filter(com_id=ctx['com_id']).order_by('h_code')
+    return render(request, 'account/head/head_list.html', {'heads': heads})
 
-    heads = Head.objects.filter(
-        com_id=profile.com_id   # অথবা profile.com_id
-    ).order_by('h_code')
-
-    context = {
-        'heads': heads
-    }
-    return render(request, 'account/head/head_list.html', context)
 
 @login_required
 def head_create(request):
-    profile = UserProfile.objects.get(user=request.user)
-    company_id = profile.com_id  # Company instance
-
+    """Create new head."""
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
         form = HeadForm(request.POST)
         if form.is_valid():
             head = form.save(commit=False)
-            head.com_id = company_id
-
-            # 🔹 Auto generate h_code (3 digits)
-            last_head = (
-                Head.objects
-                .filter(com_id=company_id)
-                .order_by('-h_code')
-                .first()
-            )
-
+            head.com_id = ctx['com_id']
+            
+            last_head = Head.objects.filter(com_id=ctx['com_id']).order_by('-h_code').first()
             if last_head and last_head.h_code.isdigit():
                 head.h_code = str(int(last_head.h_code) + 1).zfill(3)
             else:
                 head.h_code = '101'
-
+            
             head.save()
             return redirect('account:head_list')
     else:
         form = HeadForm()
-
+    
     return render(request, 'account/head/head_form.html', {'form': form})
 
 
 @login_required
 def head_update(request, pk):
-    """
-    Update an existing Head object
-    """
-    # Get the Head object or 404
+    """Update head."""
     head = get_object_or_404(Head, pk=pk)
-
-    # Ensure the Head belongs to the logged-in user's company
-    profile = UserProfile.objects.get(user=request.user)
-    if head.com_id != profile.com_id:
+    ctx = get_company_context(request)
+    
+    if head.com_id != ctx['com_id']:
         messages.error(request, "You are not allowed to edit this head.")
         return redirect('account:head_list')
-
+    
     if request.method == 'POST':
         form = HeadForm(request.POST, instance=head, user=request.user)
         if form.is_valid():
             updated_head = form.save(commit=False)
-            # Optionally, ensure com_id stays the same
             updated_head.com_id = head.com_id
             updated_head.save()
             messages.success(request, f"Head '{updated_head.h_name}' updated successfully.")
             return redirect('account:head_list')
     else:
         form = HeadForm(instance=head, user=request.user)
+    
+    return render(request, 'account/head/head_form.html', {'form': form, 'head': head})
 
-    context = {
-        'form': form,
-        'head': head
-    }
-    return render(request, 'account/head/head_form.html', context)
 
 @login_required
 def head_delete(request, pk):
-    """
-    Delete a Head object
-    """
-    # Get the Head object or 404
+    """Delete head."""
     head = get_object_or_404(Head, pk=pk)
-
-    # Ensure the Head belongs to the logged-in user's company
-    profile = UserProfile.objects.get(user=request.user)
-    if head.com_id != profile.com_id:
+    ctx = get_company_context(request)
+    
+    if head.com_id != ctx['com_id']:
         messages.error(request, "You are not allowed to delete this head.")
         return redirect('account:head_list')
-
+    
     if request.method == 'POST':
         head_name = head.h_name
         head.delete()
         messages.success(request, f"Head '{head_name}' deleted successfully.")
         return redirect('account:head_list')
-
-    # Optional: show a confirmation page
+    
     return render(request, 'account/head/head_confirm_delete.html', {'head': head})
 
 
-# account/views.py
-#======================
-# Sub Head 
-#=====================
+# ============================================================================
+# SUBHEAD VIEWS
+# ============================================================================
 
-# account/views.py
-from django.shortcuts import render, redirect, get_object_or_404
-from account.models import SubHead, Head, Company
-from account.forms import SubHeadForm
-
-# List SubHeads of logged-in user's company only
 def subhead_list(request):
-    profile = UserProfile.objects.get(user=request.user)
-    subheads = SubHead.objects.filter(com_id=profile.com_id).select_related('head_code')
-    return render(request, 
-                  'account/head/subhead_list.html',
-                  {
-                      'subheads': subheads
-                      })
+    """List all subheads."""
+    ctx = get_company_context(request)
+    subhead_list = SubHead.objects.filter(com_id=ctx['com_id']).select_related('head_code').order_by('id')
+    page_obj = get_paginated_queryset(subhead_list, request)
+    return render(request, 'account/head/subhead_list.html', {'subheads': page_obj})
 
-# Add SubHead
+
 def subhead_add(request):
-    # Get company from user's profile
-    profile = UserProfile.objects.get(user=request.user)
-    com_id = profile.com_id
-
+    """Add new subhead."""
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
-        form = SubHeadForm(request.POST, com_id=com_id)
+        form = SubHeadForm(request.POST, com_id=ctx['com_id'])
         if form.is_valid():
             subhead = form.save(commit=False)
-            subhead.com_id = profile.com_id  # auto assign
+            subhead.com_id = ctx['com_id']
             
-            # 🔹 Auto generate sub_code (h_code + 2 digits)
-            head = subhead.head_code          # Head instance
-            head_code = head.h_code           # e.g. '101'
-
-            # 🔹 Get last subhead under this head
-            last_subhead = (
-                SubHead.objects
-                .filter(com_id=profile.com_id, head_code=head)
-                .order_by('-sub_code')
-                .first()
-            )
-
+            head = subhead.head_code
+            head_code = head.h_code
+            
+            last_subhead = SubHead.objects.filter(com_id=ctx['com_id'], head_code=head).order_by('-sub_code').first()
             if last_subhead:
-                last_serial = int(last_subhead.sub_code[-2:])  # last 2 digits
+                last_serial = int(last_subhead.sub_code[-2:])
                 new_serial = last_serial + 1
             else:
                 new_serial = 1
-
-            # 🔹 Generate sub_code (h_code + 2 digits)
+            
             subhead.sub_code = f"{head_code}{str(new_serial).zfill(2)}"
-                    
             subhead.save()
             return redirect('account:subhead_list')
     else:
-        form = SubHeadForm(com_id=profile.com_id)
+        form = SubHeadForm(com_id=ctx['com_id'])
     
     return render(request, 'account/head/subhead_form.html', {'form': form, 'action': 'Add'})
 
 
-# Edit SubHead
 def subhead_edit(request, pk):
+    """Edit subhead."""
     subhead = get_object_or_404(SubHead, pk=pk)
-    profile = UserProfile.objects.get(user=request.user)
-    com_id = profile.com_id
-
+    ctx = get_company_context(request)
+    
     if request.method == 'POST':
-        form = SubHeadForm(request.POST, instance=subhead, com_id=com_id)
+        form = SubHeadForm(request.POST, instance=subhead, com_id=ctx['com_id'])
         if form.is_valid():
             subhead = form.save(commit=False)
-            subhead.com_id = profile.com_id  # ensure com_id is correct
+            subhead.com_id = ctx['com_id']
             subhead.save()
             return redirect('account:subhead_list')
     else:
-        form = SubHeadForm(instance=subhead, com_id=com_id)
-
+        form = SubHeadForm(instance=subhead, com_id=ctx['com_id'])
+    
     return render(request, 'account/head/subhead_form.html', {'form': form, 'action': 'Edit'})
 
 
-# Delete remains same
 def subhead_delete(request, pk):
-    subhead = get_object_or_404(SubHead, pk=pk, com_id=request.user.com_id)
+    """Delete subhead."""
+    subhead = get_object_or_404(SubHead, pk=pk, com_id=request.user.profile.com_id)
     if request.method == 'POST':
         subhead.delete()
         return redirect('account:subhead_list')
     return render(request, 'account/head/subhead_confirm_delete.html', {'subhead': subhead})
 
 
-# common_expense
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from django.http import JsonResponse
-from datetime import date
-from .forms import CommonExpenseForm
-from .models import SubHead
-from account.models import UserProfile
+# ============================================================================
+# COMMON EXPENSE VIEWS
+# ============================================================================
 
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from .forms import CommonExpenseForm
-from .models import CommonExpense
-from django.contrib.auth.decorators import login_required
+logger = logging.getLogger(__name__)
 
-@login_required
+@login_required(login_url='account:login')  # ← login_required যোগ করুন
 def add_common_expense(request):
-
+    """Add common expense with duplicate check and proper error handling."""
+    
+    # ১. পারমিশন চেক (প্রয়োজন অনুযায়ী)
+    if not request.user.has_perm('account.add_commonexpense'):
+        messages.error(request, "You don't have permission to add expenses.")
+        return redirect('account:common_expense_list')
+    
     if request.method == "POST":
-        form = CommonExpenseForm(request.POST, request.FILES)
+        # ২. ফাইল হ্যান্ডলিং - শুধু প্রয়োজন হলে
+        form = CommonExpenseForm(request.POST, request.FILES or None)
+        
         if form.is_valid():
-            head = form.cleaned_data['head']
-            subhead = form.cleaned_data['subhead']
-            b_id = form.cleaned_data['b_id']
-            expense_date = form.cleaned_data['expense_date']
-            invoice_no = form.cleaned_data.get('invoice_no')  # optional
-            
-            # Duplicate check
-            exists = CommonExpense.objects.filter(
-                head=head,
-                subhead=subhead,
-                b_id=b_id,
-                expense_date=expense_date,
-                invoice_no=invoice_no
-            ).exists()
-            
-            if exists:
-                messages.error(request, "Duplicate expense entry not allowed.")
-            else:
-                expense = form.save(commit=False)
-                expense.emp_id = request.user.profile.login_emp
-                expense.com_id = request.user.profile.com_id
-                expense.byear = request.user.profile.byear
-                expense.save()
-                messages.success(request, "Expense saved successfully.")
+            try:
+                # ৩. ক্লিন ডেটা নেওয়া
+                head = form.cleaned_data['head']
+                subhead = form.cleaned_data['subhead']
+                b_id = form.cleaned_data['b_id']
+                expense_date = form.cleaned_data['expense_date']
+                amount = form.cleaned_data['amount']
+                remarks = form.cleaned_data.get('remarks', '').strip()
+                invoice_no = form.cleaned_data.get('invoice_no', '').strip()
+                
+                # ৪. উন্নত ডুপ্লিকেট চেক
+                duplicate_check = Q(
+                    head=head,  # কেস-ইনসেনসিটিভ
+                    subhead=subhead,
+                    b_id=b_id,
+                    expense_date=expense_date,
+                    amount=amount
+                )
+                
+                # রিমার্কস চেক (খালি থাকলে উপেক্ষা করবে)
+                if remarks:
+                    duplicate_check &= Q(remarks__iexact=remarks)
+                else:
+                    duplicate_check &= Q(remarks__isnull=True) | Q(remarks='')
+                
+                # ইনভয়েস নম্বর চেক (খালি থাকলে উপেক্ষা করবে)
+                if invoice_no:
+                    duplicate_check &= Q(invoice_no__iexact=invoice_no)
+                else:
+                    duplicate_check &= Q(invoice_no__isnull=True) | Q(invoice_no='')
+                
+                # ৫. ডুপ্লিকেট চেক এক্সিকিউট
+                exists = CommonExpense.objects.filter(duplicate_check).exists()
+                
+                if exists:
+                    messages.warning(request, "⚠️ Duplicate expense entry not allowed. An identical expense already exists.")
+                    return render(request, 'account/expense/common_expense.html', {'form': form})
+                
+                # ৬. ট্রানজেকশনে সেভ (ডাটা ইন্টিগ্রিটি নিশ্চিত)
+                with transaction.atomic():
+                    expense = form.save(commit=False)
+                    
+                    # ৭. প্রোফাইল চেক (profile exists কিনা)
+                    if hasattr(request.user, 'profile'):
+                        expense.emp_id = request.user.profile.login_emp
+                        expense.com_id = request.user.profile.com_id
+                        expense.byear = request.user.profile.byear
+                    else:
+                        messages.error(request, "User profile not found. Please contact admin.")
+                        return render(request, 'account/expense/common_expense.html', {'form': form})
+                    
+                    expense.save()
+                    
+                    # ৮. অডিট লগ (ঐচ্ছিক)
+                    logger.info(f"Expense added by {request.user.username}: {expense.id} - {amount}")
+                    
+                messages.success(request, "✅ Expense saved successfully.")
                 return redirect('account:common_expense_list')
+                
+            except Exception as e:
+                # ৯. এরর হ্যান্ডলিং
+                logger.error(f"Error saving expense: {str(e)}", exc_info=True)
+                messages.error(request, f"An error occurred: {str(e)}")
+                return render(request, 'account/expense/common_expense.html', {'form': form})
+        else:
+            # ১০. ফর্ম ইনভ্যালিড হলে
+            messages.error(request, "Please correct the errors below.")
+            
     else:
+        # ১১. GET রিকোয়েস্ট
         form = CommonExpenseForm()
     
     return render(request, 'account/expense/common_expense.html', {'form': form})
-    
 
 
 def ajax_load_subheads(request):
+    """AJAX view to load subheads for a head."""
     head_id = request.GET.get('head_id')
     subheads = SubHead.objects.filter(head_code_id=head_id)
-    return JsonResponse(list(subheads.values('id', 'sub_name','sub_code')), safe=False)
+    return JsonResponse(list(subheads.values('id', 'sub_name', 'sub_code')), safe=False)
 
-from django.core.paginator import Paginator
-from django.db.models import Sum, Q
 
-def common_expense_list(request):
-    """
-    Show common expense list with search + pagination
-    """
-
-    Logged_user = UserProfile.objects.get(user=request.user)
-    Logged_user_com_id = Logged_user.com_id
-    logged_byear = Logged_user.byear
-
-    # 🔍 Search
-    search = request.GET.get('search', '').strip()
-
-    # 📄 Per page (default 10)
-    per_page = request.GET.get('per_page', '10')
-    try:
-        per_page = int(per_page)
-    except ValueError:
-        per_page = 10
-
-    # 📊 Base queryset
-    common_expense_qs = CommonExpense.objects.filter(
-        com_id=Logged_user_com_id,
-        byear=logged_byear
-    )
-
-    # 🔎 Apply search filter
-    if search:
-        common_expense_qs = common_expense_qs.filter(
-            Q(subhead__sub_name__icontains=search) |
-            Q(subhead__sub_code__icontains=search) |
-            Q(expense_date__icontains=search) |
-            Q(amount__icontains=search) |
-            Q(remarks__icontains=search) |
-            Q(b_id__b_name__icontains=search)
-        )
-
-    # 💰 Total (before pagination)
-    total_amount_all = common_expense_qs.aggregate(
-        total=Sum('amount')
-    )['total'] or 0
-
-    # 📄 Pagination
-    paginator = Paginator(common_expense_qs.order_by('-expense_date'), per_page)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    return render(request, 'account/expense/common_expense_list.html', {
-        'page_obj': page_obj,
-        'total_amount_all': total_amount_all,
-        'search': search,
-        'per_page': str(per_page),  # string রাখলে template-এ selected কাজ করবে
-    })
-    
-    
-from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.shortcuts import render, get_object_or_404, redirect  # ← redirect যোগ করুন
+from django.db.models import Sum, Count, Q
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+import logging
 
-from .models import CommonExpense
-from .forms import CommonExpenseForm
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.shortcuts import render, get_object_or_404, redirect
+from django.db.models import Sum, Count, Q
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+import logging
+
+logger = logging.getLogger(__name__)
+
+@login_required(login_url='account:login')
+def common_expense_list(request):
+    """Common expense list with filters, search, pagination and summary."""
+    try:
+        # ১. ইউজার প্রোফাইল চেক
+        if not hasattr(request.user, 'profile'):
+            messages.error(request, "User profile not found.")
+            return redirect('account:dashboard')
+        
+        # ২. প্রোফাইল ডেটা নেওয়া
+        com_id = request.user.profile.com_id
+        byear = request.user.profile.byear
+        
+        # ৩. কোয়েরি তৈরি
+        expenses = CommonExpense.objects.filter(
+            com_id=com_id,
+            byear=byear
+        ).select_related('head', 'subhead', 'b_id', 'emp_id')
+        
+        # ৪. সার্চ ফিল্টার
+        search = request.GET.get('search', '')
+        if search:
+            expenses = expenses.filter(
+                Q(head__head_name__icontains=search) |
+                Q(subhead__subhead_name__icontains=search) |
+                Q(b_id__b_name__icontains=search) |
+                Q(remarks__icontains=search) |
+                Q(invoice_no__icontains=search)
+            )
+        
+        # ৫. অন্যান্য ফিল্টার (ঐচ্ছিক)
+        head = request.GET.get('head')
+        if head:
+            expenses = expenses.filter(head__id=head)
+        
+        subhead = request.GET.get('subhead')
+        if subhead:
+            expenses = expenses.filter(subhead__id=subhead)
+        
+        from_date = request.GET.get('from_date')
+        if from_date:
+            expenses = expenses.filter(expense_date__gte=from_date)
+        
+        to_date = request.GET.get('to_date')
+        if to_date:
+            expenses = expenses.filter(expense_date__lte=to_date)
+        
+        # ৬. অর্ডার করা
+        expenses = expenses.order_by('-expense_date', '-id')
+        
+        # ৭. টোটাল অ্যামাউন্ট (সব রেকর্ডের)
+        total_amount_all = expenses.aggregate(total=Sum('amount'))['total'] or 0
+        total_count_all = expenses.count()
+        
+        # ৮. পেজিনেশন সেটআপ
+        per_page = request.GET.get('per_page', 10)
+        try:
+            per_page = int(per_page)
+        except ValueError:
+            per_page = 10
+        
+        paginator = Paginator(expenses, per_page)
+        page_number = request.GET.get('page', 1)
+        
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        
+        # ৯. পেজের জন্য সারাংশ
+        page_summary = page_obj.object_list.aggregate(
+            total_amount=Sum('amount'),
+            total_count=Count('id'),
+        )
+        
+        # ১০. পেজিনেশন কনটেক্সট (pagination.html এর জন্য)
+        # GET প্যারামিটারগুলো সংরক্ষণ
+        get_params = request.GET.copy()
+        if 'page' in get_params:
+            del get_params['page']
+        query_string = get_params.urlencode()
+        
+        # ১১. কনটেক্সট
+        context = {
+            # পেজিনেশনের জন্য (pagination.html এ ব্যবহার হবে)
+            'page_obj': page_obj,
+            'paginator': paginator,
+            'is_paginated': page_obj.has_other_pages(),
+            'query_string': query_string,
+            'per_page': per_page,
+            'search': search,
+            
+            # ডেটার জন্য
+            'expenses': page_obj.object_list,
+            
+            # টোটালের জন্য
+            'total_amount_all': total_amount_all,
+            'total_count_all': total_count_all,
+            'page_total_amount': page_summary.get('total_amount', 0) or 0,
+            'page_total_count': page_summary.get('total_count', 0),
+            
+            # সামারি
+            'summary': {
+                'total_amount': total_amount_all,
+                'total_count': total_count_all,
+            }
+        }
+        
+        return render(request, 'account/expense/common_expense_list.html', context)
+        
+    except Exception as e:
+        logger.error(f"Error in common_expense_list: {str(e)}", exc_info=True)
+        messages.error(request, f"An error occurred while loading expenses: {str(e)}")
+        context = {
+            'page_obj': None,
+            'expenses': [],
+            'search': '',
+            'per_page': 10,
+            'total_amount_all': 0,
+            'total_count_all': 0,
+            'page_total_amount': 0,
+            'page_total_count': 0,
+            'summary': {
+                'total_amount': 0,
+                'total_count': 0,
+            },
+            'is_paginated': False,
+            'query_string': '',
+        }
+        return render(request, 'account/expense/common_expense_list.html', context)
+
 
 @login_required
 def common_expense_update(request, pk):
+    """Update common expense."""
     expense = get_object_or_404(CommonExpense, pk=pk)
-
+    
     if request.method == "POST":
         form = CommonExpenseForm(request.POST, request.FILES, instance=expense)
         if form.is_valid():
@@ -1907,125 +1870,72 @@ def common_expense_update(request, pk):
             return redirect("account:common_expense_list")
     else:
         form = CommonExpenseForm(instance=expense)
-
-    return render(
-        request,
-        "account/expense/common_expense_form.html",
-        {
-            "form": form,
-            "expense": expense,
-        },
-    )
     
+    return render(request, "account/expense/common_expense_form.html", {
+        "form": form,
+        "expense": expense,
+    })
+
+
 @login_required
 def common_expense_detail(request, pk):
+    """Common expense detail view."""
     expense = get_object_or_404(CommonExpense, pk=pk)
+    return render(request, 'account/expense/common_expense_detail.html', {'expense': expense})
 
-    return render(request, 'account/expense/common_expense_detail.html', {
-        'expense': expense
-    })
-    
-    
-    
+
 @login_required
 def common_expense_delete(request, pk):
-    """
-    Delete a common expense
-    """
+    """Delete common expense."""
     expense = get_object_or_404(CommonExpense, pk=pk)
     if request.method == "POST":
         expense.delete()
         messages.success(request, "Common expense deleted successfully.")
         return redirect("account:common_expense_list")
-    return render(
-        request,
-        "account/expense/common_expense_confirm_delete.html",
-        {"object": expense},)
+    return render(request, "account/expense/common_expense_confirm_delete.html", {"object": expense})
 
 
 @login_required
 def common_expense_head(request):
-    """    
-    Show common expense head list filtered by user's company           
-    """
-    logged_user = UserProfile.objects.get(user=request.user)
-    company_id = logged_user.com_id
-    logged_byear = logged_user.byear
-    search = request.GET.get('search','').strip()
+    """Common expense head summary."""
+    ctx = get_company_context(request)
+    search = request.GET.get('search', '').strip()
     
-    qs = CommonExpense.objects.filter(com_id=company_id,byear=logged_byear)
+    qs = CommonExpense.objects.filter(com_id=ctx['com_id'], byear=ctx['byear'])
     
     if search:
-        qs = qs.filter(
-            Q(head__h_name__icontains=search) |
-            Q(head__h_code__icontains=search)      
-        )
-        
-    common_expense_head = (
-        qs.values('head__h_name','head__h_code')
-        .annotate(total_amount=Sum('amount'))
-        .order_by('head__h_name')
-    )    
+        qs = qs.filter(Q(head__h_name__icontains=search) | Q(head__h_code__icontains=search))
+    
+    common_expense_head = qs.values('head__h_name', 'head__h_code').annotate(
+        total_amount=Sum('amount')
+    ).order_by('head__h_name')
+    
     total_amount_all = qs.aggregate(total_amount=Sum('amount'))['total_amount'] or 0
-    return render(
-        request,
-        'account/expense/common_expense_head.html',
-        {'common_expense_head': common_expense_head,
-         'total_amount_all': total_amount_all,
-         'search': search,
-         
-         }
-    )
-
-from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
-from django.template.loader import render_to_string
-from django.http import JsonResponse
-from django.shortcuts import render
-from django.db.models import Sum
-from django.db.models import F, FloatField, Value, OuterRef, Subquery, Case, When
-from django.db.models.functions import Coalesce, Cast
-
-from .models import CommonExpense, BlockName, UserProfile
+    
+    return render(request, 'account/expense/common_expense_head.html', {
+        'common_expense_head': common_expense_head,
+        'total_amount_all': total_amount_all,
+        'search': search,
+    })
 
 
 def common_expense_subhead_perblock(request):
+    """Common expense subhead per block."""
     search_block = request.GET.get('search_block', '').strip()
     block = request.GET.get('block', '').strip()
-    page = request.GET.get('page', 1)
-    per_page = request.GET.get('per_page', 10)
-
-    try:
-        per_page = int(per_page)
-    except ValueError:
-        per_page = 10
-
-    logged_user = UserProfile.objects.get(user=request.user)
-
-    # ✅ Base queryset
-    qs = CommonExpense.objects.filter(
-        com_id=logged_user.com_id,
-        byear=logged_user.byear
-    )
-
-    # ✅ Filters
+    
+    ctx = get_company_context(request)
+    qs = CommonExpense.objects.filter(com_id=ctx['com_id'], byear=ctx['byear'])
+    
     if search_block:
         qs = qs.filter(b_id__icontains=search_block)
-
     if block:
         qs = qs.filter(b_id=block)
-
-    # ✅ Join with BlockName using Subquery-like approach
-    from django.db.models import OuterRef, Subquery
-
-    block_land_subquery = BlockName.objects.filter(
-    b_name=OuterRef('b_id')
-    ).values('b_land_Ac')[:1]
-
+    
+    block_land_subquery = BlockName.objects.filter(b_name=OuterRef('b_id')).values('b_land_Ac')[:1]
+    
     qs = qs.annotate(
-        land=Coalesce(
-            Cast(Subquery(block_land_subquery), FloatField()),
-            Value(0.0)
-        )
+        land=Coalesce(Cast(Subquery(block_land_subquery), FloatField()), Value(0.0))
     ).annotate(
         per_acre=Case(
             When(land__gt=0, then=F('amount') / F('land')),
@@ -2033,885 +1943,185 @@ def common_expense_subhead_perblock(request):
             output_field=FloatField()
         )
     ).order_by('-id')
+    
+    return get_paginated_queryset(qs, request)
 
-    # ✅ Pagination
-    paginator = Paginator(qs, per_page)
 
-    try:
-        paginated_qs = paginator.page(page)
-    except PageNotAnInteger:
-        paginated_qs = paginator.page(1)
-    except EmptyPage:
-        paginated_qs = paginator.page(paginator.num_pages)
-
-    return paginated_qs
-
-# ✅ AJAX VIEW
-def common_expense_ajax(request):
+def common_expense_page(request):
+    """Common expense page."""
     paginated_qs = common_expense_subhead_perblock(request)
+    ctx = get_company_context(request)
+    
+    user_block = CommonExpense.objects.filter(
+        com_id=ctx['com_id'], byear=ctx['byear']
+    ).values_list('b_id', flat=True).distinct().order_by('b_id')
+    
+    return render(request, 'account/expense/common_expense/common_expense.html', {
+        'paginated_qs': paginated_qs,
+        'logged_user': ctx['profile'],
+        'block': user_block,
+    })
 
-    html = render_to_string(
-        'account/expense/common_expense/common_expense_list.html',
-        {'paginated_qs': paginated_qs},
-        request=request
-    )
+
+def common_expense_ajax(request):
+    """AJAX view for common expense."""
+    paginated_qs = common_expense_subhead_perblock(request)
+    html = render_to_string('account/expense/common_expense/common_expense_list.html', 
+                           {'paginated_qs': paginated_qs}, request=request)
     return JsonResponse({'html': html})
 
-# Main page
-def common_expense_page(request):
-    paginated_qs = common_expense_subhead_perblock(request)
 
-    logged_user = UserProfile.objects.get(user=request.user)
-
-    # ✅ Get distinct block names (clean + ordered)
-    user_block = CommonExpense.objects.filter(
-        com_id=logged_user.com_id,
-        byear=logged_user.byear
-    ).values_list('b_id', flat=True).distinct().order_by('b_id')
-
-    return render(
-        request,
-        'account/expense/common_expense/common_expense.html',
-        {
-            'paginated_qs': paginated_qs,
-            'logged_user': logged_user,
-            'block': user_block,
-        }
-    )
-
-        
-    
-
-
-
-
-def dashboard_info(request):
-    user_profie = request.user.profile
-    user_com_id = user_profie.com_id
-    user_byear = user_profie.byear
-    
-    
-    SBCDebtBill = SBCBill.objects.filter(com_id=user_com_id,byear=user_byear)
-    total_sbc_debt_bill = SBCDebtBill.aggregate(total=Sum('debt_bill'))['total'] or 0
-    
-    CgDebtBill = CgBill.objects.filter(com_id=user_com_id,byear=user_byear)
-    total_cg_debt_bill = CgDebtBill.aggregate(total=Sum('debt_bill'))['total'] or 0
-    
-    common_expense = CommonExpense.objects.filter(com_id=user_com_id,byear=user_byear)
-    total_common_expense = common_expense.aggregate(total=Sum('amount'))['total'] or 0
-    
-    
-    deff = total_sbc_debt_bill - (total_cg_debt_bill + total_common_expense + 0)
-    deff_percent = round(
-    (deff / total_sbc_debt_bill) * 100
-    if total_sbc_debt_bill > 0
-    else 0,
-    2
-    )
-    
-    if deff > 0:
-        title = 'Profit'
-        color_class = 'text-success'   # সবুজ
-    elif deff < 0:
-        title = 'Loss'
-        color_class = 'text-danger'    # লাল
-    else:
-        title = 'No Profit No Loss'
-        color_class = 'text-secondary' # ধূসর
-
-    
-    context = {
-        'total_sbc_debt_bill': total_sbc_debt_bill,
-        'total_cg_debt_bill': total_cg_debt_bill,
-        'total_common_expense': total_common_expense,
-        'deff': deff,
-        'deff_percent': deff_percent,
-        
-        
-        'title': title,
-        'color_class': color_class,
-    }
-    
-    return render(request, 'account/dashboard/dashboard_info.html', context)   
-
-# Company Products Delivery
-
-
-from django.core.paginator import Paginator
-from django.shortcuts import render
-from django.db.models import Q, Sum, Avg
-from datetime import datetime
-from decimal import Decimal
-from .models import ComProductDelivery
-
-def com_product_delivery_list(request):
-    # Get search parameters
-    search = request.GET.get("q", "")
-    start_date = request.GET.get("start_date", "")
-    end_date = request.GET.get("end_date", "")
-    
-    # Base queryset
-    deliveries_qs = ComProductDelivery.objects.filter(landlord__com_id=request.user.profile.com_id,
-                                                      byear=request.user.profile.byear,
-                                                      ).select_related("subhead", "landlord")
-    
-    # Apply search filter
-    if search:
-        deliveries_qs = deliveries_qs.filter(
-            Q(subhead__sub_name__icontains=search) |
-            Q(subhead__sub_code__icontains=search) |
-            Q(landlord__LLordID__icontains=search) |
-            Q(landlord__LName__icontains=search) |
-            Q(delivery_invoice_no__icontains=search) |
-            Q(delivery_date__icontains=search) |
-            Q(rate_product__icontains=search) |
-            Q(quantity__icontains=search)
-        )
-    
-    # Apply date filters
-    if start_date:
-        try:
-            start_date_obj = datetime.strptime(start_date, "%Y-%m-%d").date()
-            deliveries_qs = deliveries_qs.filter(delivery_date__gte=start_date_obj)
-        except ValueError:
-            start_date = ""
-    
-    if end_date:
-        try:
-            end_date_obj = datetime.strptime(end_date, "%Y-%m-%d").date()
-            deliveries_qs = deliveries_qs.filter(delivery_date__lte=end_date_obj)
-        except ValueError:
-            end_date = ""
-    
-    # Calculate grand totals
-    totals = deliveries_qs.aggregate(
-        total_quantity=Sum('quantity'),
-        total_amount=Sum('amount'),
-        avg_rate=Avg('rate_product')
-    )
-    
-    # Handle None values
-    grand_totals = {
-        'quantity': totals['total_quantity'] or Decimal('0'),
-        'amount': totals['total_amount'] or Decimal('0'),
-        'avg_rate': totals['avg_rate'] or Decimal('0')
-    }
-    
-    # Order and paginate
-    deliveries_qs = deliveries_qs.order_by("-id")
-    paginator = Paginator(deliveries_qs, 20)
-    page_number = request.GET.get("page")
-    deliveries_page = paginator.get_page(page_number)
-    
-    context = {
-        "deliveries": deliveries_page,
-        "search": search,
-        "start_date": start_date,
-        "end_date": end_date,
-        "grand_totals": grand_totals,
-    }
-    
-    return render(request, 
-                  "account/com_product/deliveries/delivery_list.html", 
-                  context)
-    
-def com_product_delivery_create(request):
-    if request.method == "POST":
-        form = ComProductDeliveryForm(request.POST,user=request.user)
-        if form.is_valid():
-            obj = form.save(commit=False)
-            obj.byear = request.user.profile.byear
-            obj.save()
-            
-            return redirect("account:com_product_delivery_list")
-    else:
-        form = ComProductDeliveryForm(user=request.user)
-
-    return render(request, "account/com_product/deliveries/delivery_form.html", {
-        "form": form,
-        "title": "Add Product Delivery"
-    })
-
-# def com_product_delivery_detail(request, pk):
-#     delivery = get_object_or_404(
-#         ComProductDelivery.objects.select_related('subhead', 'landlord'),
-#         pk=pk
-#     )
-
-#     return render(
-#         request,
-#         'account/com_product/deliveries/com_product_delivery_detail.html',
-#         {'delivery': delivery}
-#     )
-
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import inch
-from django.http import HttpResponse
-from datetime import datetime
-
-
-def com_product_delivery_detail(request, pk):
-    delivery = get_object_or_404(
-        ComProductDelivery.objects.select_related('subhead', 'landlord'),
-        pk=pk
-    )
-
-    # =============================
-    # PDF GENERATION
-    # =============================
-    if request.GET.get("pdf"):
-
-        response = HttpResponse(content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="Delivery_{delivery.delivery_invoice_no}.pdf"'
-
-        doc = SimpleDocTemplate(
-            response,
-            pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
-            topMargin=50,
-            bottomMargin=50,
-        )
-
-        elements = []
-        styles = getSampleStyleSheet()
-
-        # Title
-        elements.append(Paragraph(
-            f"<b>Delivery Invoice #{delivery.delivery_invoice_no}</b>",
-            styles["Title"]
-        ))
-        elements.append(Spacer(1, 20))
-
-        # Delivery Info
-        elements.append(Paragraph(
-            f"<b>Date:</b> {delivery.delivery_date.strftime('%Y-%m-%d')}",
-            styles["Normal"]
-        ))
-        elements.append(Paragraph(
-            f"<b>Deliver For:</b> {delivery.landlord.LName} ({delivery.landlord.LLordID})",
-            styles["Normal"]
-        ))
-        elements.append(Spacer(1, 20))
-
-        # Table
-        data = [
-            ['Product Code', 'Product Name', 'Qty', 'Rate', 'Amount'],
-            [
-                delivery.subhead.sub_code,
-                delivery.subhead.sub_name,
-                f"{delivery.quantity:.2f}",
-                f"{delivery.rate_product:.2f}",
-                f"{delivery.amount:.2f}",
-            ]
-        ]
-
-        table = Table(data, colWidths=[1.2*inch, 2*inch, 1*inch, 1*inch, 1*inch])
-
-        table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-            ('ALIGN', (2, 1), (-1, -1), 'RIGHT'),
-        ]))
-
-        elements.append(table)
-        elements.append(Spacer(1, 30))
-
-        # Generated Date
-        elements.append(Paragraph(
-            f"Generated On: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
-            styles["Normal"]
-        ))
-
-        doc.build(elements)
-
-        return response
-
-    return render(
-        request,
-        'account/com_product/deliveries/com_product_delivery_detail.html',
-        {'delivery': delivery}
-    )
-
-def com_product_delivery_update(request, pk):
-    user_profie = request.user.profile
-    user_com_id = user_profie.com_id
-    user_byear = user_profie.byear
-    
-    delivery = get_object_or_404(ComProductDelivery, pk=pk)
-
-    if request.method == "POST":
-        form = ComProductDeliveryForm(request.POST, instance=delivery,user=request.user)
-        if form.is_valid():
-            obj = form.save(commit=False)
-            obj.byear = user_byear
-            obj.save()  
-            return redirect("account:com_product_delivery_list")
-    else:
-        form = ComProductDeliveryForm(instance=delivery,user=request.user)
-
-    return render(request, "account/com_product/deliveries/delivery_form.html", {
-        "form": form,
-        "title": "Edit Product Delivery"
-    })
-
-
-def com_product_delivery_delete(request, pk):
-    delivery = get_object_or_404(ComProductDelivery, pk=pk)
-
-    if request.method == "POST":
-        delivery.delete()
-        return redirect("account:com_product_delivery_list")
-
-    return render(request, "account/com_product/deliveries/delivery_confirm_delete.html", {
-        "delivery": delivery
-    })
-    
-    
-from django.shortcuts import render
-from django.db.models import Sum, Avg, Count
-from decimal import Decimal
-from .models import ComProductDelivery
-
-def com_product_delivery_total_bill(request):
-    # Get all deliveries
-    deliveries_qs = ComProductDelivery.objects.filter(
-        landlord__com_id=request.user.profile.com_id,
-        byear=request.user.profile.byear
-    ).select_related("subhead", "landlord")
-    
-    # Calculate overall grand totals
-    totals = deliveries_qs.aggregate(
-        total_quantity=Sum('quantity'),
-        total_amount=Sum('amount'),
-        avg_rate=Avg('rate_product')
-    )
-    
-    # Handle None values
-    grand_totals = {
-        'quantity': totals['total_quantity'] or Decimal('0'),
-        'amount': totals['total_amount'] or Decimal('0'),
-        'avg_rate': totals['avg_rate'] or Decimal('0')
-    }
-    
-    # Summary by Subhead
-    subhead_summary = deliveries_qs.values(
-        'subhead__sub_code',
-        'subhead__sub_name'
-    ).annotate(
-        total_quantity=Sum('quantity'),
-        total_amount=Sum('amount'),
-        avg_rate=Avg('rate_product')
-    ).order_by('subhead__sub_code')
-    
-    # Calculate percentage for each subhead
-    total_amount = grand_totals['amount']
-    for item in subhead_summary:
-        item_total = item['total_amount'] or Decimal('0')
-        if total_amount > 0:
-            item['percentage'] = (item_total / total_amount) * 100
-        else:
-            item['percentage'] = Decimal('0')
-    
-    # Summary by Landlord
-    landlord_summary = deliveries_qs.values(
-        'landlord__LLordID',
-        'landlord__LName'
-    ).annotate(
-        total_quantity=Sum('quantity'),
-        total_amount=Sum('amount'),
-        delivery_count=Count('id')
-    ).order_by('landlord__LName')
-    
-    context = {
-        "deliveries": deliveries_qs,
-        "grand_totals": grand_totals,
-        "subhead_summary": subhead_summary,
-        "landlord_summary": landlord_summary,
-    }    
-    
-    return render(request, 'account/com_product/deliveries/delivery_total_bill.html', context)
-
-    
-    
-from django.shortcuts import render, redirect
-from django.contrib import messages
-
-from .forms import BasicExpanseOfficeForm
-from .models import BasicExpanseOffice
-from account.models import UserProfile
-from seed_growers.models import SeedProductionInfo
-from shareholder.models import BussinessShareInvest
-from decimal import Decimal
-
-from decimal import Decimal
-from django.db.models import Sum
+# ============================================================================
+# BASIC EXPENSE VIEWS
+# ============================================================================
 
 def basic_expense_list(request):
-    user_profile = UserProfile.objects.get(user=request.user)
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
-
-    # All basic expenses for the company
-    basic_expenses_qs = BasicExpanseOffice.objects.filter(com_id=user_com_id,byear=user_byear).order_by('-id')
+    """List basic expenses."""
+    ctx = get_company_context(request)
     
-    # Total amount of expenses
+    basic_expenses_qs = BasicExpanseOffice.objects.filter(com_id=ctx['com_id'], byear=ctx['byear']).order_by('-id')
     total_amount = basic_expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0')
     
-    # BussinessShareInvest 
-    
     business_share_investments = BussinessShareInvest.objects.filter(
-        landlord__landlord__com_id=user_com_id,byear=user_byear
-    ).select_related('landlord')   
+        landlord__landlord__com_id=ctx['com_id'], byear=ctx['byear']
+    ).select_related('landlord')
     total_interest = business_share_investments.aggregate(total=Sum('total_interest'))['total'] or 0
     
-
-    # Seed production info for landlords in the company
-    landlords = Landlord.objects.filter(com_id=user_com_id, category_id=3)
-    infos = SeedProductionInfo.objects.filter(person__in=landlords,byear=user_byear).order_by('-id')
-
-    # Total quantity from SeedProductionInfo
+    landlords = Landlord.objects.filter(com_id=ctx['com_id'], catagory_id=4)
+    infos = SeedProductionInfo.objects.filter(person__in=landlords, byear=ctx['byear']).order_by('-id')
     total_quantity = infos.aggregate(total=Sum('quantity'))['total'] or 0
+    
     total_amount_all = total_amount + total_interest
-    # Calculate per kg expense safely
     perkg_expense = (total_amount_all / Decimal(total_quantity)) if total_quantity > 0 else Decimal('0')
+    
+    return render(request, 'account/expense/basic_expense_list.html', {
+        'basic_expenses_qs': basic_expenses_qs,
+        'total_amount': total_amount,
+        'total_interest': total_interest,
+        'total_quantity': total_quantity,
+        'perkg_expense': perkg_expense,
+    })
 
-    
-    
-    total_amount = basic_expenses_qs.aggregate(total=Sum('amount'))['total'] or 0
-    return render(request, 'account/expense/basic_expense_list.html', 
-                  {'basic_expenses_qs': basic_expenses_qs,
-                   'total_amount': total_amount,
-                   'total_interest': total_interest,
-                   'total_quantity': total_quantity,
-                    'perkg_expense': perkg_expense,
-                   })
 
 def basic_expense_office_add(request):
-    user_profile = UserProfile.objects.get(user=request.user)
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
-    user_emp_id = user_profile.login_emp
-
+    """Add basic office expense."""
+    ctx = get_company_context(request)
+    
     if request.method == "POST":
         form = BasicExpanseOfficeForm(request.POST)
-
         if form.is_valid():
             BasicExpanseOffice.objects.create(
                 subhead=form.cleaned_data.get("subhead"),
                 amount=form.cleaned_data.get("amount"),
                 remarks=form.cleaned_data.get("remarks"),
-                com_id=user_com_id,
-                byear=user_byear,
-                emp_id=user_emp_id,
+                com_id=ctx['com_id'],
+                byear=ctx['byear'],
+                emp_id=ctx['login_emp'],
             )
-
             messages.success(request, "Basic expense added successfully!")
             return redirect("account:basic_expense_list")
-
     else:
         form = BasicExpanseOfficeForm()
-
-    return render(
-        request,
-        "account/expense/basic_expense_form.html",
-        {"form": form}
-    )
-     
+    
+    return render(request, "account/expense/basic_expense_form.html", {"form": form})
 
 
 def basic_expanse_office_edit(request, pk):
+    """Edit basic office expense."""
     expense = get_object_or_404(BasicExpanseOffice, id=pk)
-
+    
     if request.method == "POST":
         form = BasicExpanseOfficeForm(request.POST)
-
         if form.is_valid():
             expense.subhead = form.cleaned_data.get("subhead")
             expense.amount = form.cleaned_data.get("amount")
             expense.remarks = form.cleaned_data.get("remarks")
             expense.save()
-
             messages.success(request, "Basic expense updated successfully!")
             return redirect("account:basic_expense_list")
-
     else:
         form = BasicExpanseOfficeForm(initial={
             "subhead": expense.subhead,
             "amount": expense.amount,
             "remarks": expense.remarks,
         })
+    
+    return render(request, "account/expense/basic_expense_form.html", {
+        "form": form,
+        "expense": expense
+    })
 
-    return render(
-        request,
-        "account/expense/basic_expense_form.html",
-        {
-            "form": form,
-            "expense": expense
-        }
-    )
 
 def basic_expanse_office_delete(request, pk):
+    """Delete basic office expense."""
     basic_expense = get_object_or_404(BasicExpanseOffice, pk=pk)
     if request.method == 'POST':
         basic_expense.delete()
         messages.success(request, "Basic expense deleted successfully!")
-        return redirect('account:basic_expense_list')   
-    return render(request, 'account/expense/basic_expense_confirm_delete.html', {'basic_expense': basic_expense}) 
+        return redirect('account:basic_expense_list')
+    return render(request, 'account/expense/basic_expense_confirm_delete.html', {'basic_expense': basic_expense})
 
 
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.utils import timezone
-from django.contrib import messages
-from django.db import models
-from .models import EmpPermition
-from account.models import Byear, UserProfile  # Adjust import based on your actual app structure
-from datetime import timedelta
-def abc (request):
-    return 
-    
-    
-@login_required
-def emp_permition_create(request):
-    # Get all employees and B years for dropdowns
-    user_profile = request.user.profile
-    user_com_id = user_profile.com_id
-    user_byear = user_profile.byear
-    
-    employees = UserProfile.objects.filter(com_id=user_com_id).select_related('login_emp')
-    b_years = Byear.objects.filter(com_id=user_com_id)
-    
-    # Get current time
-    now = timezone.now()
-    
-    # Default values for start and end times
-    start_value = now
-    end_value = now + timedelta(hours=1)  # Default 1 hour from now
-    
-    # Handle POST request
-    if request.method == 'POST':
-        employee_id = request.POST.get('employee')
-        b_year = request.POST.get('b_year')  # This is the byear string value
-        start_time = request.POST.get('start_time')
-        end_time = request.POST.get('end_time')
-        
-        # Convert string to datetime
-        try:
-            # Handle different datetime formats
-            if start_time:
-                start_time = timezone.datetime.fromisoformat(start_time.replace('T', ' '))
-            if end_time:
-                end_time = timezone.datetime.fromisoformat(end_time.replace('T', ' '))
-            
-            # Make them timezone aware
-            start_time = timezone.make_aware(start_time) if not timezone.is_aware(start_time) else start_time
-            end_time = timezone.make_aware(end_time) if not timezone.is_aware(end_time) else end_time
-            td= end_time - start_time
-            # Get the related objects
-            employee = get_object_or_404(UserProfile, id=employee_id)
-            
-            # Get Byear using the string primary key
-            byear = get_object_or_404(Byear, byear=b_year)  # Using byear field as primary key
-            
-            # Check if permission already exists
-            permission, created = EmpPermition.objects.update_or_create(
-                employee_id=employee,                
-                defaults={
-                    'byear': byear,                    
-                    'start_time': start_time,
-                    'end_time': end_time,
-                    'time_duration': td,
-                }
-            )               
-            
-                        
-            if created:
-                messages.success(request, 'Permission created successfully!')
-            else:
-                messages.success(request, 'Permission updated successfully!')
-            
-            return redirect('account:emp_permition_create')
-            
-        except (ValueError, TypeError, AttributeError) as e:
-            messages.error(request, f'Error creating permission: {str(e)}')
-    
-    # Get all permissions for display (last 20)
-    timeDuration = EmpPermition.objects.all().select_related(
-        'employee_id__login_emp', 
-        'byear'
-    ).order_by('-start_time')[:20]
-    
-    # Get current active permission (if any)
-    current_permit = EmpPermition.objects.filter(
-        start_time__lte=now,
-        end_time__gte=now
-    ).first()
-    
-    # Create context dictionary with all required variables
-    context = {
-        'employees': employees,
-        'b_years': b_years,
-        'current_permit': current_permit,
-        'timeDuration': timeDuration,
-        'now': now,
-        'start_value': start_value,
-        'end_value': end_value,
-        'user': request.user,
-    }
-    
-    return render(request, "account/block/emp_byear_permit.html", context)
+# ============================================================================
+# IMMEDIATE DUE BILL VIEWS
+# ============================================================================
 
-# from django.shortcuts import render, redirect
-# from .forms import VehicleVisitForm
-# from PIL import Image
-# import pytesseract
-
-# def vehicle_visit_view(request):
-#     if request.method == 'POST':
-#         form = VehicleVisitForm(request.POST, request.FILES)
-#         if form.is_valid():
-#             image_file = request.FILES['number_plate_image']  # ফাইল আপলোড
-#             image = Image.open(image_file)
-#             extracted_text = pytesseract.image_to_string(image).strip()
-#             form.instance.number_plate_image = extracted_text
-#             form.save()
-#             return redirect('account:vehicle_visit_list_view')
-#     else:
-#         form = VehicleVisitForm()
-#     return render(request, 'account/vehicle/vehicle_visit.html', {'form': form})
-
-# from django.shortcuts import render
-# from .models import VehicleVisit
-
-# def vehicle_visit_list(request):
-#     visits = VehicleVisit.objects.all().order_by('-visit_time')
-#     return render(request, 'account/vehicle/vehicle_visit_list.html', {'visits': visits})
-
-
-# views.py
-from django.shortcuts import render, redirect
-from .forms import HVarietyForm
-from .models import HVariety
-
-
-def add_hvariety(request):
-    """
-    Create a new variety
-    """
-
-    user_profile = request.user.profile
-    user_company = user_profile.com_id   # must be Company object
-
-    if request.method == 'POST':
-        form = HVarietyForm(request.POST)
-
-        if form.is_valid():
-            obj = form.save(commit=False)
-
-            # ---------------------------
-            # SAFE AUTO GENERATE ID
-            # ---------------------------
-            last_obj = HVariety.objects.order_by('-variety_id').first()
-
-            if last_obj and last_obj.variety_id.startswith("VC"):
-                try:
-                    last_num = int(last_obj.variety_id.replace("VC", ""))
-                    new_num = last_num + 1
-                except:
-                    new_num = 1
-            else:
-                new_num = 1
-
-            obj.variety_id = f"VC{new_num}"
-
-            # assign company
-            obj.company = user_company
-
-            obj.save()
-            return redirect('account:hvariety_list')
-
-    else:
-        form = HVarietyForm()
-
-    return render(request, 'account/hvariety/hvariety_form.html', {'form': form})
-
-
-def hvariety_list(request):
-    varieties = HVariety.objects.all()
-    return render(request, 'account/hvariety/hvariety_list.html', {'varieties': varieties})
-
-def edit_hvariety(request, pk):
-    variety = get_object_or_404(HVariety, pk=pk)        
-    if request.method == 'POST':
-        form = HVarietyForm(request.POST, instance=variety)
-        if form.is_valid():
-            form.save()
-            return redirect('account:hvariety_list')
-    else:
-        form = HVarietyForm(instance=variety)   
-    return render(request, 'account/hvariety/hvariety_form.html', {'form': form, 'variety': variety})   
-
-def delete_hvariety(request, pk):
-    variety = get_object_or_404(HVariety, pk=pk)
-    if request.method == 'POST':
-        variety.delete()
-        return redirect('account:hvariety_list')
-    return render(request, 'account/hvariety/hvariety_confirm_delete.html', {'variety': variety})  
-
-
-def mrr_create(request):
-    if request.method == 'POST':
-        form = MRRForm(request.POST)
-        if form.is_valid():
-            mrr = form.save(commit=False)
-            # Auto-generate mrr_no
-            last_mrr = MRR.objects.order_by('-mrr_no').first()
-            if last_mrr and last_mrr.mrr_no.startswith("MRR"):
-                try:
-                    last_num = int(last_mrr.mrr_no.replace("MRR", ""))
-                    new_num = last_num + 1
-                except:
-                    new_num = 1
-            else:
-                new_num = 1
-            mrr.mrr_no = f"MRR{new_num}"
-            mrr.save()
-            return redirect('account:mrr_list')
-    else:
-        form = MRRForm()
-    return render(request, 'account/mrr/mrr_form.html', {'form': form})
-
-
-from django.http import JsonResponse
-from decimal import Decimal
-
-def mrr_calc_ajax(request):
-
-    try:
-        qty = Decimal(request.GET.get('qty', 0))
-        rate = Decimal(request.GET.get('rate', 0))
-    except:
-        qty = Decimal(0)
-        rate = Decimal(0)
-
-    total = qty * rate
-
-    return JsonResponse({
-        'total_price': float(total)
-    })
-    
-def mrr_list(request):
-    mrrs = MRR.objects.all()    
-    return render(request, 'account/mrr/mrr_list.html', {'mrrs': mrrs})
-
-
-
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import ImediateDueBill
-from .forms import ImediateDueBillForm
-from django.db.models import Sum
-
-# LIST
 def immediate_duebill_list(request):
+    """List immediate due bills."""
     bills = ImediateDueBill.objects.filter(status='pending').order_by('-id')
-    company_total = bills.filter(category="COM",status='pending').aggregate(
-        total=Sum("amount")
-    )["total"] or 0
-
-    cg_total = bills.filter(category="CG",status='pending').aggregate(
-        total=Sum("amount")
-    )["total"] or 0
-
+    company_total = bills.filter(category="COM").aggregate(total=Sum("amount"))["total"] or 0
+    cg_total = bills.filter(category="CG").aggregate(total=Sum("amount"))["total"] or 0
     grand_total = company_total + cg_total
-
-
-    context = {
+    
+    return render(request, 'account/expense/immedite/list.html', {
         "bills": bills,
         "company_total": company_total,
         "cg_total": cg_total,
         "grand_total": grand_total,
-    }
-    
-    return render(request, 'account/expense/immedite/list.html', context)
+    })
 
 
-
-# CREATE
 def immedite_duebill_create(request):
+    """Create immediate due bill."""
     if request.method == "POST":
         form = ImediateDueBillForm(request.POST)
-
         if form.is_valid():
             form.save()
             return redirect('account:immediate_duebill_list')
     else:
         form = ImediateDueBillForm()
-    return render(request, 'account/expense/immedite/create.html', {
-        'form': form
-    })
+    
+    return render(request, 'account/expense/immedite/create.html', {'form': form})
 
 
-
-# UPDATE
 def immedite_duebill_update(request, id):
-    bill = get_object_or_404(
-        ImediateDueBill,
-        id=id
-    )
+    """Update immediate due bill."""
+    bill = get_object_or_404(ImediateDueBill, id=id)
     if request.method == "POST":
-        form = ImediateDueBillFormUpdate(
-            request.POST,
-            instance=bill
-        )
+        form = ImediateDueBillFormUpdate(request.POST, instance=bill)
         if form.is_valid():
             form.save()
-            messages.success(
-                request,
-                "Immediate Due Bill updated successfully."
-            )
+            messages.success(request, "Immediate Due Bill updated successfully.")
             return redirect('account:immediate_duebill_list')
     else:
-        form = ImediateDueBillFormUpdate(
-            instance=bill
-        )
-    return render(request,'account/expense/immedite/update.html',{
-        'form':form
-    })
+        form = ImediateDueBillFormUpdate(instance=bill)
+    
+    return render(request, 'account/expense/immedite/update.html', {'form': form})
 
 
-
-# DELETE
-def immedite_duebill_delete(request,id):
-    bill = get_object_or_404(
-        ImediateDueBill,
-        id=id
-    )
-    if request.method=="POST":
+def immedite_duebill_delete(request, id):
+    """Delete immediate due bill."""
+    bill = get_object_or_404(ImediateDueBill, id=id)
+    if request.method == "POST":
         bill.delete()
         return redirect('account:immediate_duebill_list')
-    return render(
-        request,
-        'account/expense/immedite/delete.html',
-        {'bill':bill}
-    )
+    return render(request, 'account/expense/immedite/delete.html', {'bill': bill})
 
-from django.shortcuts import render
-from django.db.models import Sum, Avg, Max, Count
-from .models import ImediateDueBill
-from datetime import datetime, timedelta
 
 def immediate_duebill_report(request):
-    """Generate report for immediate due bills"""
-    
-    # Base queryset
+    """Generate report for immediate due bills."""
     queryset = ImediateDueBill.objects.all()
     
-    # Apply filters if provided
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
     vendor = request.GET.get('vendor')
@@ -2923,14 +2133,11 @@ def immediate_duebill_report(request):
     if vendor:
         queryset = queryset.filter(vendor__icontains=vendor)
     
-    # Calculate statistics
     total_bills = queryset.count()
     total_amount = queryset.aggregate(Sum('amount'))['amount__sum'] or 0
     average_amount = queryset.aggregate(Avg('amount'))['amount__avg'] or 0
     highest_amount = queryset.aggregate(Max('amount'))['amount__max'] or 0
     
-    # Prepare chart data
-    # Group by payable_date for the chart
     date_groups = queryset.values('payable_date').annotate(
         total=Sum('amount')
     ).order_by('payable_date')
@@ -2949,3 +2156,1172 @@ def immediate_duebill_report(request):
     }
     
     return render(request, 'account/expense/immedite/immediate_duebill_report.html', context)
+
+
+# ============================================================================
+# CURRENT BLOCK (USER PROFILE) VIEWS
+# ============================================================================
+
+@login_required
+def current_block_list(request):
+    """List current blocks."""
+    items = UserProfile.objects.all().order_by('-created_at')
+    return render(request, 'account/block/current_block_list.html', {'items': items})
+
+
+@login_required
+def current_block_edit(request, pk):
+    """Edit current block."""
+    item = get_object_or_404(UserProfile, pk=pk)
+    if request.method == 'POST':
+        form = UserProfileForm(request.POST, instance=item, user=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Record updated successfully!")
+            return redirect('account:current_block_list')
+    else:
+        form = UserProfileForm(instance=item, user=request.user)
+    
+    return render(request, 'account/block/current_block_form.html', {'form': form})
+
+
+@login_required
+def current_block_delete(request, pk):
+    """Delete current block."""
+    item = get_object_or_404(UserProfile, pk=pk)
+    if request.method == 'POST':
+        item.delete()
+        messages.success(request, "Record deleted successfully!")
+        return redirect('account:current_block_list')
+    return render(request, 'account/block/current_block_confirm_delete.html', {'item': item})
+
+
+# ============================================================================
+# PRODUCT DELIVERY VIEWS
+# ============================================================================
+
+from decimal import Decimal
+from datetime import datetime
+
+from django.db.models import Q, Sum, Avg
+from django.shortcuts import render
+
+
+def com_product_delivery_list(request):
+    """List product deliveries with search, date filter and pagination."""
+
+    ctx = get_company_context(request)
+
+    search = request.GET.get("q", "").strip()
+    start_date = request.GET.get("start_date", "").strip()
+    end_date = request.GET.get("end_date", "").strip()
+
+    # ---------------------------------------------------------
+    # Base QuerySet
+    # ---------------------------------------------------------
+    deliveries_qs = ComProductDelivery.objects.filter(
+        landlord__com_id=ctx["com_id"],
+        byear=ctx["byear"]
+    ).select_related(
+        "subhead",
+        "landlord"
+    )
+
+    # ---------------------------------------------------------
+    # Search
+    # ---------------------------------------------------------
+    if search:
+        deliveries_qs = deliveries_qs.filter(
+            Q(subhead__sub_name__icontains=search) |
+            Q(subhead__sub_code__icontains=search) |
+            Q(landlord__LLordID__icontains=search) |
+            Q(landlord__LName__icontains=search) |
+            Q(landlord__FName__icontains=search) |
+            Q(delivery_invoice_no__icontains=search) |
+            Q(remarks__icontains=search) |
+            Q(delivery_date__icontains=search) |
+            Q(rate_product__icontains=search) |
+            Q(quantity__icontains=search)
+        )
+
+    # ---------------------------------------------------------
+    # Start Date
+    # ---------------------------------------------------------
+    if start_date:
+        try:
+            start_date_obj = datetime.strptime(
+                start_date,
+                "%Y-%m-%d"
+            ).date()
+
+            deliveries_qs = deliveries_qs.filter(
+                delivery_date__gte=start_date_obj
+            )
+
+        except ValueError:
+            start_date = ""
+
+    # ---------------------------------------------------------
+    # End Date
+    # ---------------------------------------------------------
+    if end_date:
+        try:
+            end_date_obj = datetime.strptime(
+                end_date,
+                "%Y-%m-%d"
+            ).date()
+
+            deliveries_qs = deliveries_qs.filter(
+                delivery_date__lte=end_date_obj
+            )
+
+        except ValueError:
+            end_date = ""
+
+    # ---------------------------------------------------------
+    # GRAND TOTAL
+    #
+    # IMPORTANT:
+    # এই calculation pagination-এর আগে হবে।
+    # তাই পুরো filtered result-এর total দেখাবে।
+    # ---------------------------------------------------------
+    totals = deliveries_qs.aggregate(
+        total_quantity=Sum("quantity"),
+        total_amount=Sum("amount"),
+        avg_rate=Avg("rate_product")
+    )
+
+    grand_totals = {
+        "quantity": totals["total_quantity"] or Decimal("0"),
+        "amount": totals["total_amount"] or Decimal("0"),
+        "avg_rate": totals["avg_rate"] or Decimal("0"),
+    }
+
+    # ---------------------------------------------------------
+    # Order
+    # ---------------------------------------------------------
+    deliveries_qs = deliveries_qs.order_by("-id")
+
+    # ---------------------------------------------------------
+    # PAGINATION
+    # ---------------------------------------------------------
+    try:
+        per_page = int(request.GET.get("per_page", 10))
+    except (TypeError, ValueError):
+        per_page = 10
+
+    # Allowed rows per page
+    allowed_per_page = [10, 20, 50, 100]
+
+    if per_page not in allowed_per_page:
+        per_page = 10
+
+    try:
+        page_number = int(request.GET.get("page", 1))
+    except (TypeError, ValueError):
+        page_number = 1
+
+    if page_number < 1:
+        page_number = 1
+
+    paginator = Paginator(deliveries_qs, per_page)
+
+    # If page number is too high, go to last page
+    if page_number > paginator.num_pages and paginator.num_pages > 0:
+        page_number = paginator.num_pages
+
+    page_obj = paginator.get_page(page_number)
+
+    # ---------------------------------------------------------
+    # Pagination range
+    #
+    # Example:
+    # 1 2 3 4 5
+    # ---------------------------------------------------------
+    current_page = page_obj.number
+    total_pages = paginator.num_pages
+
+    if total_pages <= 7:
+
+        page_range = range(1, total_pages + 1)
+
+    elif current_page <= 4:
+
+        page_range = range(1, 8)
+
+    elif current_page >= total_pages - 3:
+
+        page_range = range(total_pages - 6, total_pages + 1)
+
+    else:
+
+        page_range = range(
+            current_page - 3,
+            current_page + 4
+        )
+
+    # ---------------------------------------------------------
+    # Showing X - Y of Z
+    # ---------------------------------------------------------
+    total_records = paginator.count
+
+    if total_records > 0:
+
+        start_index = page_obj.start_index()
+        end_index = page_obj.end_index()
+
+    else:
+
+        start_index = 0
+        end_index = 0
+
+    return render(
+        request,
+        "account/com_product/deliveries/delivery_list.html",
+        {
+            "deliveries": page_obj,
+
+            # Pagination
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "page_range": page_range,
+            "per_page": per_page,
+            "allowed_per_page": allowed_per_page,
+            "total_records": total_records,
+            "start_index": start_index,
+            "end_index": end_index,
+
+            # Search / Filters
+            "search": search,
+            "start_date": start_date,
+            "end_date": end_date,
+
+            # Totals
+            "grand_totals": grand_totals,
+
+            # Context
+            "byear": ctx["byear"],
+        }
+    )
+
+
+def com_product_delivery_create(request):
+    """Create product delivery."""
+    if request.method == "POST":
+        form = ComProductDeliveryForm(request.POST, user=request.user)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.byear = request.user.profile.byear
+            obj.save()
+            return redirect("account:com_product_delivery_list")
+    else:
+        form = ComProductDeliveryForm(user=request.user)
+    
+    return render(request, "account/com_product/deliveries/delivery_form.html", {
+        "form": form,
+        "title": "Add Product Delivery"
+    })
+
+
+# ============================================================================
+# DELIVERY INVOICE DETAIL + PDF
+# ============================================================================
+
+def com_product_delivery_detail(request, delivery_invoice_no):
+    """Display complete delivery invoice with all product rows and PDF export."""
+
+    # ========================================================================
+    # GET ALL RECORDS FOR THIS INVOICE
+    # ========================================================================
+
+    deliveries = (
+        ComProductDelivery.objects
+        .select_related(
+            'subhead',
+            'landlord',
+            'byear'
+        )
+        .filter(
+            delivery_invoice_no=delivery_invoice_no
+        )
+        .order_by('id')
+    )
+
+    if not deliveries.exists():
+        return HttpResponse(
+            "Delivery invoice not found.",
+            status=404
+        )
+
+    # First record contains common invoice information
+    first_delivery = deliveries.first()
+
+    # ========================================================================
+    # CALCULATE TOTALS
+    # ========================================================================
+
+    total_quantity = sum(
+        (item.quantity or 0)
+        for item in deliveries
+    )
+
+    total_amount = sum(
+        (item.amount or 0)
+        for item in deliveries
+    )
+
+    # ========================================================================
+    # PDF EXPORT
+    # ========================================================================
+
+    if request.GET.get('pdf'):
+
+        response = HttpResponse(
+            content_type='application/pdf'
+        )
+
+        response['Content-Disposition'] = (
+            f'attachment; '
+            f'filename="Delivery_{delivery_invoice_no}.pdf"'
+        )
+
+        doc = SimpleDocTemplate(
+            response,
+            pagesize=A4,
+            rightMargin=30,
+            leftMargin=30,
+            topMargin=40,
+            bottomMargin=40
+        )
+
+        elements = []
+        styles = getSampleStyleSheet()
+
+        # --------------------------------------------------------------------
+        # HEADER
+        # --------------------------------------------------------------------
+
+        elements.append(
+            Paragraph(
+                '<b>AGRI SEED COMPANY PVT. LTD.</b>',
+                styles['Title']
+            )
+        )
+
+        elements.append(
+            Paragraph(
+                'PRODUCT DELIVERY INVOICE',
+                styles['Heading2']
+            )
+        )
+
+        elements.append(
+            Spacer(1, 15)
+        )
+
+        # --------------------------------------------------------------------
+        # INVOICE INFORMATION
+        # --------------------------------------------------------------------
+
+        landlord_name = ''
+
+        landlord_id = ''
+
+        if first_delivery.landlord:
+
+            landlord_name = getattr(
+                first_delivery.landlord,
+                'LName',
+                ''
+            )
+
+            landlord_id = getattr(
+                first_delivery.landlord,
+                'LLordID',
+                ''
+            )
+
+        delivery_date = ''
+
+        if first_delivery.delivery_date:
+
+            delivery_date = (
+                first_delivery.delivery_date
+                .strftime('%Y-%m-%d')
+            )
+
+        byear_name = ''
+
+        if first_delivery.byear:
+            byear_name = str(first_delivery.byear)
+
+        invoice_info = [
+            [
+                'Invoice No.',
+                str(delivery_invoice_no)
+            ],
+
+            [
+                'Delivery Date',
+                delivery_date
+            ],
+
+            [
+                'Deliver For',
+                landlord_name
+            ],
+
+            [
+                'Landlord ID',
+                landlord_id
+            ],
+
+            [
+                'Business Year',
+                byear_name
+            ],
+
+            [
+                'Remarks',
+                first_delivery.remarks or ''
+            ],
+        ]
+
+        invoice_table = Table(
+            invoice_info,
+            colWidths=[
+                1.8 * inch,
+                5.0 * inch
+            ]
+        )
+
+        invoice_table.setStyle(
+            TableStyle([
+                (
+                    'GRID',
+                    (0, 0),
+                    (-1, -1),
+                    0.5,
+                    colors.black
+                ),
+
+                (
+                    'BACKGROUND',
+                    (0, 0),
+                    (0, -1),
+                    colors.lightgrey
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, 0),
+                    (0, -1),
+                    'Helvetica-Bold'
+                ),
+
+                (
+                    'VALIGN',
+                    (0, 0),
+                    (-1, -1),
+                    'TOP'
+                ),
+
+                (
+                    'LEFTPADDING',
+                    (0, 0),
+                    (-1, -1),
+                    6
+                ),
+
+                (
+                    'RIGHTPADDING',
+                    (0, 0),
+                    (-1, -1),
+                    6
+                ),
+
+                (
+                    'TOPPADDING',
+                    (0, 0),
+                    (-1, -1),
+                    5
+                ),
+
+                (
+                    'BOTTOMPADDING',
+                    (0, 0),
+                    (-1, -1),
+                    5
+                ),
+            ])
+        )
+
+        elements.append(invoice_table)
+
+        elements.append(
+            Spacer(1, 20)
+        )
+
+        # --------------------------------------------------------------------
+        # ALL PRODUCTS
+        # --------------------------------------------------------------------
+
+        product_data = [
+            [
+                '#',
+                'Product Code',
+                'Product Name',
+                'Qty',
+                'Rate',
+                'Amount'
+            ]
+        ]
+
+        for index, item in enumerate(
+            deliveries,
+            start=1
+        ):
+
+            product_code = ''
+
+            product_name = ''
+
+            if item.subhead:
+
+                product_code = getattr(
+                    item.subhead,
+                    'sub_code',
+                    ''
+                )
+
+                product_name = getattr(
+                    item.subhead,
+                    'sub_name',
+                    ''
+                )
+
+            product_data.append([
+                str(index),
+
+                product_code,
+
+                product_name,
+
+                f'{item.quantity or 0:.2f}',
+
+                f'{item.rate_product or 0:.2f}',
+
+                f'{item.amount or 0:.2f}',
+            ])
+
+        # --------------------------------------------------------------------
+        # TOTAL ROW
+        # --------------------------------------------------------------------
+
+        product_data.append([
+            '',
+            '',
+            'TOTAL',
+            f'{total_quantity:.2f}',
+            '',
+            f'{total_amount:.2f}',
+        ])
+
+        product_table = Table(
+            product_data,
+            colWidths=[
+                0.4 * inch,
+                1.25 * inch,
+                2.45 * inch,
+                0.8 * inch,
+                0.9 * inch,
+                1.0 * inch
+            ],
+            repeatRows=1
+        )
+
+        product_table.setStyle(
+            TableStyle([
+                (
+                    'BACKGROUND',
+                    (0, 0),
+                    (-1, 0),
+                    colors.darkblue
+                ),
+
+                (
+                    'TEXTCOLOR',
+                    (0, 0),
+                    (-1, 0),
+                    colors.white
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, 0),
+                    (-1, 0),
+                    'Helvetica-Bold'
+                ),
+
+                (
+                    'GRID',
+                    (0, 0),
+                    (-1, -1),
+                    0.5,
+                    colors.black
+                ),
+
+                (
+                    'ALIGN',
+                    (0, 1),
+                    (0, -1),
+                    'CENTER'
+                ),
+
+                (
+                    'ALIGN',
+                    (3, 1),
+                    (-1, -1),
+                    'RIGHT'
+                ),
+
+                (
+                    'BACKGROUND',
+                    (0, -1),
+                    (-1, -1),
+                    colors.lightgrey
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, -1),
+                    (-1, -1),
+                    'Helvetica-Bold'
+                ),
+
+                (
+                    'VALIGN',
+                    (0, 0),
+                    (-1, -1),
+                    'MIDDLE'
+                ),
+            ])
+        )
+
+        elements.append(product_table)
+
+        elements.append(
+            Spacer(1, 30)
+        )
+
+        # --------------------------------------------------------------------
+        # SIGNATURE
+        # --------------------------------------------------------------------
+
+        signature_data = [
+            [
+                'Prepared By',
+                'Checked By',
+                'Authorized Signature'
+            ],
+
+            [
+                '________________',
+                '________________',
+                '________________'
+            ]
+        ]
+
+        signature_table = Table(
+            signature_data,
+            colWidths=[
+                2.2 * inch,
+                2.2 * inch,
+                2.2 * inch
+            ]
+        )
+
+        signature_table.setStyle(
+            TableStyle([
+                (
+                    'ALIGN',
+                    (0, 0),
+                    (-1, -1),
+                    'CENTER'
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, 0),
+                    (-1, 0),
+                    'Helvetica-Bold'
+                ),
+            ])
+        )
+
+        elements.append(signature_table)
+
+        elements.append(
+            Spacer(1, 20)
+        )
+
+        elements.append(
+            Paragraph(
+                f'Generated On: '
+                f'{datetime.now().strftime("%Y-%m-%d %H:%M")}',
+                styles['Normal']
+            )
+        )
+
+        doc.build(elements)
+
+        return response
+
+    # ========================================================================
+    # HTML DETAIL PAGE
+    # ========================================================================
+
+    return render(
+        request,
+        'account/com_product/deliveries/com_product_delivery_detail.html',
+        {
+            'delivery': first_delivery,
+            'deliveries': deliveries,
+            'total_quantity': total_quantity,
+            'total_amount': total_amount,
+        }
+    )
+
+
+def com_product_delivery_update(request, pk):
+    """Update product delivery."""
+    ctx = get_company_context(request)
+    delivery = get_object_or_404(ComProductDelivery, pk=pk)
+    
+    if request.method == "POST":
+        form = ComProductDeliveryForm(request.POST, instance=delivery, user=request.user)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.byear = ctx['byear']
+            obj.save()
+            return redirect("account:com_product_delivery_list")
+    else:
+        form = ComProductDeliveryForm(instance=delivery, user=request.user)
+    
+    return render(request, "account/com_product/deliveries/delivery_form.html", {
+        "form": form,
+        "title": "Edit Product Delivery"
+    })
+
+
+def com_product_delivery_delete(request, pk):
+    """Delete product delivery."""
+    delivery = get_object_or_404(ComProductDelivery, pk=pk)
+    if request.method == "POST":
+        delivery.delete()
+        return redirect("account:com_product_delivery_list")
+    return render(request, "account/com_product/deliveries/delivery_confirm_delete.html", {"delivery": delivery})
+
+
+
+
+
+def com_product_delivery_total_bill(request):
+    """
+    Product delivery total bill summary.
+
+    Shows:
+    - Grand total quantity
+    - Grand total amount
+    - Average product rate
+    - Summary by product/subhead
+    - Summary by landlord
+    """
+
+    # ------------------------------------------------------------
+    # Company / Business Year Context
+    # ------------------------------------------------------------
+    ctx = get_company_context(request)
+
+    com_id = ctx["com_id"]
+    byear = ctx["byear"]
+
+    # ------------------------------------------------------------
+    # Base QuerySet
+    # ------------------------------------------------------------
+    deliveries_qs = (
+        ComProductDelivery.objects
+        .filter(
+            landlord__com_id=com_id,
+            byear=byear,
+        )
+        .select_related(
+            "subhead",
+            "landlord",
+            "byear",
+        )
+        .order_by("-delivery_date", "-id")
+    )
+
+    # ------------------------------------------------------------
+    # Grand Totals
+    # ------------------------------------------------------------
+    totals = deliveries_qs.aggregate(
+        total_quantity=Sum("quantity"),
+        total_amount=Sum("amount"),
+        avg_rate=Avg("rate_product"),
+    )
+
+    grand_totals = {
+        "quantity": totals["total_quantity"] or Decimal("0.00"),
+        "amount": totals["total_amount"] or Decimal("0.00"),
+        "avg_rate": totals["avg_rate"] or Decimal("0.00"),
+    }
+
+    # ------------------------------------------------------------
+    # Total Records
+    # ------------------------------------------------------------
+    total_records = deliveries_qs.count()
+
+    # ------------------------------------------------------------
+    # Total Unique Invoices
+    # ------------------------------------------------------------
+    total_invoices = (
+        deliveries_qs
+        .values("delivery_invoice_no")
+        .distinct()
+        .count()
+    )
+
+    # ------------------------------------------------------------
+    # Summary by Product / Subhead
+    # ------------------------------------------------------------
+    subhead_summary = (
+        deliveries_qs
+        .values(
+            "subhead_id",
+            "subhead__sub_code",
+            "subhead__sub_name",
+        )
+        .annotate(
+            total_quantity=Sum("quantity"),
+            total_amount=Sum("amount"),
+            avg_rate=Avg("rate_product"),
+            item_count=Count("id"),
+        )
+        .order_by(
+            "subhead__sub_code",
+            "subhead__sub_name",
+        )
+    )
+
+    # ------------------------------------------------------------
+    # Percentage Calculation
+    # ------------------------------------------------------------
+    total_amount = grand_totals["amount"]
+
+    for item in subhead_summary:
+
+        item_total = item["total_amount"] or Decimal("0.00")
+
+        if total_amount > 0:
+            item["percentage"] = (
+                item_total / total_amount
+            ) * Decimal("100")
+        else:
+            item["percentage"] = Decimal("0.00")
+
+    # ------------------------------------------------------------
+    # Summary by Landlord
+    # ------------------------------------------------------------
+    landlord_summary = (
+        deliveries_qs
+        .values(
+            "landlord_id",
+            "landlord__LLordID",
+            "landlord__LName",
+            "landlord__FName",
+        )
+        .annotate(
+            total_quantity=Sum("quantity"),
+            total_amount=Sum("amount"),
+
+            # Number of product delivery rows
+            delivery_count=Count("id"),
+
+            # Number of unique invoices
+            invoice_count=Count(
+                "delivery_invoice_no",
+                distinct=True,
+            ),
+        )
+        .order_by(
+            "landlord__LName",
+            "landlord__FName",
+        )
+    )
+
+    # ------------------------------------------------------------
+    # Context
+    # ------------------------------------------------------------
+    context = {
+        "title": "Product Delivery Total Bill",
+        "byear": byear,
+
+        "grand_totals": grand_totals,
+
+        "subhead_summary": subhead_summary,
+
+        "landlord_summary": landlord_summary,
+
+        "total_records": total_records,
+        "total_invoices": total_invoices,
+    }
+
+    return render(
+        request,
+        "account/com_product/deliveries/delivery_total_bill.html",
+        context,
+    )
+
+
+# ============================================================================
+# H VARIETY VIEWS
+# ============================================================================
+
+def add_hvariety(request):
+    """Add new variety."""
+    ctx = get_company_context(request)
+    
+    if request.method == 'POST':
+        form = HVarietyForm(request.POST)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            
+            last_obj = HVariety.objects.order_by('-variety_id').first()
+            if last_obj and last_obj.variety_id.startswith("VC"):
+                try:
+                    last_num = int(last_obj.variety_id.replace("VC", ""))
+                    new_num = last_num + 1
+                except:
+                    new_num = 1
+            else:
+                new_num = 1
+            
+            obj.variety_id = f"VC{new_num}"
+            obj.company = ctx['com_id']
+            obj.save()
+            return redirect('account:hvariety_list')
+    else:
+        form = HVarietyForm()
+    
+    return render(request, 'account/hvariety/hvariety_form.html', {'form': form})
+
+
+def hvariety_list(request):
+    """List varieties."""
+    varieties = HVariety.objects.all()
+    return render(request, 'account/hvariety/hvariety_list.html', {'varieties': varieties})
+
+
+def edit_hvariety(request, pk):
+    """Edit variety."""
+    variety = get_object_or_404(HVariety, pk=pk)
+    if request.method == 'POST':
+        form = HVarietyForm(request.POST, instance=variety)
+        if form.is_valid():
+            form.save()
+            return redirect('account:hvariety_list')
+    else:
+        form = HVarietyForm(instance=variety)
+    return render(request, 'account/hvariety/hvariety_form.html', {'form': form, 'variety': variety})
+
+
+def delete_hvariety(request, pk):
+    """Delete variety."""
+    variety = get_object_or_404(HVariety, pk=pk)
+    if request.method == 'POST':
+        variety.delete()
+        return redirect('account:hvariety_list')
+    return render(request, 'account/hvariety/hvariety_confirm_delete.html', {'variety': variety})
+
+
+# ============================================================================
+# MRR VIEWS
+# ============================================================================
+
+def mrr_create(request):
+    """Create MRR."""
+    if request.method == 'POST':
+        form = MRRForm(request.POST)
+        if form.is_valid():
+            mrr = form.save(commit=False)
+            
+            last_mrr = MRR.objects.order_by('-mrr_no').first()
+            if last_mrr and last_mrr.mrr_no.startswith("MRR"):
+                try:
+                    last_num = int(last_mrr.mrr_no.replace("MRR", ""))
+                    new_num = last_num + 1
+                except:
+                    new_num = 1
+            else:
+                new_num = 1
+            
+            mrr.mrr_no = f"MRR{new_num}"
+            mrr.save()
+            return redirect('account:mrr_list')
+    else:
+        form = MRRForm()
+    return render(request, 'account/mrr/mrr_form.html', {'form': form})
+
+
+def mrr_calc_ajax(request):
+    """AJAX view for MRR calculation."""
+    try:
+        qty = Decimal(request.GET.get('qty', 0))
+        rate = Decimal(request.GET.get('rate', 0))
+    except:
+        qty = Decimal(0)
+        rate = Decimal(0)
+    
+    total = qty * rate
+    return JsonResponse({'total_price': float(total)})
+
+
+def mrr_list(request):
+    """List MRRs."""
+    mrrs = MRR.objects.all()
+    return render(request, 'account/mrr/mrr_list.html', {'mrrs': mrrs})
+
+
+# ============================================================================
+# EMPLOYEE PERMISSION VIEWS
+# ============================================================================
+
+@login_required
+def emp_permition_create(request):
+    """Create employee permission."""
+    ctx = get_company_context(request)
+    now = timezone.now()
+    
+    employees = UserProfile.objects.filter(com_id=ctx['com_id']).select_related('login_emp', 'byear', 'user').order_by('login_emp')
+    b_years = Byear.objects.filter(com_id=ctx['com_id']).order_by('byear')
+    
+    if request.method == 'POST':
+        try:
+            employee = get_object_or_404(UserProfile, pk=request.POST.get('employee'), com_id=ctx['com_id'])
+            byear = get_object_or_404(Byear, pk=request.POST.get('b_year'), com_id=ctx['com_id'])
+            
+            start_time = timezone.datetime.fromisoformat(request.POST.get('start_time').replace('T', ' '))
+            end_time = timezone.datetime.fromisoformat(request.POST.get('end_time').replace('T', ' '))
+            
+            if not timezone.is_aware(start_time):
+                start_time = timezone.make_aware(start_time)
+            if not timezone.is_aware(end_time):
+                end_time = timezone.make_aware(end_time)
+            
+            if end_time <= start_time:
+                raise ValueError("End time must be greater than start time.")
+            
+            time_duration = end_time - start_time
+            
+            permission, created = EmpPermition.objects.update_or_create(
+                employee_id=employee,
+                defaults={'byear': byear, 'start_time': start_time, 'end_time': end_time, 'time_duration': time_duration}
+            )
+            
+            messages.success(request, f"Permission {'created' if created else 'updated'} successfully for {employee}.")
+            return redirect('account:emp_permition_create')
+        except Exception as e:
+            messages.error(request, f"Error: {str(e)}")
+    
+    timeDuration = EmpPermition.objects.filter(employee_id__com_id=ctx['com_id']).select_related(
+        'employee_id__login_emp', 'employee_id__user', 'employee_id__byear', 'byear'
+    ).order_by('-start_time')[:20]
+    
+    return render(request, "account/block/emp_byear_permit.html", {
+        'employees': employees,
+        'b_years': b_years,
+        'user_byear': ctx['byear'],
+        'timeDuration': timeDuration,
+        'now': now,
+        'start_value': now,
+        'end_value': now + timedelta(hours=1),
+        'user': request.user,
+    })
+
+
+@login_required
+def update_employee_to_current_byear(request):
+    """Update employee to current business year."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "message": "POST request required."}, status=405)
+    
+    employee_id = request.POST.get("employee_id")
+    if not employee_id:
+        return JsonResponse({"success": False, "message": "employee_id missing."}, status=400)
+    
+    try:
+        company_id = request.user.profile.com_id_id
+        employee = UserProfile.objects.filter(pk=employee_id, com_id_id=company_id).first()
+        
+        if not employee:
+            return JsonResponse({"success": False, "message": "Employee not found."}, status=404)
+        
+        active_byear = Byear.objects.filter(com_id_id=company_id, current_status="ON").first()
+        if not active_byear:
+            return JsonResponse({"success": False, "message": "No active Business Year found."}, status=400)
+        
+        employee.byear_id = active_byear.pk
+        employee.save(update_fields=["byear"])
+        employee.refresh_from_db()
+        
+        return JsonResponse({
+            "success": True,
+            "message": "Business Year updated successfully.",
+            "employee_id": employee.pk,
+            "byear": employee.byear_id,
+        })
+    except Exception as e:
+        return JsonResponse({"success": False, "message": str(e)}, status=500)
+
+
+@login_required
+def employee_permission_status(request):
+    """Get employee permission status."""
+    try:
+        profile = UserProfile.objects.select_related('login_emp', 'byear', 'com_id').get(user=request.user)
+    except UserProfile.DoesNotExist:
+        return JsonResponse({'active': False, 'message': 'User profile not found.'})
+    
+    permission = EmpPermition.objects.select_related('byear', 'employee_id__login_emp').filter(employee_id=profile).first()
+    
+    if not permission:
+        return JsonResponse({'active': False})
+    
+    now = timezone.now()
+    
+    if permission.end_time <= now:
+        return JsonResponse({'active': False, 'expired': True})
+    
+    if permission.start_time > now:
+        return JsonResponse({
+            'active': False,
+            'upcoming': True,
+            'start_time': permission.start_time.isoformat(),
+        })
+    
+    employee_name = str(profile.login_emp) if profile.login_emp else (request.user.get_full_name() or request.user.username)
+    current_byear = permission.byear.byear if permission.byear else '-'
+    
+    active_byear = Byear.objects.filter(com_id=profile.com_id, current_status='ON').order_by('byear').first()
+    next_byear = active_byear.byear if active_byear else '-'
+    
+    return JsonResponse({
+        "active": True,
+        "employee_id": permission.employee_id.pk,
+        "employee_name": employee_name,
+        "current_byear": permission.employee_id.byear.byear if permission.employee_id.byear else None,
+        "next_byear": next_byear,
+        "end_time": permission.end_time.isoformat(),
+    })

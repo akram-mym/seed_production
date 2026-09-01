@@ -18,3 +18,111 @@
         <td><strong>{{ balance.total_balance }}</strong></td>
     </tr>
 </table>
+
+// static/js/session.js অথবা dashboard.html-এর শেষে
+
+(function() {
+    'use strict';
+    
+    // ============================================================
+    // Ping Session - Keep session alive
+    // ============================================================
+    
+    let pingInterval = null;
+    const PING_INTERVAL = 30000; // 30 seconds
+    
+    function pingSession() {
+        console.log('🔄 Pinging session...');
+        
+        fetch('/account/ping-session/', {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            credentials: 'same-origin',
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.status === 'success') {
+                console.log('✅ Session extended:', data.expiry, 'seconds remaining');
+                
+                // Update timer display if exists
+                const timerDisplay = document.getElementById('timerDisplay');
+                if (timerDisplay) {
+                    const minutes = Math.floor(data.expiry / 60);
+                    const seconds = data.expiry % 60;
+                    timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                }
+            } else {
+                console.warn('⚠️ Session ping failed:', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('❌ Session ping error:', error);
+        });
+    }
+    
+    // ============================================================
+    // Start/Stop Ping on User Activity
+    // ============================================================
+    
+    function startPing() {
+        if (pingInterval) {
+            clearInterval(pingInterval);
+        }
+        pingInterval = setInterval(pingSession, PING_INTERVAL);
+        console.log('✅ Session ping started');
+    }
+    
+    function stopPing() {
+        if (pingInterval) {
+            clearInterval(pingInterval);
+            pingInterval = null;
+            console.log('⏹️ Session ping stopped');
+        }
+    }
+    
+    // ============================================================
+    // Reset Timer on User Activity
+    // ============================================================
+    
+    function resetSessionTimer() {
+        // Ping immediately on activity
+        pingSession();
+        
+        // Restart interval
+        startPing();
+    }
+    
+    // ============================================================
+    // Event Listeners
+    // ============================================================
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        // Start ping on page load
+        startPing();
+        
+        // Reset timer on user activity
+        const activityEvents = ['click', 'keydown', 'scroll', 'mousemove', 'touchstart'];
+        activityEvents.forEach(event => {
+            document.addEventListener(event, resetSessionTimer);
+        });
+        
+        // Stop ping on page unload
+        window.addEventListener('beforeunload', stopPing);
+        
+        // Load permissions
+        if (typeof loadPermission === 'function') {
+            loadPermission();
+        } else {
+            console.warn('⚠️ loadPermission function not defined');
+        }
+    });
+    
+})();

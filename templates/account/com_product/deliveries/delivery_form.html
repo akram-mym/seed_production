@@ -1,28 +1,419 @@
 {% include "account/com_product/deliveries/deliveries_header.html" %}
+{% load static %}
+
 {% block content %}
-<div class="container mt-4">
+<div class="container py-4">
+    <!-- Page Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-success bg-opacity-10 p-3 rounded-3">
+                <i class="bi bi-truck fs-2 text-success"></i>
+            </div>
+            <div>
+                <h2 class="fw-bold mb-0" style="color: #1a2639;">
+                    {% if form.instance.pk %}
+                        <i class="bi bi-pencil-square text-warning me-2"></i> Edit Delivery
+                    {% else %}
+                        <i class="bi bi-plus-circle text-success me-2"></i> Add New Delivery
+                    {% endif %}
+                </h2>
+                <p class="text-muted small mb-0">
+                    {% if form.instance.pk %}
+                        Update delivery details for invoice #{{ form.instance.delivery_invoice_no }}
+                    {% else %}
+                        Register a new product delivery
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'account:com_product_delivery_list' %}" class="btn btn-outline-secondary rounded-pill px-4">
+            <i class="bi bi-arrow-left me-2"></i> Back to List
+        </a>
+    </div>
 
-<h2>{{ title }}</h2>
+    <!-- Main Form Card -->
+    <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+        <div class="card-header bg-gradient" style="background: linear-gradient(135deg, #198754 0%, #157347 100%);">
+            <div class="d-flex align-items-center text-white py-1">
+                <i class="bi bi-clipboard-check fs-5 me-2"></i>
+                <span class="fw-semibold fs-6">Delivery Information</span>
+                <span class="ms-auto badge bg-light text-dark rounded-pill">
+                    {% if form.instance.pk %} Update {% else %} New {% endif %}
+                </span>
+            </div>
+        </div>
 
-<form method="post" novalidate>
-    {% csrf_token %}
+        <div class="card-body p-4 p-lg-5">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {{ form.non_field_errors }}
 
-    {{ form.non_field_errors }}
+                <!-- Two-column layout -->
+                <div class="row g-4">
+                    <!-- Left Column -->
+                    <div class="col-lg-6">
+                        <!-- Subhead / Product Category -->
+                        <div class="mb-4">
+                            <label for="{{ form.subhead.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-tags me-1 text-success"></i> {{ form.subhead.label }}
+                            </label>
+                            {{ form.subhead }}
+                            {% if form.subhead.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.subhead.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted d-block mt-1">
+                                <i class="bi bi-info-circle"></i> Select the product category
+                            </small>
+                        </div>
 
-    {% for field in form %}
-        <div class="mb-3">
-            <label class="form-label">{{ field.label }}</label>
-            {{ field }}
-            {% if field.errors %}
-                <div class="text-danger small">
-                    {{ field.errors|striptags }}
+                        <!-- Landlord -->
+                        <div class="mb-4">
+                            <label for="{{ form.landlord.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-person-badge me-1 text-success"></i> {{ form.landlord.label }}
+                            </label>
+                            {{ form.landlord }}
+                            {% if form.landlord.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.landlord.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted d-block mt-1">
+                                <i class="bi bi-info-circle"></i> Only active landlords (Category: CG) are shown
+                            </small>
+                        </div>
+
+                        <!-- Delivery Invoice No -->
+                        <div class="mb-4">
+                            <label for="{{ form.delivery_invoice_no.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-receipt me-1 text-success"></i> {{ form.delivery_invoice_no.label }}
+                            </label>
+                            {{ form.delivery_invoice_no }}
+                            {% if form.delivery_invoice_no.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.delivery_invoice_no.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">Unique invoice number for tracking</small>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="col-lg-6">
+                        <!-- Delivery Date -->
+                        <div class="mb-4">
+                            <label for="{{ form.delivery_date.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-calendar-event me-1 text-success"></i> {{ form.delivery_date.label }}
+                            </label>
+                            {{ form.delivery_date }}
+                            {% if form.delivery_date.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.delivery_date.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">Select the delivery date</small>
+                        </div>
+
+                        <!-- Quantity & Rate (two sub-columns) -->
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="mb-4">
+                                    <label for="{{ form.quantity.id_for_label }}" class="form-label fw-semibold">
+                                        <i class="bi bi-box me-1 text-success"></i> {{ form.quantity.label }}
+                                    </label>
+                                    {{ form.quantity }}
+                                    {% if form.quantity.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.quantity.errors %}
+                                                <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <small class="text-muted">Must be > 0</small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-4">
+                                    <label for="{{ form.rate_product.id_for_label }}" class="form-label fw-semibold">
+                                        <i class="bi bi-currency-dollar me-1 text-success"></i> {{ form.rate_product.label }}
+                                    </label>
+                                    {{ form.rate_product }}
+                                    {% if form.rate_product.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.rate_product.errors %}
+                                                <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                    <small class="text-muted">Per unit price</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Remarks -->
+                        <div class="mb-4">
+                            <label for="{{ form.remarks.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-chat me-1 text-success"></i> {{ form.remarks.label }}
+                            </label>
+                            {{ form.remarks }}
+                            {% if form.remarks.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.remarks.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">Optional: Any additional notes</small>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- Summary Section (calculated fields) -->
+                <div class="row g-3 mt-2 pt-3 border-top">
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-light rounded-4">
+                            <div class="card-body py-2 d-flex align-items-center gap-3">
+                                <i class="bi bi-box-seam fs-4 text-success"></i>
+                                <div>
+                                    <small class="text-muted d-block">Quantity</small>
+                                    <span class="fw-bold" id="display-quantity">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-light rounded-4">
+                            <div class="card-body py-2 d-flex align-items-center gap-3">
+                                <i class="bi bi-currency-dollar fs-4 text-primary"></i>
+                                <div>
+                                    <small class="text-muted d-block">Rate</small>
+                                    <span class="fw-bold" id="display-rate">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-success bg-opacity-10 rounded-4">
+                            <div class="card-body py-2 d-flex align-items-center gap-3">
+                                <i class="bi bi-cash-stack fs-4 text-success"></i>
+                                <div>
+                                    <small class="text-muted d-block">Total Amount</small>
+                                    <span class="fw-bold text-success" id="display-total">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex flex-wrap gap-3 mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-success btn-lg px-5 rounded-pill shadow-sm">
+                        <i class="bi {% if form.instance.pk %}bi-pencil-square{% else %}bi-plus-circle{% endif %} me-2"></i>
+                        {% if form.instance.pk %} Update Delivery {% else %} Add Delivery {% endif %}
+                    </button>
+                    <a href="{% url 'account:com_product_delivery_list' %}" class="btn btn-outline-secondary btn-lg px-4 rounded-pill">
+                        <i class="bi bi-x-circle me-2"></i> Cancel
+                    </a>
+                    {% if form.instance.pk %}
+                        <button type="button" class="btn btn-outline-danger btn-lg px-4 rounded-pill ms-auto" 
+                                onclick="if(confirm('Are you sure you want to delete this delivery record?')){ 
+                                    document.getElementById('delete-form').submit(); 
+                                }">
+                            <i class="bi bi-trash me-2"></i> Delete
+                        </button>
+                    {% endif %}
+                </div>
+            </form>
+
+            <!-- Hidden delete form -->
+            {% if form.instance.pk %}
+                <form id="delete-form" method="post" action="{% url 'account:com_product_delivery_delete' form.instance.pk %}" style="display:none;">
+                    {% csrf_token %}
+                </form>
             {% endif %}
         </div>
-    {% endfor %}
+    </div>
 
-    <button type="submit" class="btn btn-success">Save</button>
-    <a href="{% url 'account:com_product_delivery_list' %}" class="btn btn-secondary">Back</a>
-</form>
+    <!-- Quick Info Cards -->
+    <div class="mt-4 row g-3">
+        <div class="col-md-3 col-6">
+            <div class="card border-0 bg-light rounded-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Today's Deliveries</small>
+                    <span class="fw-bold">{{ today_count|default:"0" }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 bg-light rounded-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">This Month</small>
+                    <span class="fw-bold">{{ month_count|default:"0" }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 bg-light rounded-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Total Quantity</small>
+                    <span class="fw-bold">{{ total_quantity|default:"0" }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 bg-light rounded-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Total Amount</small>
+                    <span class="fw-bold">${{ total_amount|default:"0.00" }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<!-- Real-time Total Calculation Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const quantityInput = document.querySelector('[name="quantity"]');
+        const rateInput = document.querySelector('[name="rate_product"]');
+        const displayQuantity = document.getElementById('display-quantity');
+        const displayRate = document.getElementById('display-rate');
+        const displayTotal = document.getElementById('display-total');
+
+        function updateTotal() {
+            const qty = parseFloat(quantityInput.value) || 0;
+            const rate = parseFloat(rateInput.value) || 0;
+            const total = qty * rate;
+            
+            displayQuantity.textContent = qty.toFixed(2);
+            displayRate.textContent = rate.toFixed(2);
+            displayTotal.textContent = total.toFixed(2);
+        }
+
+        quantityInput.addEventListener('input', updateTotal);
+        rateInput.addEventListener('input', updateTotal);
+        
+        // Initial update
+        updateTotal();
+    });
+</script>
+
+<!-- Enhanced Styling -->
+<style>
+    /* Form controls */
+    .form-control, .form-select {
+        border-radius: 0.5rem;
+        border: 1.5px solid #e2e8f0;
+        padding: 0.7rem 1rem;
+        background: #fafcff;
+        transition: all 0.25s ease;
+        font-size: 0.95rem;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #198754;
+        box-shadow: 0 0 0 4px rgba(25, 135, 84, 0.12);
+        background: #ffffff;
+    }
+    .form-control:hover, .form-select:hover {
+        border-color: #6cae8d;
+    }
+
+    /* Labels */
+    .form-label {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #1e293b;
+        margin-bottom: 0.4rem;
+        letter-spacing: 0.2px;
+    }
+
+    /* Card */
+    .card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 40px rgba(0,0,0,0.08) !important;
+    }
+
+    /* Invalid feedback */
+    .invalid-feedback {
+        font-size: 0.82rem;
+        margin-top: 0.3rem;
+        color: #dc3545;
+    }
+
+    /* Button styling */
+    .btn-success {
+        background: linear-gradient(135deg, #198754, #157347);
+        border: none;
+        transition: all 0.3s ease;
+    }
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(25, 135, 84, 0.3);
+        background: linear-gradient(135deg, #157347, #0f5a3a);
+    }
+    .btn-outline-secondary:hover {
+        background: #f1f4f9;
+        border-color: #b6c0ce;
+    }
+    .btn-outline-danger:hover {
+        background: #fce9ec;
+        border-color: #dc3545;
+    }
+
+    /* Date input */
+    input[type="date"] {
+        appearance: none;
+        -webkit-appearance: none;
+        padding: 0.7rem 1rem;
+    }
+
+    /* Summary cards */
+    .bg-light {
+        background: #f8fafc !important;
+    }
+    .bg-success.bg-opacity-10 {
+        background: rgba(25, 135, 84, 0.08) !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .card-body {
+            padding: 1.5rem !important;
+        }
+        .btn-lg {
+            font-size: 0.95rem;
+            padding: 0.6rem 1.5rem;
+        }
+    }
+
+    /* Animation */
+    .card {
+        animation: fadeUp 0.4s ease;
+    }
+    @keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(15px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 {% endblock %}

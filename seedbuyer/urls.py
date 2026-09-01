@@ -11,6 +11,7 @@ urlpatterns = [
    # Billing URLs (example)
     path('bill-date-search/', views.bill_date_search, name='bill_date_search'),
     path('bill/', views.sbc_bill_list, name='sbc_bill_list'),
+    path('bill-analysis/', views.bill_analysis_with_filter, name='bill_analysis'),
     path('bill/add/', views.sbc_bill_create, name='sbc_bill_create'),
     path('bill/edit/<str:bill_no>/', views.sbc_bill_edit, name='sbc_bill_edit'),
     path('bill/delete/<str:bill_no>/', views.sbc_bill_delete, name='sbc_bill_delete'),
@@ -26,8 +27,12 @@ urlpatterns = [
     
     path('loss-profit-info/', views.seed_loss_profit_info, name='seed_loss_profit_info'),
     
-    
-
+    # Detail
+    path('bills/<str:bill_no>/', views.sbc_bill_detail, name='sbc_bill_detail'),
+    # Export CSV ⭐ (Your main requirement)
+    path('export/csv/', views.export_sbc_bill_csv, name='export_sbc_bill_csv'),    
+    # Export CSV with filters (optional)
+    path('export/csv/filtered/', views.export_sbc_bill_csv_filtered, name='export_sbc_bill_csv_filtered'),
     
    
 ]

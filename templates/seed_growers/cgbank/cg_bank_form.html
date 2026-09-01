@@ -1,33 +1,347 @@
 {% extends "common_code/account_base.html" %}
-{% block content %}
+{% load static %}
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>
-            {% if form.instance.pk %} Edit Bank Info {% else %} Add Bank Info {% endif %}
-        </h2>
-        <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-secondary">Back to Bank List</a>
+{% block content %}
+<!-- Include csg_info.html as header -->
+{% include "seed_growers/about/csg_info.html" %}
+<div class="container py-4">
+    <!-- Page header with icon and action -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-primary bg-opacity-10 p-3 rounded-3">
+                <i class="bi bi-bank fs-2 text-primary"></i>
+            </div>
+            <div>
+                <h2 class="fw-bold mb-0" style="color: #1a2639;">
+                    {% if form.instance.pk %}
+                        <i class="bi bi-pencil-square text-warning me-2"></i> Edit Bank Info
+                    {% else %}
+                        <i class="bi bi-plus-circle text-success me-2"></i> Add Bank Info
+                    {% endif %}
+                </h2>
+                <p class="text-muted small mb-0">
+                    {% if form.instance.pk %}
+                        Update bank details for {{ form.instance.LLid }}
+                    {% else %}
+                        Register new bank account for a landlord
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-secondary rounded-pill px-4">
+            <i class="bi bi-arrow-left me-2"></i> Back to List
+        </a>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
+    <!-- Main form card -->
+    <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+        <div class="card-header bg-gradient" style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);">
+            <div class="d-flex align-items-center text-white py-1">
+                <i class="bi bi-info-circle fs-5 me-2"></i>
+                <span class="fw-semibold fs-6">Bank Account Information</span>
+                <span class="ms-auto badge bg-light text-dark rounded-pill">
+                    {% if form.instance.pk %} Update {% else %} New {% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="card-body p-4 p-lg-5">
             <form method="post" novalidate>
                 {% csrf_token %}
-                {% for field in form %}
-                    <div class="mb-3">
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% if field.errors %}
-                            <div class="text-danger">{{ field.errors }}</div>
-                        {% endif %}
+
+                <!-- Two-column grid for better visual balance -->
+                <div class="row g-4">
+                    <!-- Left column: LLid, BankName, AcTitle -->
+                    <div class="col-lg-6">
+                        <!-- Landlord selection -->
+                        <div class="mb-4">
+                            <label for="{{ form.LLid.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-person-badge me-1 text-primary"></i> {{ form.LLid.label }}
+                            </label>
+                            {{ form.LLid }}
+                            {% if form.LLid.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.LLid.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted d-block mt-1">
+                                <i class="bi bi-info-circle"></i> Only active landlords (Category: CG) are shown
+                            </small>
+                        </div>
+
+                        <!-- Bank Name -->
+                        <div class="mb-4">
+                            <label for="{{ form.BankName.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-building me-1 text-primary"></i> {{ form.BankName.label }}
+                            </label>
+                            {{ form.BankName }}
+                            {% if form.BankName.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.BankName.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">e.g. Islami Bank, DBBL, BRAC Bank</small>
+                        </div>
+
+                        <!-- Account Title -->
+                        <div class="mb-4">
+                            <label for="{{ form.AcTitle.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-person me-1 text-primary"></i> {{ form.AcTitle.label }}
+                            </label>
+                            {{ form.AcTitle }}
+                            {% if form.AcTitle.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.AcTitle.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">As per bank account (e.g. Md. Abdur Rahman)</small>
+                        </div>
                     </div>
-                {% endfor %}
-                <button type="submit" class="btn btn-success">
-                    {% if form.instance.pk %} Update {% else %} Add {% endif %}
-                </button>
+
+                    <!-- Right column: AcNo, Branch, RouterNo -->
+                    <div class="col-lg-6">
+                        <!-- Account Number -->
+                        <div class="mb-4">
+                            <label for="{{ form.AcNo.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-credit-card me-1 text-primary"></i> {{ form.AcNo.label }}
+                            </label>
+                            {{ form.AcNo }}
+                            {% if form.AcNo.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.AcNo.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">Enter the full account number</small>
+                        </div>
+
+                        <!-- Branch -->
+                        <div class="mb-4">
+                            <label for="{{ form.Branch.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-geo-alt me-1 text-primary"></i> {{ form.Branch.label }}
+                            </label>
+                            {{ form.Branch }}
+                            {% if form.Branch.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.Branch.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">Branch name where account is held</small>
+                        </div>
+
+                        <!-- Routing Number -->
+                        <div class="mb-4">
+                            <label for="{{ form.RouterNo.id_for_label }}" class="form-label fw-semibold">
+                                <i class="bi bi-hash me-1 text-primary"></i> {{ form.RouterNo.label }}
+                            </label>
+                            {{ form.RouterNo }}
+                            {% if form.RouterNo.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.RouterNo.errors %}
+                                        <small><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="text-muted">9-digit routing number</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form actions -->
+                <div class="d-flex flex-wrap gap-3 mt-5 pt-4 border-top">
+                    <button type="submit" class="btn btn-primary btn-lg px-5 rounded-pill shadow-sm">
+                        <i class="bi {% if form.instance.pk %}bi-pencil-square{% else %}bi-plus-circle{% endif %} me-2"></i>
+                        {% if form.instance.pk %} Update Bank Info {% else %} Add Bank Info {% endif %}
+                    </button>
+                    <a href="{% url 'seed_growers:cg_bank_list' %}" class="btn btn-outline-secondary btn-lg px-4 rounded-pill">
+                        <i class="bi bi-x-circle me-2"></i> Cancel
+                    </a>
+                    {% if form.instance.pk %}
+                        <button type="button" class="btn btn-outline-danger btn-lg px-4 rounded-pill ms-auto" 
+                                onclick="if(confirm('Are you sure you want to delete this bank account?')){ 
+                                    document.getElementById('delete-form').submit(); 
+                                }">
+                            <i class="bi bi-trash me-2"></i> Delete
+                        </button>
+                    {% endif %}
+                </div>
             </form>
+
+            <!-- Hidden delete form (if needed) -->
+            {% if form.instance.pk %}
+                <form id="delete-form" method="post" action="{% url 'seed_growers:cg_bank_delete' form.instance.pk %}" style="display:none;">
+                    {% csrf_token %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Quick info card -->
+    <div class="mt-4 row g-3">
+        <div class="col-md-4">
+            <div class="card border-0 bg-light rounded-4 h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <i class="bi bi-shield-check fs-3 text-success"></i>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Secure Data</h6>
+                        <small class="text-muted">All information is encrypted</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 bg-light rounded-4 h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <i class="bi bi-clock-history fs-3 text-primary"></i>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Quick Update</h6>
+                        <small class="text-muted">Changes reflect immediately</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 bg-light rounded-4 h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <i class="bi bi-file-check fs-3 text-warning"></i>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Validated</h6>
+                        <small class="text-muted">All fields are validated</small>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
+<!-- Enhanced styling -->
+<style>
+    /* Card and form styling */
+    .card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 40px rgba(0,0,0,0.08) !important;
+    }
+
+    /* Form controls - modern and clean */
+    .form-control, .form-select {
+        border-radius: 0.5rem;
+        border: 1.5px solid #e2e8f0;
+        padding: 0.7rem 1rem;
+        background: #fafcff;
+        transition: all 0.25s ease;
+        font-size: 0.95rem;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.12);
+        background: #ffffff;
+    }
+    .form-control:hover, .form-select:hover {
+        border-color: #a0c4ff;
+    }
+
+    /* Labels */
+    .form-label {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #1e293b;
+        margin-bottom: 0.4rem;
+        letter-spacing: 0.2px;
+    }
+
+    /* Invalid feedback */
+    .invalid-feedback {
+        font-size: 0.82rem;
+        margin-top: 0.3rem;
+        color: #dc3545;
+    }
+    .invalid-feedback small {
+        display: block;
+        padding: 0.2rem 0;
+    }
+
+    /* Button styling */
+    .btn-primary {
+        background: linear-gradient(135deg, #0d6efd, #0a58ca);
+        border: none;
+        transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(13, 110, 253, 0.3);
+        background: linear-gradient(135deg, #0b5ed7, #084298);
+    }
+    .btn-outline-secondary:hover {
+        background: #f1f4f9;
+        border-color: #b6c0ce;
+    }
+    .btn-outline-danger:hover {
+        background: #fce9ec;
+        border-color: #dc3545;
+    }
+
+    /* Info cards */
+    .bg-light {
+        background-color: #f8fafc !important;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .card-body {
+            padding: 1.5rem !important;
+        }
+        .btn-lg {
+            font-size: 0.95rem;
+            padding: 0.6rem 1.5rem;
+        }
+        .d-flex.gap-3 {
+            gap: 0.75rem !important;
+        }
+    }
+
+    /* Custom scroll for select */
+    select.form-select option {
+        padding: 0.5rem;
+    }
+
+    /* Subtle animation for page load */
+    .card {
+        animation: fadeUp 0.5s ease;
+    }
+    @keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Branch and routing number icons */
+    .bi-hash, .bi-geo-alt {
+        font-size: 1.1rem;
+    }
+
+    /* Additional helper classes */
+    .text-muted i {
+        margin-right: 4px;
+    }
+</style>
+
+<!-- Bootstrap Icons (if not already in base) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 {% endblock %}

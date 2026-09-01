@@ -2,117 +2,623 @@
 {% load static %}
 
 {% block content %}
+
 {% include "seedbuyer/header_sbc.html" %}
-<!-- Messages -->
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+
+
+<div class="container-fluid mt-3">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <h3 class="mb-0">
+                    SBC Bills
+                </h3>
+
+
+                <div class="btn-group">
+
+                    <!-- Add Bill -->
+                    <a href="{% url 'seedbuyer:sbc_bill_create' %}"
+                       class="btn btn-primary">
+
+                        <i class="fas fa-plus"></i>
+                        Add Bill
+
+                    </a>
+
+
+                    <!-- Export CSV -->
+                    <a href="{% url 'seedbuyer:export_sbc_bill_csv' %}"
+                       class="btn btn-success">
+
+                        <i class="fas fa-file-csv"></i>
+                        Export CSV
+
+                    </a>
+
+                </div>
+
             </div>
-        {% endfor %}
-    {% endif %}
-<div class="container mt-4">
 
-    <h3 class="mb-3">Search Bills by Date</h3>
-
-    <!-- 🔍 Search Form -->
-    <form method="get" class="row g-3 align-items-end mb-4">
-
-        <div class="col-md-2">
-            <label class="form-label">Start Date</label>
-            <input type="date" name="start_date" class="form-control"
-                   value="{{ start_date|default:'' }}">
         </div>
 
-        <div class="col-md-2">
-            <label class="form-label">End Date</label>
-            <input type="date" name="end_date" class="form-control"
-                   value="{{ end_date|default:'' }}">
+
+        <div class="card-body">
+
+
+            <!-- =====================================================
+                 SEARCH / FILTER FORM
+            ====================================================== -->
+
+            <form method="GET"
+                  class="row g-2 align-items-end mb-4">
+
+
+                <!-- Search -->
+                <div class="col-md-3">
+
+                    <label class="form-label">
+                        Search
+                    </label>
+
+                    <input type="text"
+                           name="search"
+                           class="form-control"
+                           placeholder="Bill No / Seed Buyer / ID"
+                           value="{{ search|default:'' }}">
+
+                </div>
+
+
+                <!-- Start Date -->
+                <div class="col-md-2">
+
+                    <label class="form-label">
+                        Start Date
+                    </label>
+
+                    <input type="date"
+                           name="start_date"
+                           class="form-control"
+                           value="{{ start_date|default:'' }}">
+
+                </div>
+
+
+                <!-- End Date -->
+                <div class="col-md-2">
+
+                    <label class="form-label">
+                        End Date
+                    </label>
+
+                    <input type="date"
+                           name="end_date"
+                           class="form-control"
+                           value="{{ end_date|default:'' }}">
+
+                </div>
+
+
+                <!-- Page Size -->
+                <div class="col-md-2">
+
+                    <label class="form-label">
+                        Records
+                    </label>
+
+                    <select name="page_size"
+                            class="form-select"
+                            onchange="this.form.submit()">
+
+                        {% for size in page_size_options %}
+
+                            <option value="{{ size }}"
+                                {% if size == page_size %}
+                                    selected
+                                {% endif %}>
+
+                                {{ size }} / page
+
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+
+                <!-- Buttons -->
+                <div class="col-md-3">
+
+                    <!-- Filter -->
+                    <button type="submit"
+                            class="btn btn-info">
+
+                        <i class="fas fa-filter"></i>
+                        Filter
+
+                    </button>
+
+
+                    <!-- Reset -->
+                    <a href="{% url 'seedbuyer:bill_date_search' %}"
+                       class="btn btn-secondary">
+
+                        <i class="fas fa-sync"></i>
+                        Reset
+
+                    </a>
+
+
+                    <!-- Export -->
+                    <a href="{% url 'seedbuyer:export_sbc_bill_csv' %}"
+                       class="btn btn-success">
+
+                        <i class="fas fa-file-csv"></i>
+                        CSV
+
+                    </a>
+
+                </div>
+
+            </form>
+
+
+
+            <!-- =====================================================
+                 SUMMARY CARDS
+            ====================================================== -->
+
+            <div class="row mb-4">
+
+
+                <!-- TOTAL DEBIT -->
+                <div class="col-md-4">
+
+                    <div class="card border-primary shadow-sm">
+
+                        <div class="card-body">
+
+                            <h6 class="text-muted">
+                                Total Debit
+                            </h6>
+
+                            <h4 class="mb-0">
+
+                                {{ total_debt|floatformat:2 }}
+
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- TOTAL CREDIT -->
+                <div class="col-md-4">
+
+                    <div class="card border-success shadow-sm">
+
+                        <div class="card-body">
+
+                            <h6 class="text-muted">
+                                Total Credit
+                            </h6>
+
+                            <h4 class="mb-0">
+
+                                {{ total_credit|floatformat:2 }}
+
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- BALANCE DUE -->
+                <div class="col-md-4">
+
+                    <div class="card border-danger shadow-sm">
+
+                        <div class="card-body">
+
+                            <h6 class="text-muted">
+                                Balance Due
+                            </h6>
+
+                            <h4 class="mb-0 text-danger">
+
+                                {{ dues|floatformat:2 }}
+
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- =====================================================
+                 BILLS TABLE
+            ====================================================== -->
+
+            <div class="table-responsive">
+
+                <table class="table table-striped table-hover table-bordered align-middle">
+
+
+                    <!-- TABLE HEADER -->
+                    <thead class="table-dark">
+
+                        <tr>
+
+                            <th>
+                                Bill No
+                            </th>
+
+                            <th>
+                                Date
+                            </th>
+
+                            <th>
+                                Seed Buyer
+                            </th>
+
+                            <th class="text-end">
+                                Debt
+                            </th>
+
+                            <th class="text-end">
+                                Credit
+                            </th>
+
+                            <th class="text-end">
+                                Credit Cumulative
+                            </th>
+
+                            <th>
+                                Description
+                            </th>
+
+                            <th>
+                                Entry Person
+                            </th>
+
+                            <th>
+                                Actions
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+
+                    <!-- TABLE BODY -->
+                    <tbody>
+
+
+                    {% for bill in bills %}
+
+                        <tr>
+
+
+                            <!-- Bill No -->
+                            <td>
+
+                                <a href="{% url 'seedbuyer:sbc_bill_detail' bill.bill_no %}">
+
+                                    {{ bill.bill_no|slice:"-4:" }}
+
+                                </a>
+
+                            </td>
+
+
+                            <!-- Date -->
+                            <td>
+
+                                {{ bill.bill_date|date:"Y-m-d" }}
+
+                            </td>
+
+
+                            <!-- Seed Buyer -->
+                            <td>
+
+                                {{ bill.cc_ID.LName|default:"-" }}
+
+                            </td>
+
+
+                            <!-- Debt -->
+                            <td class="text-end">
+
+                                {{ bill.debt_bill|default:"0"|floatformat:2 }}
+
+                            </td>
+
+
+                            <!-- Credit -->
+                            <td class="text-end">
+
+                                {{ bill.credit_bill|default:"0"|floatformat:2 }}
+
+                            </td>
+
+
+                            <!-- Cumulative Credit -->
+                            <td class="text-end fw-semibold">
+
+                                {{ bill.credit_bill_cumilative_sum|default:"0"|floatformat:2 }}
+
+                            </td>
+
+
+                            <!-- Description -->
+                            <td>
+
+                                {{ bill.Descr|default:"-"|truncatechars:30 }}
+
+                            </td>
+
+
+                            <!-- Entry Person -->
+                            <td>
+
+                                {{ bill.entryperson|default:"-" }}
+
+                            </td>
+
+
+                            <!-- Actions -->
+                            <td class="text-nowrap">
+
+
+                                <!-- Edit -->
+                                <a href="{% url 'seedbuyer:sbc_bill_edit' bill.bill_no %}"
+                                   class="btn btn-sm btn-warning">
+
+                                    <i class="fas fa-edit"></i>
+                                    Edit
+
+                                </a>
+
+
+                                <!-- Delete -->
+                                <a href="{% url 'seedbuyer:sbc_bill_delete' bill.bill_no %}"
+                                   class="btn btn-sm btn-danger">
+
+                                    <i class="fas fa-trash"></i>
+                                    Delete
+
+                                </a>
+
+
+                            </td>
+
+
+                        </tr>
+
+
+                    {% empty %}
+
+                        <tr>
+
+                            <td colspan="9"
+                                class="text-center text-muted py-4">
+
+                                No bills found.
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+
+                    </tbody>
+
+
+
+                    <!-- =====================================================
+                         TABLE FOOTER / TOTALS
+                    ====================================================== -->
+
+                    <tfoot class="table-light fw-semibold">
+
+
+                        <!-- Total Row -->
+                        <tr>
+
+                            <td colspan="3"
+                                class="text-end">
+
+                                Total
+
+                            </td>
+
+
+                            <td class="text-end">
+
+                                {{ total_debt|floatformat:2 }}
+
+                            </td>
+
+
+                            <td class="text-end">
+
+                                {{ total_credit|floatformat:2 }}
+
+                            </td>
+
+
+                            <td class="text-end">
+
+                                {{ cumulative_credit|floatformat:2 }}
+
+                            </td>
+
+
+                            <td colspan="3"></td>
+
+                        </tr>
+
+
+                        <!-- Due Row -->
+                        <tr>
+
+                            <td colspan="5"
+                                class="text-end">
+
+                                Balance Due
+
+                            </td>
+
+
+                            <td class="text-end text-danger">
+
+                                {{ dues|floatformat:2 }}
+
+                            </td>
+
+
+                            <td colspan="3"></td>
+
+                        </tr>
+
+
+                    </tfoot>
+
+
+                </table>
+
+            </div>
+
+
+
+            <!-- =====================================================
+                 PAGINATION
+            ====================================================== -->
+
+            {% if bills.has_other_pages %}
+
+                <nav aria-label="Bill pagination">
+
+                    <ul class="pagination justify-content-center">
+
+
+                        <!-- Previous -->
+                        {% if bills.has_previous %}
+
+                            <li class="page-item">
+
+                                <a class="page-link"
+                                   href="?page={{ bills.previous_page_number }}&page_size={{ page_size }}&search={{ search|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">
+
+                                    Previous
+
+                                </a>
+
+                            </li>
+
+                        {% else %}
+
+                            <li class="page-item disabled">
+
+                                <span class="page-link">
+
+                                    Previous
+
+                                </span>
+
+                            </li>
+
+                        {% endif %}
+
+
+
+                        <!-- Page Numbers -->
+                        {% for num in bills.paginator.page_range %}
+
+                            <li class="page-item
+                                {% if bills.number == num %}
+                                    active
+                                {% endif %}">
+
+                                <a class="page-link"
+                                   href="?page={{ num }}&page_size={{ page_size }}&search={{ search|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">
+
+                                    {{ num }}
+
+                                </a>
+
+                            </li>
+
+                        {% endfor %}
+
+
+
+                        <!-- Next -->
+                        {% if bills.has_next %}
+
+                            <li class="page-item">
+
+                                <a class="page-link"
+                                   href="?page={{ bills.next_page_number }}&page_size={{ page_size }}&search={{ search|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">
+
+                                    Next
+
+                                </a>
+
+                            </li>
+
+                        {% else %}
+
+                            <li class="page-item disabled">
+
+                                <span class="page-link">
+
+                                    Next
+
+                                </span>
+
+                            </li>
+
+                        {% endif %}
+
+
+                    </ul>
+
+                </nav>
+
+            {% endif %}
+
+
         </div>
 
-        <div class="col-md-4">
-            <label class="form-label">Search (Bill No / CG Name / ID)</label>
-            <input type="text" name="search" class="form-control"
-                   placeholder="Bill No / CG Name / ID"
-                   value="{{ search|default:'' }}">
-        </div>
-
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-primary w-100">
-                Search
-            </button>
-        </div>
-        <!-- Reset -->
-        <div class="col-auto">
-            <a href="?" class="btn btn-outline-secondary">Reset</a>
-        </div>
-
-    </form>
-
-    <!-- 📋 Bills Table -->
-    <div class="table-responsive">
-        <table class="table table-striped table-bordered align-middle">
-
-            <thead class="table-dark text-center">
-                <tr>
-                    <th>Bill No</th>
-                    <th>Date</th>
-                    <th>Seed Buyer</th>
-                    <th class="text-end">Debt</th>
-                    <th class="text-end">Credit</th>
-                    <th>Description</th>
-                    <th>Entry Person</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-
-            <tbody>
-            {% for bill in bills %}
-                <tr>
-                    <td class="text-center">{{ bill.bill_no|slice:"-4:" }}</td>
-                    <td class="text-center">{{ bill.bill_date }}</td>
-                    <td>{{ bill.cc_ID.LName }}</td>
-                    <td class="text-end">{{ bill.debt_bill|default:"0" }}</td>
-                    <td class="text-end">{{ bill.credit_bill|default:"0" }}</td>
-                    <td>{{ bill.Descr|default:"-" }}</td>
-                    <td>{{ bill.entryperson|default:"-" }}</td>
-                    <td>
-                        <a href="{% url 'seedbuyer:sbc_bill_edit' bill.bill_no %}"
-                           class="btn btn-sm btn-primary">Edit</a>
-                        <a href="{% url 'seedbuyer:sbc_bill_delete' bill.bill_no%}" 
-                           class="btn btn-sm btn-danger"> Delete</a>
-                    </td>
-
-
-                </tr>
-            {% empty %}
-                <tr>
-                    <td colspan="7" class="text-center text-muted">
-                        No bills found
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-
-            <!-- 📊 Totals -->
-            <tfoot class="table-light fw-semibold">
-                <tr>
-                    <td colspan="3" class="text-end">Totals</td>
-                    <td class="text-end">{{ totals.total_debt|default:"0"|floatformat:2 }}</td>
-                    <td class="text-end">{{ totals.total_credit|default:"0"|floatformat:2 }}</td>
-                    <td colspan="2"></td>
-                </tr>
-                <tr>
-                    <td colspan="3" class="text-end">Due</td>
-                    <td colspan="2" class="text-end text-danger">
-                        {{ dues|default:"0"|floatformat:2 }}
-                    </td>
-                </tr>
-            </tfoot>
-
-        </table>
     </div>
 
 </div>
+
+
 {% endblock %}

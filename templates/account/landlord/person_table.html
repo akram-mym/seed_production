@@ -1,63 +1,88 @@
-<table class="table table-bordered table-hover">
-    <thead class="table-light">
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
         <tr>
-            <th>LLord ID</th>
+            <th>Worker ID</th>
             <th>Name</th>
             <th>Mobile</th>
             <th>Category</th>
-            <th>Status</th>
             <th>Company</th>
-            <th>Actions</th>
+            <th>Action</th>
         </tr>
     </thead>
     <tbody>
-        {% for l in page_obj %}
+    {% for l in page_obj %}
         <tr>
-            <td>{{ l.LLordID|slice:"8:" }}</td>
-            <td>{{ l.LName }}</td>
-            <td>{{ l.LMobile }}</td>
-            <td>{{ l.category|default:"-" }}</td>
-            <td>{{ l.status }}</td>
-            <td>{{l.com_id.cname|safe}}</td>
             <td>
-                <a href="{% url 'account:person_edit' l.LLordID %}" class="btn btn-sm btn-primary">
+                {{ l.LLordID|slice:"-4:" }}
+            </td>
+            <td>
+                {{ l.FName }} {{ l.LName }}
+            </td>
+            <td>
+                {{ l.LMobile }}
+            </td>
+            <td>
+                {{ l.catagory.catagory_id }}
+                -
+                {{ l.catagory.catagory }}
+            </td>
+            <td>
+                {{ l.com_id.cname|safe }}
+            </td>
+            <td>
+                <a href="{% url 'account:person_edit' l.LLordID %}"
+                   class="btn btn-sm btn-primary">
                     ✏️ Edit
                 </a>
             </td>
         </tr>
-        {% empty %}
+    {% empty %}
         <tr>
-            <td colspan="5" class="text-center text-muted">
-                No landlords found
+            <td colspan="6"
+                class="text-center text-muted">
+                No workers found
             </td>
         </tr>
-        {% endfor %}
+    {% endfor %}
     </tbody>
 </table>
 
-<!-- 📄 Pagination -->
+<!-- Pagination -->
 <nav>
-    <ul class="pagination">
-        {% if page_obj.has_previous %}
-        <li class="page-item">
-            <a href="#" class="page-link page-btn"
-               data-page="{{ page_obj.previous_page_number }}">Previous</a>
-        </li>
-        {% endif %}
+<ul class="pagination justify-content-center">
+{% if page_obj.has_previous %}
+<li class="page-item">
+    <a class="page-link ajax-page"
+       href="?page={{ page_obj.previous_page_number }}&q={{ query }}&catagory={{ selected_category }}">
+        Previous
+    </a>
+</li>
+{% endif %}
+{% for num in page_obj.paginator.page_range %}
+{% if page_obj.number == num %}
+<li class="page-item active">
+<span class="page-link">
+{{ num }}
+</span>
+</li>
+{% else %}
+<li class="page-item">
+<a class="page-link ajax-page"
+   href="?page={{ num }}&q={{ query }}&catagory={{ selected_category }}">
+{{ num }}
+</a>
+</li>
+{% endif %}
+{% endfor %}
 
-        {% for num in page_obj.paginator.page_range %}
-        <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-            <a href="#" class="page-link page-btn" data-page="{{ num }}">
-                {{ num }}
-            </a>
-        </li>
-        {% endfor %}
 
-        {% if page_obj.has_next %}
-        <li class="page-item">
-            <a href="#" class="page-link page-btn"
-               data-page="{{ page_obj.next_page_number }}">Next</a>
-        </li>
-        {% endif %}
-    </ul>
+{% if page_obj.has_next %}
+<li class="page-item">
+<a class="page-link ajax-page"
+   href="?page={{ page_obj.next_page_number }}&q={{ query }}&catagory={{ selected_category }}">
+Next
+</a>
+</li>
+{% endif %}
+</ul>
 </nav>

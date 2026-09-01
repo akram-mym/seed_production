@@ -1,0 +1,267 @@
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block content %}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-header" style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%); color: white; padding: 20px 25px;">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-exclamation-triangle-fill me-3" style="font-size: 2rem;"></i>
+                        <div>
+                            <h3 class="mb-0 fw-bold">
+                                পারমিশন রিমুভ কনফার্মেশন
+                            </h3>
+                            <p class="mb-0 mt-1 opacity-75 small">
+                                <i class="bi bi-shield-slash me-1"></i>
+                                Remove permission from group
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-body p-4">
+                    <!-- Warning Message -->
+                    <div class="alert alert-warning border-0 shadow-sm" style="border-radius: 12px; background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);">
+                        <div class="d-flex align-items-start">
+                            <i class="bi bi-shield-exclamation me-3" style="font-size: 1.8rem; color: #856404;"></i>
+                            <div>
+                                <h5 class="alert-heading fw-bold">আপনি কি নিশ্চিত?</h5>
+                                <p class="mb-0">
+                                    আপনি <strong class="text-danger">"{{ permission.name }}"</strong> পারমিশনটি 
+                                    <strong class="text-danger">"{{ group.name }}"</strong> গ্রুপ থেকে রিমুভ করতে চান?
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Permission Details -->
+                    <div class="card mb-4 border-0 shadow-sm">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0 fw-bold">
+                                <i class="bi bi-info-circle me-2"></i>
+                                পারমিশনের তথ্য
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-2">
+                                    <span class="text-muted small">পারমিশন নাম:</span>
+                                    <br>
+                                    <span class="fw-bold">
+                                        <i class="bi bi-tag text-primary me-1"></i>
+                                        {{ permission.name }}
+                                    </span>
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <span class="text-muted small">কোডনেম:</span>
+                                    <br>
+                                    <code class="bg-light p-2 rounded" style="font-size: 0.9rem;">
+                                        <i class="bi bi-code-square me-1 text-muted"></i>
+                                        {{ permission.codename }}
+                                    </code>
+                                </div>
+                            </div>
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <span class="text-muted small">গ্রুপ:</span>
+                                    <br>
+                                    <span class="badge bg-primary p-2 px-3">
+                                        <i class="bi bi-people me-1"></i>
+                                        {{ group.name }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="d-flex justify-content-center gap-3">
+                            <button type="submit" class="btn btn-danger px-5 py-2 rounded-pill" 
+                                    style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); border: none;">
+                                <i class="bi bi-trash3-fill me-2"></i>
+                                হ্যাঁ, রিমুভ করুন
+                            </button>
+                            <a href="{% url 'permissions:group_permissions_list' group.id %}" 
+                               class="btn btn-outline-secondary px-5 py-2 rounded-pill">
+                                <i class="bi bi-x-circle me-2"></i>
+                                না, বাতিল করুন
+                            </a>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Footer -->
+                <div class="card-footer bg-light border-top-0 py-3 px-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap">
+                        <span class="text-muted small">
+                            <i class="bi bi-shield-check me-1"></i>
+                            এই কাজটি অপরিবর্তনীয়
+                        </span>
+                        <span class="text-muted small">
+                            <i class="bi bi-clock me-1"></i>
+                            দয়া করে সাবধানে সিদ্ধান্ত নিন
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Card styling */
+    .card {
+        border-radius: 16px;
+        overflow: hidden;
+        border: none;
+        transition: all 0.3s ease;
+    }
+    
+    .card:hover {
+        box-shadow: 0 8px 30px rgba(0,0,0,0.12) !important;
+    }
+    
+    .card-header {
+        border-bottom: none;
+    }
+    
+    /* Alert styling */
+    .alert {
+        border-radius: 12px;
+        border: none;
+        transition: all 0.3s ease;
+    }
+    
+    .alert:hover {
+        transform: scale(1.01);
+    }
+    
+    /* Button styling */
+    .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: #6c757d;
+        color: white;
+    }
+    
+    /* Badge styling */
+    .badge {
+        transition: all 0.2s ease;
+        border-radius: 8px;
+    }
+    
+    .badge:hover {
+        transform: scale(1.05);
+    }
+    
+    /* Code styling */
+    code {
+        background-color: #f8f9fa;
+        padding: 4px 10px;
+        border-radius: 6px;
+        color: #dc3545;
+        font-size: 0.9rem;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .card-header .d-flex {
+            flex-direction: column;
+            text-align: center;
+        }
+        
+        .card-header .bi-exclamation-triangle-fill {
+            margin-right: 0 !important;
+            margin-bottom: 10px;
+        }
+        
+        .d-flex.gap-3 {
+            flex-direction: column;
+            gap: 10px !important;
+        }
+        
+        .d-flex.gap-3 .btn {
+            width: 100%;
+        }
+        
+        .card-header h3 {
+            font-size: 1.25rem;
+        }
+        
+        .col-md-6 {
+            margin-bottom: 10px;
+        }
+    }
+    
+    @media (max-width: 576px) {
+        .alert .d-flex {
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        
+        .alert .bi-shield-exclamation {
+            margin-right: 0 !important;
+            margin-bottom: 10px;
+        }
+        
+        .card-footer .d-flex {
+            flex-direction: column;
+            text-align: center;
+            gap: 5px;
+        }
+    }
+    
+    /* Animation for card */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .card {
+        animation: fadeInUp 0.5s ease-out;
+    }
+</style>
+
+<!-- Additional script for enhanced functionality -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add keyboard shortcut for cancel (Escape key)
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                window.location.href = "{% url 'permissions:group_permissions_list' group.id %}";
+            }
+        });
+        
+        // Focus on cancel button for easy keyboard navigation
+        const cancelBtn = document.querySelector('a.btn-outline-secondary');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-2px)';
+            });
+            cancelBtn.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+            });
+        }
+    });
+</script>
+
+{% endblock %}

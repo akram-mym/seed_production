@@ -1,220 +1,495 @@
-{% comment %} {% extends "common_code/account_base.html" %} {% endcomment %}
-{% include "account/common.html" %}
+{% extends "common_code/account_base.html" %}
 {% load static %}
 
+
 {% block content %}
-<div class="container mt-4">
-    <!-- Messages/Alerts -->
+
+<div class="container-fluid mt-4">
+
+
+    <!-- ================================================= -->
+    <!-- Messages -->
+    <!-- ================================================= -->
+
     {% if messages %}
+
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+
+            <div
+                class="alert alert-{{ message.tags }} alert-dismissible fade show"
+                role="alert"
+            >
+
                 {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"
+                ></button>
+
             </div>
+
         {% endfor %}
+
     {% endif %}
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">Employee Permit Countdown</h5>
+
+
+    <div class="row g-4">
+
+
+        <!-- ================================================= -->
+        <!-- Permission Form -->
+        <!-- ================================================= -->
+
+        <div class="col-lg-5">
+
+            <div class="card shadow-sm">
+
+                <div class="card-header">
+
+                    <h5 class="mb-0">
+
+                        <i class="bi bi-clock-history"></i>
+
+                        Employee Permission
+
+                    </h5>
+
+                </div>
+
+
+                <div class="card-body">
+
+
+                    <form
+                        method="post"
+                        autocomplete="off"
+                    >
+
+                        {% csrf_token %}
+
+
+                        <!-- ================================= -->
+                        <!-- Employee -->
+                        <!-- ================================= -->
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+
+                                Employee
+
+                            </label>
+
+
+                            <select
+                                name="employee"
+                                class="form-select"
+                                required
+                            >
+
+                                <option value="">
+
+                                    -- Select Employee --
+
+                                </option>
+
+
+                                {% for employee in employees %}
+
+                                    <option
+                                        value="{{ employee.pk }}"
+                                    >
+
+                                        {% if employee.login_emp %}
+
+                                            {{ employee.login_emp }}
+
+                                        {% else %}
+
+                                            {{ employee.user.username }}
+
+                                        {% endif %}
+
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                        </div>
+
+
+
+                        <!-- ================================= -->
+                        <!-- Business Year -->
+                        <!-- ================================= -->
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+
+                                Business Year
+
+                            </label>
+
+
+                            <select
+                                name="b_year"
+                                class="form-select"
+                                required
+                            >
+
+                                <option value="">
+
+                                    -- Select Business Year --
+
+                                </option>
+
+
+                                {% for year in b_years %}
+
+                                    <option
+                                        value="{{ year.pk }}"
+                                    >
+
+                                        {{ year.byear }}
+
+                                        {% if year.current_status == 'ON' %}
+
+                                            (Current)
+
+                                        {% endif %}
+
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                        </div>
+
+
+
+                        <!-- ================================= -->
+                        <!-- Start / End -->
+                        <!-- ================================= -->
+
+                        <div class="row">
+
+
+                            <div class="col-md-6 mb-3">
+
+                                <label class="form-label">
+
+                                    Start Time
+
+                                </label>
+
+
+                                <input
+                                    type="datetime-local"
+                                    name="start_time"
+                                    class="form-control"
+                                    value="{{ start_value|date:'Y-m-d\TH:i' }}"
+                                    required
+                                >
+
+                            </div>
+
+
+
+                            <div class="col-md-6 mb-3">
+
+                                <label class="form-label">
+
+                                    End Time
+
+                                </label>
+
+
+                                <input
+                                    type="datetime-local"
+                                    name="end_time"
+                                    class="form-control"
+                                    value="{{ end_value|date:'Y-m-d\TH:i' }}"
+                                    required
+                                >
+
+                            </div>
+
+
+                        </div>
+
+
+
+                        <!-- ================================= -->
+                        <!-- Submit -->
+                        <!-- ================================= -->
+
+                        <div class="d-grid">
+
+                            <button
+                                type="submit"
+                                class="btn btn-primary"
+                            >
+
+                                <i class="bi bi-save"></i>
+
+                                Save Permission
+
+                            </button>
+
+                        </div>
+
+
+                    </form>
+
+
+                </div>
+
+            </div>
+
         </div>
 
-        <div class="card-body">
-            <!-- Current User Info -->
-            <p class="mb-3"><strong>User:</strong> {{ user.username }}</p>
 
-            <!-- Countdown Display -->
-            <div class="alert alert-info text-center fs-5 fw-bold" id="countdown">
-                Waiting...
-            </div>
 
-            <!-- Permit Form -->
-            <form method="post">
-                {% csrf_token %}
+        <!-- ================================================= -->
+        <!-- Permission List -->
+        <!-- ================================================= -->
 
-                <div class="row g-3">
-                    <!-- Employee Dropdown -->
-                    <div class="col-md-6">
-                        <label class="form-label">Employee</label>
-                        <select name="employee" class="form-select" required>
-                            <option value="">Select Employee</option>
-                            {% for emp in employees %}
-                                <option value="{{ emp.id }}"
-                                    {% if current_permit and current_permit.employee_id.id == emp.id %}selected{% endif %}>
-                                    {{ emp.login_emp.em_Name }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
+        <div class="col-lg-7">
 
-                    <!-- B Year Dropdown -->
-                    <div class="col-md-6">
-                        <label class="form-label">B Year</label>
-                        <select name="b_year" class="form-select" required>
-                            <option value="">Select B Year</option>
-                            {% for year in b_years %}
-                                <option value="{{ year.byear }}"
-                                    {% if current_permit and current_permit.byear.id == year.byear %}selected{% endif %}>
-                                    {{ year.byear }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
+            <div class="card shadow-sm">
 
-                    <!-- Start Time (readonly visible + hidden for POST) -->
-                    <div class="col-md-6">
-                        <label class="form-label">Start Time</label>
-                        <input type="datetime-local"
-                               class="form-control"
-                               name="start_time"
-                               value="{{ start_value|date:'Y-m-d\\TH:i' }}"
-                               required>
-                    </div>
 
-                    <!-- End Time -->
-                    <div class="col-md-6">
-                        <label class="form-label">End Time</label>
-                        <input type="datetime-local"
-                               name="end_time"
-                               id="end_time"
-                               class="form-control"
-                               value="{{ end_value|date:'Y-m-d\\TH:i' }}"
-                               required>
-                    </div>
+                <div class="card-header">
+
+                    <h5 class="mb-0">
+
+                        <i class="bi bi-list-check"></i>
+
+                        Employee Permissions
+
+                    </h5>
+
                 </div>
 
-                <div class="mt-4 text-end">
-                    <button type="submit" class="btn btn-success">Save Permit</button>
-                </div>
-            </form>
 
-            <!-- Current Permit Table -->
-            {% if timeDuration %}
-            <div class="mt-5">
-                <h6>Recent Permits</h6>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Employee</th>
-                                <th>B Year</th>
-                                <th>Start Time</th>
-                                <th>End Time</th>
-                                <th class="text-center">Remaining Time</th>                                
-                                <th>Duration</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for permit in timeDuration %}
-                            <tr data-start="{{ permit.start_time|date:'Y-m-d H:i:s' }}"
-                                data-end="{{ permit.end_time|date:'Y-m-d H:i:s' }}">
-                                <td>{{ permit.employee_id.login_emp.em_Name }}</td>
-                                <td>{{ permit.byear.byear }}</td>
-                                <td>{{ permit.start_time|date:"Y-m-d H:i" }}</td>
-                                <td>{{ permit.end_time|date:"Y-m-d H:i" }}</td>
-                                <td class="duration-cell">
-                                    {% if permit.end_time < now %}
-                                        <span class="text-danger">Expired</span>
-                                    {% elif permit.start_time > now %}
-                                        <span class="text-warning">Not Started</span>
-                                    {% else %}
-                                        <span class="text-success">{{ permit.time_duration }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ permit.time_duration|default:"00:00:00" }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+
+                <div class="card-body p-0">
+
+
+                    <div class="table-responsive">
+
+
+                        <table
+                            class="table table-hover table-bordered mb-0"
+                        >
+
+
+                            <thead class="table-light">
+
+                                <tr>
+
+                                    <th>#</th>
+
+                                    <th>
+                                        Employee
+                                    </th>
+
+                                    <th>
+                                        Business Year
+                                    </th>
+
+                                    <th>
+                                        Start
+                                    </th>
+
+                                    <th>
+                                        End
+                                    </th>
+
+                                    <th>
+                                        Duration
+                                    </th>
+
+                                    <th>
+                                        Status
+                                    </th>
+
+                                </tr>
+
+                            </thead>
+
+
+
+                            <tbody>
+
+
+                                {% for permission in timeDuration %}
+
+                                    <tr>
+
+
+                                        <!-- # -->
+
+                                        <td>
+
+                                            {{ forloop.counter }}
+
+                                        </td>
+
+
+
+                                        <!-- Employee -->
+
+                                        <td>
+
+                                            {% if permission.employee_id.login_emp %}
+
+                                                {{ permission.employee_id.login_emp }}
+
+                                            {% else %}
+
+                                                {{ permission.employee_id.user.username }}
+
+                                            {% endif %}
+
+                                        </td>
+
+
+
+                                        <!-- Business Year -->
+
+                                        <td>
+
+                                            {{ permission.byear }}
+
+                                        </td>
+
+
+
+                                        <!-- Start -->
+
+                                        <td>
+
+                                            {{ permission.start_time|date:"d-m-Y h:i A" }}
+
+                                        </td>
+
+
+
+                                        <!-- End -->
+
+                                        <td>
+
+                                            {{ permission.end_time|date:"d-m-Y h:i A" }}
+
+                                        </td>
+
+
+
+                                        <!-- Duration -->
+
+                                        <td>
+
+                                            {{ permission.time_duration }}
+
+                                        </td>
+
+
+
+                                        <!-- Status -->
+
+                                        <td>
+
+
+                                            {% if permission.start_time <= now and permission.end_time > now %}
+
+                                                <span
+                                                    class="badge bg-success"
+                                                >
+
+                                                    Active
+
+                                                </span>
+
+
+                                            {% elif permission.start_time > now %}
+
+                                                <span
+                                                    class="badge bg-warning text-dark"
+                                                >
+
+                                                    Upcoming
+
+                                                </span>
+
+
+                                            {% else %}
+
+                                                <span
+                                                    class="badge bg-secondary"
+                                                >
+
+                                                    Expired
+
+                                                </span>
+
+                                            {% endif %}
+
+
+                                        </td>
+
+
+                                    </tr>
+
+
+                                {% empty %}
+
+                                    <tr>
+
+                                        <td
+                                            colspan="7"
+                                            class="text-center py-5"
+                                        >
+
+                                            <span class="text-muted">
+
+                                                No permission found.
+
+                                            </span>
+
+                                        </td>
+
+                                    </tr>
+
+                                {% endfor %}
+
+
+                            </tbody>
+
+
+                        </table>
+
+
+                    </div>
+
                 </div>
+
+
             </div>
-            {% else %}
-            <div class="mt-5 alert alert-info">
-                No permits found. Create your first permit above.
-            </div>
-            {% endif %}
+
         </div>
+
+
     </div>
+
 </div>
 
-<!-- Countdown Script -->
-<script>
-function updateCountdownAndTable() {
-    const countdownDisplay = document.getElementById("countdown");
-    const rows = document.querySelectorAll("tr[data-start][data-end]");
-    const now = new Date();
 
-    // Get form inputs
-    const startTimeInput = document.querySelector('input[name="start_time"]');
-    const endTimeInput = document.getElementById("end_time");
-    
-    if (startTimeInput && endTimeInput && startTimeInput.value && endTimeInput.value) {
-        // Countdown for top alert
-        const startTop = new Date(startTimeInput.value);
-        const endTop = new Date(endTimeInput.value);
-        
-        if (now < startTop) {
-            countdownDisplay.innerText = "⏳ Permit has not started yet.";
-            countdownDisplay.className = "alert alert-warning text-center fs-5 fw-bold";
-        } else if (now > endTop) {
-            countdownDisplay.innerText = "❌ Expired";
-            countdownDisplay.className = "alert alert-danger text-center fs-5 fw-bold";
-        } else {
-            const diff = endTop - now;
-            const h = Math.floor(diff / (1000 * 60 * 60));
-            const m = Math.floor((diff / (1000 * 60)) % 60);
-            const s = Math.floor((diff / 1000) % 60);
-            countdownDisplay.innerText = `⏱️ Time Remaining: ${h}h ${m}m ${s}s`;
-            countdownDisplay.className = "alert alert-success text-center fs-5 fw-bold";
-        }
-    }
-
-    // Table row update
-    rows.forEach(row => {
-        const start = new Date(row.dataset.start);
-        const end = new Date(row.dataset.end);
-        const cell = row.querySelector(".duration-cell");
-
-        if (now < start) {
-            cell.innerHTML = '<span class="text-warning">⏳ Not started</span>';
-            row.classList.remove("table-danger");
-            row.classList.add("table-warning");
-        } else if (now > end) {
-            cell.innerHTML = '<span class="text-danger">❌ Expired</span>';
-            row.classList.add("table-danger");
-            row.classList.remove("table-warning");
-        } else {
-            const diff = end - now;
-            const h = Math.floor(diff / (1000 * 60 * 60));
-            const m = Math.floor((diff / (1000 * 60)) % 60);
-            const s = Math.floor((diff / 1000) % 60);
-            cell.innerHTML = `<span class="text-success">⏱️ ${h}h ${m}m ${s}s remaining</span>`;
-            row.classList.remove("table-danger", "table-warning");
-        }
-    });
-}
-
-// Run immediately when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    updateCountdownAndTable();
-    // Update every second
-    setInterval(updateCountdownAndTable, 1000);
-});
-</script>
-
-<!-- Auto-refresh countdown styles -->
-<style>
-    .table-warning {
-        background-color: #fff3cd !important;
-    }
-    .table-danger {
-        background-color: #f8d7da !important;
-    }
-    .duration-cell {
-        font-weight: 500;
-    }
-    .alert {
-        transition: all 0.3s ease;
-    }
-</style>
 {% endblock %}

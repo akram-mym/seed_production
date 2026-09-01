@@ -1,5 +1,4 @@
 from pyexpat.errors import messages
-from turtle import update
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth.decorators import login_required
 
@@ -15,7 +14,7 @@ def shareholder_list(request):
     user_com_id = user_profile.com_id
     
     # Fetch shareholders for the logged-in user's company
-    shareholders = Landlord.objects.filter(category_id=5, com_id=user_com_id)
+    shareholders = Landlord.objects.filter(catagory_id=5, com_id=user_com_id)
 
     
     context = {

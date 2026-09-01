@@ -12,7 +12,7 @@ class SBCBill(models.Model):
     bill_date = models.DateField(default=timezone.now)  # ✅ auto
     cc_ID = models.ForeignKey(
         Landlord,
-        limit_choices_to={'category_id':4},
+        limit_choices_to={'catagory_id':3},
         on_delete=models.CASCADE
     )
     debt_bill = models.DecimalField(max_digits=18, decimal_places=2,default=0)
@@ -87,7 +87,7 @@ class SBCSeedRateBill(models.Model):
     )
     cc_ID = models.ForeignKey(
         Landlord,
-        limit_choices_to={'category_id': 4},
+        limit_choices_to={'catagory_id': 3},
         on_delete=models.CASCADE
     )
     seed_type = models.CharField(

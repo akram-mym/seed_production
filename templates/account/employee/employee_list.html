@@ -1,6 +1,7 @@
 {% extends "common_code/account_base.html" %}
 {% load static %}
 {% block content %}
+{%  include 'account/block/block_byear_header.html'  %}
 <div class="container mt-4">
     <h2>Employee List</h2>
 
@@ -44,13 +45,16 @@
                 <td>{{ emp.em_Dept }}</td>
                 <td>{{ emp.em_Desin }}</td>
                 <td>{{ emp.com_id.cname|default:"-" }}</td>
-                {% if emp.em_photo %}
-                <td><img src="{{ emp.em_photo.url }}" alt="Employee Photo" width="50" height="50" class="rounded-circle"></td>
-                {% else %}  
-                <td><img src="{% static 'profiles/123.jpg' %}" alt="Default Photo" width="50" height="50" class="rounded-circle"></td>
-                {% endif %}
                 <td>
-                    <a href="{% url 'account:add_employee_form' emp.pk %}" class="btn btn-sm btn-warning">Edit</a>
+                    {% if emp.em_photo %}
+                    <img src="{{ emp.em_photo.url }}" alt="Employee Photo" width="50" height="50" class="rounded-circle">
+                    {% else %}
+                    <img src="{% static 'profiles/123.jpg' %}" alt="Default Photo" width="50" height="50" class="rounded-circle">
+                    {% endif %}
+                </td>
+                <td>
+                    <!-- FIXED: Use employee_edit instead of add_employee_form -->
+                    <a href="{% url 'account:employee_edit' emp.pk %}" class="btn btn-sm btn-warning">Edit</a>
                     <form action="{% url 'account:employee_delete' emp.pk %}" method="post" style="display:inline;">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-danger"
@@ -62,30 +66,19 @@
             </tr>
             {% empty %}
             <tr>
-                <td colspan="7" class="text-center">No employees found.</td>
+                <td colspan="9" class="text-center">No employees found.</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-
-    <!-- Optional: Employee Dropdown Filter -->
-    <div class="mt-4">
-        <label for="employeeFilter" class="form-label">Filter by Employee:</label>
-        <select id="employeeFilter" class="form-select">
-            <option value="">-- Select Employee --</option>
-            {% for emp in employees %}
-                <option value="{{ emp.pk }}">{{ emp.em_Name }} ({{ emp.em_Id }})</option>
-            {% endfor %}
-        </select>
-    </div>
 </div>
 
-<!-- Optional JS for redirect on filter -->
 <script>
-document.getElementById('employeeFilter').addEventListener('change', function() {
+document.getElementById('employeeFilter')?.addEventListener('change', function() {
     var pk = this.value;
     if(pk){
-        window.location.href = "{% url 'account:add_employee_form' 'TEMP' %}".replace('TEMP', pk);
+        // FIXED: Use employee_edit instead of add_employee_form
+        window.location.href = "{% url 'account:employee_edit' 'TEMP' %}".replace('TEMP', pk);
     }
 });
 </script>

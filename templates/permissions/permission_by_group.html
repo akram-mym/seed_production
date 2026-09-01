@@ -1,0 +1,658 @@
+<!-- permissions/templates/permissions/permission_by_group.html -->
+
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block title %}Group-wise Permission Matrix{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                    <h4>
+                        <i class="fas fa-layer-group"></i> Group-wise Permission Matrix
+                        <small class="text-muted">(প্রতিটি গ্রুপের পারমিশন)</small>
+                    </h4>
+                    <div>
+                        <a href="{% url 'permissions:dashboard' %}" class="btn btn-dark btn-sm me-2">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                        <button onclick="window.print()" class="btn btn-dark btn-sm me-2">
+                            <i class="fas fa-print"></i> Print
+                        </button>
+                        <button id="exportCSV" class="btn btn-dark btn-sm">
+                            <i class="fas fa-file-csv"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Filter Section -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                <input type="text" id="groupSearch" class="form-control" 
+                                       placeholder="Search by group name...">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="permissionLevelFilter" class="form-select">
+                                <option value="">All Permission Levels</option>
+                                <option value="full">Full Access (All 4 Actions)</option>
+                                <option value="partial">Partial Access (1-3 Actions)</option>
+                                <option value="view_only">View Only</option>
+                                <option value="no_permission">No Permission</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="urlCountFilter" class="form-select">
+                                <option value="">All URL Count</option>
+                                <option value="high">High (10+ URLs)</option>
+                                <option value="medium">Medium (5-9 URLs)</option>
+                                <option value="low">Low (1-4 URLs)</option>
+                                <option value="zero">Zero URLs</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button id="resetFilters" class="btn btn-secondary w-100">
+                                <i class="fas fa-undo"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Summary Cards -->
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <div class="card bg-warning text-dark summary-card">
+                                <div class="card-body text-center py-2">
+                                    <h5>{{ total_groups }}</h5>
+                                    <small>Total Groups</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-success text-white summary-card">
+                                <div class="card-body text-center py-2">
+                                    <h5>{{ groups_with_permissions }}</h5>
+                                    <small>Groups with Permissions</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-danger text-white summary-card">
+                                <div class="card-body text-center py-2">
+                                    <h5>{{ groups_without_permissions }}</h5>
+                                    <small>Groups without Permissions</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-info text-white summary-card">
+                                <div class="card-body text-center py-2">
+                                    <h5>{{ total_urls }}</h5>
+                                    <small>Total URLs</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Group Permission Table -->
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover" id="groupPermissionTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th rowspan="2" style="vertical-align: middle;">#</th>
+                                    <th rowspan="2" style="vertical-align: middle;">Group Name</th>
+                                    <th rowspan="2" style="vertical-align: middle;">Users Count</th>
+                                    <th rowspan="2" style="vertical-align: middle;">Total<br>Permissions</th>
+                                    <th rowspan="2" style="vertical-align: middle;">Coverage<br>Percentage</th>
+                                    <th colspan="4" class="text-center">Actions</th>
+                                    <th rowspan="2" style="vertical-align: middle;">Access Level</th>
+                                </tr>
+                                <tr>
+                                    <th class="text-center">👁️ View</th>
+                                    <th class="text-center">✏️ Edit</th>
+                                    <th class="text-center">🗑️ Delete</th>
+                                    <th class="text-center">➕ Create</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for group_data in groups_data %}
+                                <tr class="group-row" 
+                                    data-group-name="{{ group_data.name|lower }}"
+                                    data-permission-level="{{ group_data.access_level }}"
+                                    data-url-count="{{ group_data.total_permissions }}">
+                                    <td>{{ forloop.counter }}</td>
+                                    <td>
+                                        <strong>{{ group_data.name }}</strong>
+                                        {% if group_data.is_default %}
+                                        <span class="badge bg-primary">Default</span>
+                                        {% endif %}
+                                        {% if group_data.is_system %}
+                                        <span class="badge bg-danger">System</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-info text-dark">
+                                            {{ group_data.user_count }}
+                                        </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-{% if group_data.total_permissions > 0 %}success{% else %}secondary{% endif %}">
+                                            {{ group_data.total_permissions }}
+                                        </span>
+                                        <br>
+                                        <small class="text-muted">
+                                            ({{ group_data.view_count }}V, {{ group_data.edit_count }}E, 
+                                             {{ group_data.delete_count }}D, {{ group_data.create_count }}C)
+                                        </small>
+                                    </td>
+                                    <td class="text-center">
+                                        {% with coverage=group_data.coverage_percentage|floatformat:0 %}
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar bg-{% if coverage >= 75 %}success{% elif coverage >= 50 %}warning{% elif coverage >= 25 %}info{% else %}danger{% endif %}" 
+                                                 role="progressbar" 
+                                                 style="width: {{ coverage }}%;" 
+                                                 aria-valuenow="{{ coverage }}" 
+                                                 aria-valuemin="0" 
+                                                 aria-valuemax="100">
+                                                {{ coverage }}%
+                                            </div>
+                                        </div>
+                                        {% endwith %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group_data.view_count > 0 %}
+                                        <span class="badge bg-success" title="{{ group_data.view_urls|join:', ' }}">
+                                            {{ group_data.view_count }} URLs
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">None</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group_data.edit_count > 0 %}
+                                        <span class="badge bg-success" title="{{ group_data.edit_urls|join:', ' }}">
+                                            {{ group_data.edit_count }} URLs
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">None</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group_data.delete_count > 0 %}
+                                        <span class="badge bg-success" title="{{ group_data.delete_urls|join:', ' }}">
+                                            {{ group_data.delete_count }} URLs
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">None</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group_data.create_count > 0 %}
+                                        <span class="badge bg-success" title="{{ group_data.create_urls|join:', ' }}">
+                                            {{ group_data.create_count }} URLs
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">None</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group_data.access_level == 'full' %}
+                                        <span class="badge bg-success">🔓 Full Access</span>
+                                        {% elif group_data.access_level == 'partial' %}
+                                        <span class="badge bg-warning text-dark">🔑 Partial Access</span>
+                                        {% elif group_data.access_level == 'view_only' %}
+                                        <span class="badge bg-info">👁️ View Only</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">🔒 No Access</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="11" class="text-center text-muted py-4">
+                                        <i class="fas fa-info-circle"></i> No groups found.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Detailed Group-wise URL Permissions -->
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header bg-light">
+                                    <h6>
+                                        <i class="fas fa-list-ul"></i> Group-wise URL Permission Details
+                                        <button class="btn btn-sm btn-outline-primary float-end" 
+                                                data-bs-toggle="collapse" 
+                                                data-bs-target="#detailedView">
+                                            <i class="fas fa-chevron-down"></i> Toggle Details
+                                        </button>
+                                    </h6>
+                                </div>
+                                <div id="detailedView" class="collapse">
+                                    <div class="card-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered">
+                                                <thead class="table-secondary">
+                                                    <tr>
+                                                        <th>URL</th>
+                                                        {% for group in groups %}
+                                                        <th class="text-center">{{ group.name }}</th>
+                                                        {% endfor %}
+                                                    </tr>
+                                                    <tr>
+                                                        <th></th>
+                                                        {% for group in groups %}
+                                                        <th class="text-center">
+                                                            <small>V/E/D/C</small>
+                                                        </th>
+                                                        {% endfor %}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for url in url_permissions %}
+                                                    <tr>
+                                                        <td>
+                                                            <strong>{{ url.url_name }}</strong>
+                                                            <br>
+                                                            <code>{{ url.url_path }}</code>
+                                                        </td>
+                                                        {% for group in groups %}
+                                                        <td class="text-center">
+                                                            {% with group_id=group.id %}
+                                                                {% if group_id in url.can_view %}
+                                                                <span class="badge bg-success">V</span>
+                                                                {% else %}
+                                                                <span class="badge bg-secondary">-</span>
+                                                                {% endif %}
+                                                                {% if group_id in url.can_edit %}
+                                                                <span class="badge bg-primary">E</span>
+                                                                {% else %}
+                                                                <span class="badge bg-secondary">-</span>
+                                                                {% endif %}
+                                                                {% if group_id in url.can_delete %}
+                                                                <span class="badge bg-danger">D</span>
+                                                                {% else %}
+                                                                <span class="badge bg-secondary">-</span>
+                                                                {% endif %}
+                                                                {% if group_id in url.can_create %}
+                                                                <span class="badge bg-info">C</span>
+                                                                {% else %}
+                                                                <span class="badge bg-secondary">-</span>
+                                                                {% endif %}
+                                                            {% endwith %}
+                                                        </td>
+                                                        {% endfor %}
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Legend & Stats -->
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-light">
+                                    <h6><i class="fas fa-info-circle"></i> Legend</h6>
+                                </div>
+                                <div class="card-body">
+                                    <span class="badge bg-success">V</span> = View &nbsp;
+                                    <span class="badge bg-primary">E</span> = Edit &nbsp;
+                                    <span class="badge bg-danger">D</span> = Delete &nbsp;
+                                    <span class="badge bg-info">C</span> = Create &nbsp;
+                                    <span class="badge bg-secondary">-</span> = No Permission
+                                    <hr>
+                                    <span class="badge bg-success">🔓 Full Access</span> = All 4 Actions &nbsp;
+                                    <span class="badge bg-warning text-dark">🔑 Partial</span> = 1-3 Actions &nbsp;
+                                    <span class="badge bg-info">👁️ View Only</span> = Only View &nbsp;
+                                    <span class="badge bg-secondary">🔒 No Access</span> = No Permissions
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-light">
+                                    <h6><i class="fas fa-chart-pie"></i> Permission Distribution</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-6">
+                                            <small>Most Powerful Group:</small>
+                                            <br>
+                                            <strong class="text-success">{{ most_powerful_group|default:'N/A' }}</strong>
+                                            <br>
+                                            <small class="text-muted">{{ most_powerful_group_perms|default:0 }} permissions</small>
+                                        </div>
+                                        <div class="col-6">
+                                            <small>Least Powerful Group:</small>
+                                            <br>
+                                            <strong class="text-danger">{{ least_powerful_group|default:'N/A' }}</strong>
+                                            <br>
+                                            <small class="text-muted">{{ least_powerful_group_perms|default:0 }} permissions</small>
+                                        </div>
+                                    </div>
+                                    <hr>
+                                    <div class="row">
+                                        <div class="col-4 text-center">
+                                            <small>View</small>
+                                            <br>
+                                            <strong>{{ total_view_perms }}</strong>
+                                        </div>
+                                        <div class="col-4 text-center">
+                                            <small>Edit</small>
+                                            <br>
+                                            <strong>{{ total_edit_perms }}</strong>
+                                        </div>
+                                        <div class="col-4 text-center">
+                                            <small>Delete</small>
+                                            <br>
+                                            <strong>{{ total_delete_perms }}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Group Detail Modal -->
+<div class="modal fade" id="groupDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-layer-group"></i> Group Permission Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="groupDetailContent">
+                <!-- Dynamic content will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // =============== SEARCH FUNCTIONALITY ===============
+    $('#groupSearch').on('keyup', function() {
+        var value = $(this).val().toLowerCase();
+        $('#groupPermissionTable tbody tr').filter(function() {
+            var groupName = $(this).data('group-name') || '';
+            var match = groupName.indexOf(value) > -1;
+            $(this).toggle(match);
+        });
+    });
+
+    // =============== PERMISSION LEVEL FILTER ===============
+    $('#permissionLevelFilter').change(function() {
+        var level = $(this).val();
+        if (level) {
+            $('#groupPermissionTable tbody tr').each(function() {
+                var accessLevel = $(this).data('permission-level') || '';
+                var show = (accessLevel === level);
+                $(this).toggle(show);
+            });
+        } else {
+            $('#groupPermissionTable tbody tr').show();
+        }
+    });
+
+    // =============== URL COUNT FILTER ===============
+    $('#urlCountFilter').change(function() {
+        var countType = $(this).val();
+        if (countType) {
+            $('#groupPermissionTable tbody tr').each(function() {
+                var totalPerms = parseInt($(this).data('url-count')) || 0;
+                var show = false;
+                if (countType === 'high') show = totalPerms >= 10;
+                else if (countType === 'medium') show = totalPerms >= 5 && totalPerms <= 9;
+                else if (countType === 'low') show = totalPerms >= 1 && totalPerms <= 4;
+                else if (countType === 'zero') show = totalPerms === 0;
+                $(this).toggle(show);
+            });
+        } else {
+            $('#groupPermissionTable tbody tr').show();
+        }
+    });
+
+    // =============== RESET FILTERS ===============
+    $('#resetFilters').click(function() {
+        $('#groupSearch').val('');
+        $('#permissionLevelFilter').val('');
+        $('#urlCountFilter').val('');
+        $('#groupPermissionTable tbody tr').show();
+    });
+
+    // =============== GROUP ROW CLICK - SHOW DETAILS ===============
+    $('#groupPermissionTable tbody tr').click(function() {
+        var groupName = $(this).find('td:nth-child(2)').text().trim();
+        var usersCount = $(this).find('td:nth-child(3)').text().trim();
+        var totalPerms = $(this).find('td:nth-child(4) .badge').first().text().trim();
+        var coverage = $(this).find('td:nth-child(5) .progress-bar').text().trim() || '0%';
+        var accessLevel = $(this).find('td:nth-child(10) .badge').text().trim();
+        
+        // Get permission details
+        var viewText = $(this).find('td:nth-child(6)').text().trim();
+        var editText = $(this).find('td:nth-child(7)').text().trim();
+        var deleteText = $(this).find('td:nth-child(8)').text().trim();
+        var createText = $(this).find('td:nth-child(9)').text().trim();
+        
+        var modalContent = `
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i class="fas fa-layer-group"></i> Group Information</h6>
+                    <table class="table table-sm">
+                        <tr><td><strong>Group Name:</strong></td><td>${groupName}</td></tr>
+                        <tr><td><strong>Users:</strong></td><td>${usersCount}</td></tr>
+                        <tr><td><strong>Total Permissions:</strong></td><td>${totalPerms}</td></tr>
+                        <tr><td><strong>Coverage:</strong></td><td>${coverage}</td></tr>
+                        <tr><td><strong>Access Level:</strong></td><td>${accessLevel}</td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h6><i class="fas fa-shield-alt"></i> Permission Summary</h6>
+                    <table class="table table-sm">
+                        <tr>
+                            <td><span class="badge bg-success">👁️ View</span></td>
+                            <td>${viewText}</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge bg-primary">✏️ Edit</span></td>
+                            <td>${editText}</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge bg-danger">🗑️ Delete</span></td>
+                            <td>${deleteText}</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge bg-info">➕ Create</span></td>
+                            <td>${createText}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+            <hr>
+            <div class="text-center">
+            <p>Total Permissions: {{ group.permissions.count }}</p>
+                <a href="{% url 'permissions:dashboard' %}" class="btn btn-primary btn-sm">
+                    <i class="fas fa-edit"></i> Edit Permissions
+                </a>
+                
+                            
+                            <!-- সঠিকভাবে group.id পাস করা -->
+                            {% comment %} <a href="{% url 'permissions:remove_all_group_permissions' group.id %}" 
+                               class="btn btn-danger btn-sm"
+                               onclick="return confirm('Are you sure you want to remove all permissions from {{ group.name }}?')">
+                                <i class="fas fa-trash"></i> Remove All Permissions
+                            </a> 
+                            
+                            <a href="{% url 'permissions:group_permissions_list' group.id %}" 
+                               class="btn btn-info btn-sm">
+                                <i class="fas fa-eye"></i> View Permissions
+                            </a>{% endcomment %}
+
+                            <a href="#" 
+                               class="btn btn-danger btn-sm"
+                               onclick="return confirm('Are you sure you want to remove all permissions from {{ group.name }}?')">
+                                <i class="fas fa-trash"></i> Remove All Permissions
+                            </a> 
+                            
+                            <a href="#" 
+                               class="btn btn-info btn-sm">
+                                <i class="fas fa-eye"></i> View Permissions
+                            </a>
+
+
+            </div>
+        `;
+        
+        $('#groupDetailContent').html(modalContent);
+        $('#groupDetailModal').modal('show');
+    });
+
+    // =============== EXPORT CSV ===============
+    $('#exportCSV').click(function() {
+        var csv = [];
+        var rows = $('#groupPermissionTable tbody tr:visible');
+        
+        if (rows.length === 0) {
+            alert('No data to export!');
+            return;
+        }
+        
+        // Header
+        var headers = ['#', 'Group Name', 'Users Count', 'Total Permissions', 'Coverage %', 
+                       'View', 'Edit', 'Delete', 'Create', 'Access Level'];
+        csv.push(headers.join(','));
+        
+        // Data
+        rows.each(function() {
+            var row = [];
+            $(this).find('td').each(function(index) {
+                var text = $(this).text().trim().replace(/,/g, ';');
+                // Skip progress bar text for coverage
+                if (index === 4) {
+                    text = $(this).find('.progress-bar').text().trim() || '0%';
+                }
+                row.push(text);
+            });
+            csv.push(row.join(','));
+        });
+        
+        // Download
+        var csvContent = csv.join('\n');
+        var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'group_permissions_' + new Date().toISOString().slice(0,10) + '.csv';
+        link.click();
+        
+        showToast('Success', 'CSV exported successfully!', 'success');
+    });
+
+    // =============== TOAST NOTIFICATION ===============
+    function showToast(title, message, type) {
+        alert(title + ': ' + message);
+    }
+
+    // =============== STYLE HOVER EFFECT ===============
+    $('#groupPermissionTable tbody tr').hover(
+        function() {
+            $(this).css('background-color', '#fff8e1');
+            $(this).css('cursor', 'pointer');
+        },
+        function() {
+            $(this).css('background-color', '');
+        }
+    );
+});
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .group-row:hover {
+        background-color: #fff8e1 !important;
+        cursor: pointer;
+    }
+    .badge {
+        font-size: 11px;
+        padding: 5px 8px;
+    }
+    #groupPermissionTable td {
+        vertical-align: middle;
+    }
+    .table-dark th {
+        background-color: #2c3e50 !important;
+        text-align: center;
+    }
+    .card-header {
+        font-weight: 600;
+    }
+    .summary-card {
+        transition: transform 0.2s;
+    }
+    .summary-card:hover {
+        transform: scale(1.02);
+    }
+    .modal-xl {
+        max-width: 1200px;
+    }
+    .progress {
+        background-color: #e9ecef;
+        border-radius: 10px;
+    }
+    .progress-bar {
+        font-size: 12px;
+        font-weight: bold;
+        line-height: 20px;
+    }
+    #detailedView table td, 
+    #detailedView table th {
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    #detailedView .badge {
+        font-size: 10px;
+        padding: 3px 5px;
+        margin: 0 1px;
+    }
+    @media print {
+        .btn, .input-group, .form-select, #resetFilters {
+            display: none !important;
+        }
+        .card {
+            border: 1px solid #ddd !important;
+        }
+        .badge.bg-secondary {
+            border: 1px solid #ddd !important;
+        }
+        #detailedView {
+            display: block !important;
+        }
+        .collapse {
+            display: block !important;
+        }
+    }
+</style>
+{% endblock %}

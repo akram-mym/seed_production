@@ -1,0 +1,632 @@
+{% load static %}
+
+<!-- ========================================================= -->
+<!-- Grower Edit Modal -->
+<!-- ========================================================= -->
+
+<div
+    class="modal fade"
+    id="growerEditModal"
+    tabindex="-1"
+    aria-labelledby="growerEditModalLabel"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <!-- ================================================= -->
+            <!-- Modal Header -->
+            <!-- ================================================= -->
+
+            <div class="modal-header bg-primary text-white">
+
+                <h5
+                    class="modal-title"
+                    id="growerEditModalLabel"
+                >
+                    <i class="bi bi-pencil-square"></i>
+                    Edit Grower
+                </h5>
+
+                <button
+                    type="button"
+                    class="btn-close btn-close-white"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"
+                ></button>
+
+            </div>
+
+
+            <!-- ================================================= -->
+            <!-- Modal Body -->
+            <!-- ================================================= -->
+
+            <div class="modal-body">
+
+                <form
+                    method="post"
+                    id="growerEditForm"
+                    enctype="multipart/form-data"
+                >
+
+                    {% csrf_token %}
+
+
+                    <!-- Hidden ID -->
+
+                    <input
+                        type="hidden"
+                        name="LLordID"
+                        id="editLLordID"
+                    >
+
+
+                    <div class="row g-3">
+
+
+                        <!-- ================================================= -->
+                        <!-- Grower ID -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                class="form-label fw-semibold"
+                            >
+                                Grower ID
+                            </label>
+
+                            <input
+                                type="text"
+                                id="editDisplayLLordID"
+                                class="form-control bg-light"
+                                readonly
+                            >
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- First Name -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editFName"
+                                class="form-label fw-semibold"
+                            >
+                                First Name
+                                <span class="text-danger">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                name="FName"
+                                id="editFName"
+                                class="form-control"
+                                maxlength="100"
+                                required
+                            >
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Last Name -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editLName"
+                                class="form-label fw-semibold"
+                            >
+                                Last Name
+                            </label>
+
+                            <input
+                                type="text"
+                                name="LName"
+                                id="editLName"
+                                class="form-control"
+                                maxlength="100"
+                            >
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Mobile -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editLMobile"
+                                class="form-label fw-semibold"
+                            >
+                                Mobile
+                            </label>
+
+                            <input
+                                type="text"
+                                name="LMobile"
+                                id="editLMobile"
+                                class="form-control"
+                                maxlength="20"
+                            >
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Category -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editCategory"
+                                class="form-label fw-semibold"
+                            >
+                                Category
+                            </label>
+
+                            <select
+                                name="catagory"
+                                id="editCategory"
+                                class="form-select"
+                            >
+
+                                <option value="">
+                                    -- Select Category --
+                                </option>
+
+                                {% for category in categories %}
+
+                                    <option
+                                        value="{{ category.pk }}"
+                                    >
+                                        {{ category }}
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Status -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editStatus"
+                                class="form-label fw-semibold"
+                            >
+                                Status
+                            </label>
+
+                            <select
+                                name="status"
+                                id="editStatus"
+                                class="form-select"
+                            >
+
+                                <option value="ON">
+                                    ON
+                                </option>
+
+                                <option value="OFF">
+                                    OFF
+                                </option>
+
+                            </select>
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Address -->
+                        <!-- ================================================= -->
+
+                        <div class="col-12">
+
+                            <label
+                                for="editAddress"
+                                class="form-label fw-semibold"
+                            >
+                                Address
+                            </label>
+
+                            <textarea
+                                name="Address"
+                                id="editAddress"
+                                class="form-control"
+                                rows="3"
+                            ></textarea>
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Photo -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                for="editPhoto"
+                                class="form-label fw-semibold"
+                            >
+                                Photo
+                            </label>
+
+                            <input
+                                type="file"
+                                name="photo"
+                                id="editPhoto"
+                                class="form-control"
+                                accept="image/*"
+                            >
+
+                        </div>
+
+
+                        <!-- ================================================= -->
+                        <!-- Current Photo -->
+                        <!-- ================================================= -->
+
+                        <div class="col-md-6">
+
+                            <label
+                                class="form-label fw-semibold"
+                            >
+                                Current Photo
+                            </label>
+
+                            <div>
+
+                                <img
+                                    id="editPhotoPreview"
+                                    src="{% static 'img/no-photo.png' %}"
+                                    alt="Photo"
+                                    width="80"
+                                    height="80"
+                                    class="rounded border"
+                                    style="object-fit: cover;"
+                                >
+
+                            </div>
+
+                        </div>
+
+
+                    </div>
+
+                </form>
+
+            </div>
+
+
+            <!-- ================================================= -->
+            <!-- Modal Footer -->
+            <!-- ================================================= -->
+
+            <div class="modal-footer">
+
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    <i class="bi bi-x-circle"></i>
+                    Cancel
+                </button>
+
+
+                <button
+                    type="submit"
+                    form="growerEditForm"
+                    class="btn btn-primary"
+                    id="saveGrowerBtn"
+                >
+
+                    <i class="bi bi-save"></i>
+                    Update Grower
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- Edit Modal JavaScript -->
+<!-- ========================================================= -->
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        const modalElement =
+            document.getElementById(
+                "growerEditModal"
+            );
+
+        const editModal =
+            new bootstrap.Modal(
+                modalElement
+            );
+
+
+        const editForm =
+            document.getElementById(
+                "growerEditForm"
+            );
+
+
+        const editLLordID =
+            document.getElementById(
+                "editLLordID"
+            );
+
+
+        const editDisplayLLordID =
+            document.getElementById(
+                "editDisplayLLordID"
+            );
+
+
+        const editFName =
+            document.getElementById(
+                "editFName"
+            );
+
+
+        const editLName =
+            document.getElementById(
+                "editLName"
+            );
+
+
+        const editAddress =
+            document.getElementById(
+                "editAddress"
+            );
+
+
+        const editLMobile =
+            document.getElementById(
+                "editLMobile"
+            );
+
+
+        const editCategory =
+            document.getElementById(
+                "editCategory"
+            );
+
+
+        const editStatus =
+            document.getElementById(
+                "editStatus"
+            );
+
+
+        const editPhoto =
+            document.getElementById(
+                "editPhoto"
+            );
+
+
+        const editPhotoPreview =
+            document.getElementById(
+                "editPhotoPreview"
+            );
+
+
+        // =====================================================
+        // Open Edit Modal
+        // =====================================================
+
+        document.querySelectorAll(
+            ".edit-btn"
+        ).forEach(
+            function (button) {
+
+                button.addEventListener(
+                    "click",
+                    function () {
+
+                        const llordid =
+                            this.dataset.llordid || "";
+
+
+                        const fname =
+                            this.dataset.fname || "";
+
+
+                        const lname =
+                            this.dataset.lname || "";
+
+
+                        const address =
+                            this.dataset.address || "";
+
+
+                        const lmobile =
+                            this.dataset.lmobile || "";
+
+
+                        const category =
+                            this.dataset.category || "";
+
+
+                        const status =
+                            this.dataset.status || "ON";
+
+
+                        const photo =
+                            this.dataset.photo || "";
+
+
+                        // -----------------------------------------
+                        // Fill form
+                        // -----------------------------------------
+
+                        editLLordID.value =
+                            llordid;
+
+
+                        editDisplayLLordID.value =
+                            llordid;
+
+
+                        editFName.value =
+                            fname;
+
+
+                        editLName.value =
+                            lname;
+
+
+                        editAddress.value =
+                            address;
+
+
+                        editLMobile.value =
+                            lmobile;
+
+
+                        editCategory.value =
+                            category;
+
+
+                        editStatus.value =
+                            status;
+
+
+                        editPhoto.value =
+                            "";
+
+
+                        // -----------------------------------------
+                        // Photo
+                        // -----------------------------------------
+
+                        if (photo) {
+
+                            editPhotoPreview.src =
+                                photo;
+
+                        }
+                        else {
+
+                            editPhotoPreview.src =
+                                "{% static 'img/no-photo.png' %}";
+
+                        }
+
+
+                        // -----------------------------------------
+                        // Show Modal
+                        // -----------------------------------------
+
+                        editModal.show();
+
+                    }
+                );
+
+            }
+        );
+
+
+        // =====================================================
+        // Photo Preview
+        // =====================================================
+
+        editPhoto.addEventListener(
+            "change",
+            function () {
+
+                const file =
+                    this.files[0];
+
+
+                if (!file) {
+                    return;
+                }
+
+
+                const reader =
+                    new FileReader();
+
+
+                reader.onload =
+                    function (event) {
+
+                        editPhotoPreview.src =
+                            event.target.result;
+
+                    };
+
+
+                reader.readAsDataURL(file);
+
+            }
+        );
+
+
+        // =====================================================
+        // Submit
+        // =====================================================
+
+        editForm.addEventListener(
+            "submit",
+            function (event) {
+
+                /*
+                 * এখানে AJAX submit করার ব্যবস্থা
+                 * আপনার update view অনুযায়ী করা যাবে।
+                 *
+                 * আপাতত normal POST ব্যবহার করছি।
+                 */
+
+                const llordid =
+                    editLLordID.value;
+
+
+                if (!llordid) {
+
+                    event.preventDefault();
+
+                    alert(
+                        "Grower ID পাওয়া যায়নি."
+                    );
+
+                    return;
+
+                }
+
+            }
+        );
+
+    }
+);
+
+</script>

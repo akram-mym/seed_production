@@ -45,15 +45,14 @@
       <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Add Data</a>
       <ul class="dropdown-menu">
         <li><a class="dropdown-item" href="{% url 'account:category_list' %}">Category List</a></li>
-        <li><a class="dropdown-item" href="{% url 'account:main_dashboard' %}">Main Dashboard</a></li>
-        <li><a class="dropdown-item" href="{% url 'investment:balance_sheet_01' %}">Balance Sheet 01</a></li>
+        
         <li><a class="dropdown-item" href="{% url 'account:emp_permition_create' %}">Employee B Year Permit</a></li>
 
-        <li><a class="dropdown-item" href="{% url 'account:block_list' %}">Block Create</a></li>
+        {% comment %} <li><a class="dropdown-item" href="{% url 'account:block_list' %}">Block Create</a></li>
         <li><a class="dropdown-item" href="{% url 'account:byear_list' %}">B Year Create</a></li>
         <li><a class="dropdown-item" href="{% url 'account:employee_list' %}">Emp Create</a></li>
-        <li><a class="dropdown-item" href="{% url 'account:userprofile_list' %}">Userprofile Add/Update</a></li>
-        <li><a class="dropdown-item" href="{% url 'account:dangerous_tools' %}">Dangerous Tools</a></li>
+        <li><a class="dropdown-item" href="{% url 'account:userprofile_list' %}">Userprofile Add/Update</a></li> {% endcomment %}
+       
         <li><a class="dropdown-item" href="{% url 'account:emp_birthday' %}">Today Birthday</a></li>
 
         <li><a class="dropdown-item" href="{% url 'seeddealer:zilla_list' %}">Zilla</a></li>
@@ -68,8 +67,7 @@
         <li><a class="dropdown-item" href="{% url 'account:com_product_delivery_create' %}">Common Product List</a></li>
         <li><a class="dropdown-item" href="{% url 'worker:add_worker_attendance' %}">Add Worker</a></li>
 
-        <li><a class="dropdown-item" href="{% url 'investment:own_investment_list' %}">Add Own Invest</a></li>
-        <li><a class="dropdown-item" href="{% url 'investment:investment_list' %}">Add Invest</a></li>
+        
 
         <li><a class="dropdown-item" href="{% url 'account:common_expense_list' %}">Add Common</a></li>
         <li><a class="dropdown-item" href="{% url 'account:basic_expense_list' %}">Add Basic</a></li>
@@ -79,11 +77,7 @@
         <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc' %}">Seed Send to SPPC</a></li>
         <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc_list' %}">Seed Send List</a></li>
 
-        <!-- Shareholder -->
-        <li class="dropdown-submenu">
-          <a class="dropdown-item dropdown-toggle" href="#">Shareholder</a>
-          <ul class="dropdown-menu"></ul>
-        </li>
+        
 
         <!-- Bank -->
         <li class="dropdown-submenu">

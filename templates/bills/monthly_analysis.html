@@ -1,0 +1,118 @@
+<!-- templates/bills/monthly_analysis.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="text-primary">
+            <i class="fas fa-calendar-alt me-2"></i>Monthly Analysis - {{ year }}
+        </h3>
+        <a href="{% url 'bills:analysis' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-uppercase small">Total Bills</h6>
+                    <h2 class="mb-0">{{ total_bills }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-uppercase small">Total Credit</h6>
+                    <h2 class="mb-0">{{ total_credit|floatformat:2 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-danger text-white shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-uppercase small">Total Debit</h6>
+                    <h2 class="mb-0">{{ total_debt|floatformat:2 }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-uppercase small">Net Balance</h6>
+                    <h2 class="mb-0">{{ net_balance|floatformat:2 }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line me-2"></i>Monthly Chart ({{ year }})
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    {% if chart %}
+                        <img src="data:image/png;base64,{{ chart }}" class="img-fluid" alt="Monthly Chart">
+                    {% else %}
+                        <p class="text-muted">Chart not available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- Monthly Data Table -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-transparent">
+            <h5 class="mb-0">
+                <i class="fas fa-table me-2"></i>Monthly Breakdown
+            </h5>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Month</th>
+                        <th>Credit</th>
+                        <th>Debit</th>
+                        <th>Net</th>
+                        <th>Bills Count</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in monthly_data %}
+                    <tr>
+                        <td>{{ item.month|date:"F Y" }}</td>
+                        <td class="text-right">{{ item.credit|floatformat:2 }}</td>
+                        <td class="text-right">{{ item.debt|floatformat:2 }}</td>
+                        <td class="text-right">
+                            {% if item.net < 0 %}
+                                <span class="text-danger fw-bold">{{ item.net|floatformat:2 }}</span>
+                            {% else %}
+                                <span class="text-success fw-bold">{{ item.net|floatformat:2 }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.count }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No data available for {{ year }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock content %}

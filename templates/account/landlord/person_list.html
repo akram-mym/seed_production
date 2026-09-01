@@ -1,69 +1,673 @@
-{% extends "common_code/account_base.html" %}
-{% block content %}
+{% extends 'common_code/account_base.html' %}
+
 {% load static %}
+{% load pagination_tags %}
 
-<h4 class="mb-3">Person List</h4>
+{% block title %}
+    {{ title }}
+{% endblock %}
 
-<form id="searchForm" class="row g-2 mb-3">
-    <div class="col-md-4">
-        <input type="text"
-               id="searchInput"
-               name="q"
-               value="{{ query }}"
-               class="form-control"
-               placeholder="Search by ID, Name, Mobile, Category">
+{% block content %}
+
+<div class="container mt-2">
+
+    {% include 'account/landlord/person_header.html' %}
+
+    <!-- ================================================= -->
+    <!-- Header -->
+    <!-- ================================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h4 class="mb-0">
+            <i class="bi bi-people"></i>
+            Person List
+        </h4>
+
+        <a href="{% url 'account:add_landlord' %}"
+           class="btn btn-primary">
+
+            <i class="bi bi-plus-circle"></i>
+            Add Person
+
+        </a>
+
     </div>
 
-    <div class="col-md-3">
-        <select id="categoryFilter"
-                name="category"
-                class="form-select">
-            <option value="">-- All Categories --</option>
-            {% for cat in categories %}
-                <option value="{{ cat.catagory_id }}"
-                    {% if selected_category == cat.catagory_id|stringformat:"s" %}selected{% endif %}>
-                    {{ cat.catagory }}
-                </option>
-            {% endfor %}
-        </select>
-    </div>
-</form>
 
-<div id="resultContainer">
-    {% include 'account/landlord/person_table.html' %}
+    <!-- ================================================= -->
+    <!-- Search / Filter / Sort -->
+    <!-- ================================================= -->
+
+    <div class="card shadow-sm mb-3">
+
+        <div class="card-body">
+
+            <form method="get"
+                  id="landlordFilterForm">
+
+                <div class="row g-2">
+
+
+                    <!-- ============================ -->
+                    <!-- Search -->
+                    <!-- ============================ -->
+
+                    <div class="col-md-4">
+
+                        <label class="form-label">
+                            Search
+                        </label>
+
+                        <input
+                            type="text"
+                            name="search"
+                            value="{{ request.GET.search|default:'' }}"
+                            class="form-control"
+                            placeholder="ID, Name, Mobile, Address..."
+                        >
+
+                    </div>
+
+
+                    <!-- ============================ -->
+                    <!-- Block -->
+                    <!-- ============================ -->
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            Block
+                        </label>
+
+                        <select
+                            name="block"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                All Blocks
+                            </option>
+
+                            {% for block in blocks %}
+
+                                <option
+                                    value="{{ block.pk }}"
+                                    {% if request.GET.block == block.pk|stringformat:"s" %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ block }}
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- ============================ -->
+                    <!-- Category -->
+                    <!-- ============================ -->
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            Category
+                        </label>
+
+                        <select
+                            name="category"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                All Categories
+                            </option>
+
+                            {% for category in categories %}
+
+                                <option
+                                    value="{{ category.pk }}"
+                                    {% if request.GET.category == category.pk|stringformat:"s" %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ category }}
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- ============================ -->
+                    <!-- Status -->
+                    <!-- ============================ -->
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            Status
+                        </label>
+
+                        <select
+                            name="status"
+                            class="form-select"
+                        >
+
+                            <option value="">
+                                All Status
+                            </option>
+
+                            <option value="ON"
+                                {% if request.GET.status == 'ON' %}
+                                    selected
+                                {% endif %}
+                            >
+                                ON
+                            </option>
+
+                            <option value="OFF"
+                                {% if request.GET.status == 'OFF' %}
+                                    selected
+                                {% endif %}
+                            >
+                                OFF
+                            </option>
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- ============================ -->
+                    <!-- Sort -->
+                    <!-- ============================ -->
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            Sort
+                        </label>
+
+                        <select
+                            name="sort"
+                            class="form-select"
+                        >
+
+                            <option value="LLordID"
+                                {% if request.GET.sort == 'LLordID' or not request.GET.sort %}
+                                    selected
+                                {% endif %}
+                            >
+                                ID ↑
+                            </option>
+
+                            <option value="-LLordID"
+                                {% if request.GET.sort == '-LLordID' %}
+                                    selected
+                                {% endif %}
+                            >
+                                ID ↓
+                            </option>
+
+                            <option value="FName"
+                                {% if request.GET.sort == 'FName' %}
+                                    selected
+                                {% endif %}
+                            >
+                                First Name A-Z
+                            </option>
+
+                            <option value="-FName"
+                                {% if request.GET.sort == '-FName' %}
+                                    selected
+                                {% endif %}
+                            >
+                                First Name Z-A
+                            </option>
+
+                            <option value="LName"
+                                {% if request.GET.sort == 'LName' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Last Name A-Z
+                            </option>
+
+                            <option value="-LName"
+                                {% if request.GET.sort == '-LName' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Last Name Z-A
+                            </option>
+
+                            <option value="LMobile"
+                                {% if request.GET.sort == 'LMobile' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Mobile ↑
+                            </option>
+
+                            <option value="-LMobile"
+                                {% if request.GET.sort == '-LMobile' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Mobile ↓
+                            </option>
+
+                            <option value="status"
+                                {% if request.GET.sort == 'status' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Status ↑
+                            </option>
+
+                            <option value="-status"
+                                {% if request.GET.sort == '-status' %}
+                                    selected
+                                {% endif %}
+                            >
+                                Status ↓
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+
+                <!-- ================================================= -->
+                <!-- Buttons -->
+                <!-- ================================================= -->
+
+                <div class="d-flex gap-2 mt-3">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary">
+
+                        <i class="bi bi-search"></i>
+                        Search
+
+                    </button>
+
+
+                    <a
+                        href="{% url 'account:landlord_list' %}"
+                        class="btn btn-outline-secondary">
+
+                        <i class="bi bi-arrow-clockwise"></i>
+                        Reset
+
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- Pagination Logic -->
+    <!-- ================================================= -->
+
+
+
+
+    <!-- ================================================= -->
+    <!-- Result Information -->
+    <!-- ================================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+
+        <div class="text-muted small">
+
+            Total Person:
+
+            <strong>
+                {{ page_obj.paginator.count }}
+            </strong>
+
+        </div>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- Landlord Table -->
+    <!-- ================================================= -->
+
+    <div class="card shadow-sm">
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover table-bordered align-middle mb-0">
+
+
+                    <!-- ================================================= -->
+                    <!-- Table Header -->
+                    <!-- ================================================= -->
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th style="width: 60px;">
+                                #
+                            </th>
+
+                            <th>
+                                ID
+                            </th>
+
+                            <th style="width: 70px;">
+                                Photo
+                            </th>
+
+                            <th>
+                                Name
+                            </th>
+
+                            <th>
+                                Mobile
+                            </th>
+
+                            <th>
+                                Block
+                            </th>
+
+                            <th>
+                                Category
+                            </th>
+
+                            <th>
+                                Status
+                            </th>
+
+                            <th style="width: 150px;">
+                                Action
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <!-- ================================================= -->
+                    <!-- Table Body -->
+                    <!-- ================================================= -->
+
+                    <tbody>
+
+                        {% for landlord in page_obj %}
+
+                            <tr>
+
+
+                                <!-- ================================ -->
+                                <!-- Serial Number -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {{ page_obj.start_index|add:forloop.counter0 }}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Landlord ID -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    <strong>
+                                        {{ landlord.LLordID|slice:"-4:" }}
+                                    </strong>
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Photo -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {% if landlord.photo %}
+
+                                        <img
+                                            src="{{ landlord.photo.url }}"
+                                            alt="{{ landlord.FName }}"
+                                            width="45"
+                                            height="45"
+                                            class="rounded-circle"
+                                            style="object-fit: cover;"
+                                        >
+
+                                    {% else %}
+
+                                        <div
+                                            class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                            style="width:45px;height:45px;"
+                                        >
+
+                                            <i class="bi bi-person text-muted"></i>
+
+                                        </div>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Name -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    <strong>
+                                        {{ landlord.FName }}
+                                        {% if landlord.LName %}
+                                            {{ landlord.LName }}
+                                        {% endif %}
+                                    </strong>
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Mobile -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {% if landlord.LMobile %}
+
+                                        {{ landlord.LMobile }}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            -
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Block -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {% if landlord.b_id %}
+
+                                        {{ landlord.b_id }}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            -
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Category -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {% if landlord.catagory %}
+
+                                        {{ landlord.catagory }}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            -
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Status -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    {% if landlord.status == 'ON' %}
+
+                                        <span class="badge bg-success">
+                                            <i class="bi bi-check-circle"></i>
+                                            ON
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-x-circle"></i>
+                                            OFF
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ================================ -->
+                                <!-- Action -->
+                                <!-- ================================ -->
+
+                                <td>
+
+                                    <div class="btn-group"
+                                         role="group">
+
+                                        <a
+                                            href="{% url 'account:landlord_detail' landlord.LLordID %}"
+                                            class="btn btn-sm btn-outline-primary"
+                                            title="View">
+
+                                            <i class="bi bi-eye"></i>
+
+                                        </a>
+
+
+                                        <a
+                                            href="{% url 'account:edit_landlord' landlord.LLordID %}"
+                                            class="btn btn-sm btn-outline-warning"
+                                            title="Edit">
+
+                                            <i class="bi bi-pencil"></i>
+
+                                        </a>
+
+                                    </div>
+
+                                </td>
+
+
+                            </tr>
+
+                        {% empty %}
+
+
+                            <!-- ================================ -->
+                            <!-- No Data -->
+                            <!-- ================================ -->
+
+                            <tr>
+
+                                <td
+                                    colspan="9"
+                                    class="text-center py-5"
+                                >
+
+                                    <div class="text-muted">
+
+                                        <i class="bi bi-search fs-2 d-block mb-2"></i>
+
+                                        <strong>
+                                            No landlord found
+                                        </strong>
+
+                                        <div class="small mt-1">
+                                            Try changing your search or filter.
+                                        </div>
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- Reusable Pagination -->
+    <!-- ================================================= -->
+
+    {% include 'pagination/pagination.html' %}
+
+
 </div>
 
-<!-- ⚡ AJAX Script -->
-<script>
-function fetchResults(page = 1) {
-    const q = document.getElementById('searchInput').value;
-    const category = document.getElementById('categoryFilter').value;
-
-    fetch(`?q=${q}&category=${category}&page=${page}`, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    })
-    .then(response => response.json())
-    .then(data => {
-        document.getElementById('resultContainer').innerHTML = data.html;
-    });
-}
-
-// 🔎 Live search
-document.getElementById('searchInput').addEventListener('keyup', () => {
-    fetchResults();
-});
-
-// 🔽 Category change
-document.getElementById('categoryFilter').addEventListener('change', () => {
-    fetchResults();
-});
-
-// 📄 Pagination
-document.addEventListener('click', function(e) {
-    if (e.target.classList.contains('page-btn')) {
-        e.preventDefault();
-        fetchResults(e.target.dataset.page);
-    }
-});
-</script>
-{% endblock %}
+{% endblock content  %}

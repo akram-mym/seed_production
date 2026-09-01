@@ -1,0 +1,16 @@
+<div class="d-flex flex-wrap mb-3">
+
+    <a href="{% url 'account:person_list' %}"  class="btn btn-outline-primary me-2 mb-2"> + Person List </a>
+    <a href="{% url 'account:head_create' %}" class="btn btn-outline-primary me-2 mb-2" > Head Create</a>
+    <a href="{% url 'account:subhead_add' %}" class="btn btn-outline-primary me-2 mb-2" >Subhead Add </a>
+    
+    
+   
+    <button
+        type="button"
+        class="btn btn-outline-secondary mb-2"
+        onclick="window.print()">
+        🖨️ Print
+    </button>
+
+</div>

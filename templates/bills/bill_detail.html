@@ -1,0 +1,733 @@
+<!-- templates/bills/bill_detail.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Bill #{{ bill.bill_no|slice:'-4:' }} - Details{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ===== TOOLTIP STYLES ===== */
+    .tooltip-container {
+        position: relative;
+        display: inline-block;
+        cursor: help;
+    }
+    
+    .tooltip-container .tooltip-text {
+        visibility: hidden;
+        width: 280px;
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+        color: #fff;
+        text-align: left;
+        border-radius: 12px;
+        padding: 16px 20px;
+        position: absolute;
+        z-index: 99999;
+        bottom: 140%;
+        left: 50%;
+        transform: translateX(-50%) scale(0.95);
+        opacity: 0;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+        font-size: 13px;
+        line-height: 1.8;
+        pointer-events: none;
+        border: 1px solid rgba(255,255,255,0.08);
+        min-width: 220px;
+    }
+    
+    .tooltip-container .tooltip-text::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        margin-left: -8px;
+        border-width: 8px;
+        border-style: solid;
+        border-color: #1a1a2e transparent transparent transparent;
+    }
+    
+    .tooltip-container:hover .tooltip-text {
+        visibility: visible;
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+    }
+    
+    .tooltip-text .badge {
+        margin: 2px 0;
+        font-size: 11px;
+        padding: 3px 10px;
+    }
+    
+    .tooltip-text hr {
+        margin: 6px 0;
+        border-color: rgba(255,255,255,0.08);
+    }
+    
+    .tooltip-text .tooltip-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 6px;
+        display: block;
+    }
+    
+    /* ===== CREDIT HIGHLIGHT ===== */
+    .credit-highlight {
+        background: linear-gradient(135deg, #00b894, #00cec9);
+        color: white;
+        padding: 2px 12px;
+        border-radius: 6px;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        display: inline-block;
+    }
+    
+    .credit-highlight:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 15px rgba(0,206,201,0.4);
+    }
+    
+    .debit-highlight {
+        background: linear-gradient(135deg, #e74c3c, #c0392b);
+        color: white;
+        padding: 2px 12px;
+        border-radius: 6px;
+        font-weight: bold;
+        display: inline-block;
+    }
+    
+    /* ===== BILL HEADER ===== */
+    .bill-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 25px 30px;
+        border-radius: 15px;
+        color: white;
+        margin-bottom: 25px;
+    }
+    
+    .bill-header h2 {
+        color: white !important;
+    }
+    
+    .bill-header .text-muted {
+        color: rgba(255,255,255,0.8) !important;
+    }
+    
+    /* ===== ICON CIRCLES ===== */
+    .icon-circle {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        flex-shrink: 0;
+    }
+    
+    .bg-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    .bg-success { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+    .bg-info { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+    .bg-warning { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+    .bg-purple { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); }
+    
+    /* ===== CARDS ===== */
+    .card-stats {
+        border: none;
+        border-radius: 15px;
+        transition: transform 0.3s ease;
+        height: 100%;
+    }
+    
+    .card-stats:hover {
+        transform: translateY(-5px);
+    }
+    
+    .data-point {
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .data-point:hover {
+        transform: scale(1.02);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+    
+    /* ===== INFO GRID ===== */
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+    }
+    
+    .info-item {
+        padding: 12px 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .info-item .label {
+        font-size: 11px;
+        color: #7f8c8d;
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    
+    .info-item .value {
+        font-size: 15px;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-top: 4px;
+    }
+    
+    /* ===== TABLE ===== */
+    .table thead th {
+        border-bottom: 2px solid #2c3e50;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    
+    .table tbody tr {
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+    }
+    
+    .table tbody tr:hover {
+        background: #f0f8ff !important;
+    }
+    
+    .badge {
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-weight: 500;
+    }
+    
+    /* ===== BREADCRUMB ===== */
+    .breadcrumb {
+        background: transparent;
+        padding: 0;
+        margin-bottom: 20px;
+    }
+    
+    .breadcrumb-item a {
+        color: #3498db;
+        text-decoration: none;
+    }
+    
+    .breadcrumb-item a:hover {
+        text-decoration: underline;
+    }
+    
+    /* ===== BILL IMAGE ===== */
+    .bill-image {
+        max-width: 100%;
+        max-height: 350px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .bill-image:hover {
+        transform: scale(1.02);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+        .bill-header {
+            padding: 15px;
+        }
+        .bill-header h2 {
+            font-size: 20px;
+        }
+        .card-stats {
+            margin-bottom: 15px;
+        }
+        .info-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        .tooltip-container .tooltip-text {
+            width: 220px;
+            left: 0;
+            transform: translateX(0);
+        }
+        .tooltip-container:hover .tooltip-text {
+            transform: translateX(0);
+        }
+    }
+    
+    @media (max-width: 576px) {
+        .info-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- ===== BREADCRUMB ===== -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'bills:dashboard' %}"><i class="fas fa-home"></i> Home</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'bills:analysis' %}">Analysis</a></li>
+            <li class="breadcrumb-item">
+                <a href="{% url 'bills:landlord_detail' landlord_id=bill.cc_ID.LLordID %}">
+                    {{ bill.cc_ID.FName }} {{ bill.cc_ID.LName|default:"" }}
+                </a>
+            </li>
+            <li class="breadcrumb-item active">{{ bill.bill_no|slice:'-4:' }}</li>
+        </ol>
+    </nav>
+
+    <!-- ===== BILL HEADER ===== -->
+    <div class="bill-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <div>
+                <h2>
+                    <i class="fas fa-file-invoice me-2"></i>
+                    Bill #{{ bill.bill_no|slice:'-4:' }}
+                </h2>
+                <p style="color: rgba(255,255,255,0.8); margin-bottom: 0;">
+                    <i class="fas fa-calendar-alt me-2"></i>{{ bill.bill_date|date:"l, d F Y" }}
+                    <span class="mx-3">|</span>
+                    <i class="fas fa-user me-2"></i>
+                    <a href="{% url 'bills:landlord_detail' landlord_id=bill.cc_ID.LLordID %}" 
+                       style="color: rgba(255,255,255,0.9); text-decoration: none;">
+                        {{ bill.cc_ID.FName }} {{ bill.cc_ID.LName|default:"" }}
+                    </a>
+                    <span class="mx-3">|</span>
+                    <i class="fas fa-clock me-2"></i>{{ bill.rtime|date:"h:i A" }}
+                </p>
+            </div>
+            <div class="mt-2 mt-md-0">
+                <span class="badge {% if bill.sms_status == 'Yes' %}bg-success{% else %}bg-secondary{% endif %}">
+                    <i class="fas fa-sms me-1"></i>
+                    SMS: {{ bill.sms_status }}
+                </span>
+                
+                <!-- ✅ TOOLTIP: Total Credit in Header -->
+                <div class="tooltip-container d-inline-block ms-2">
+                    <span class="badge bg-success">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Credit: {{ total_credit|floatformat:2 }}
+                    </span>
+                    <div class="tooltip-text">
+                        <span class="tooltip-title">💰 Bill Credit Details</span>
+                        <hr>
+                        <span class="badge bg-success">💰 Credit: {{ total_credit|floatformat:2 }} Taka</span><br>
+                        <span class="badge bg-danger">📉 Debit: {{ total_debt|floatformat:2 }} Taka</span><br>
+                        <span class="badge bg-warning text-dark">⚖️ Net: {{ net_balance|floatformat:2 }}</span>
+                        <hr>
+                        <span class="badge bg-info">📅 {{ bill.bill_date|date:"d M Y" }}</span>
+                        <span class="badge bg-purple">#{{ bill.bill_no }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SUMMARY CARDS ===== -->
+    <div class="row g-3 mb-4">
+        <!-- Bill Amount -->
+        <div class="col-md-3 col-sm-6">
+            <div class="card card-stats shadow-sm data-point">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle bg-purple text-white me-3">
+                            <i class="fas fa-money-bill-wave"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Bill Amount</p>
+                            <h4 class="mb-0">{{ net_balance|floatformat:2 }}</h4>
+                            <small class="text-muted">Taka</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Debit -->
+        <div class="col-md-3 col-sm-6">
+            <div class="card card-stats shadow-sm data-point">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle bg-danger text-white me-3">
+                            <i class="fas fa-arrow-down"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Debit</p>
+                            <h4 class="mb-0 debit-highlight">{{ total_debt|floatformat:2 }}</h4>
+                            <small class="text-muted">Taka</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ✅ CREDIT CARD WITH TOOLTIP -->
+        <div class="col-md-3 col-sm-6">
+            <div class="card card-stats shadow-sm data-point">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle bg-success text-white me-3">
+                            <i class="fas fa-arrow-up"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Credit</p>
+                            <!-- ✅ TOOLTIP CONTAINER -->
+                            <div class="tooltip-container">
+                                <h4 class="mb-0 credit-highlight">
+                                    {{ total_credit|floatformat:2 }}
+                                    <i class="fas fa-info-circle ms-1" style="font-size: 14px;"></i>
+                                </h4>
+                                <!-- ✅ TOOLTIP TEXT -->
+                                <div class="tooltip-text">
+                                    <span class="tooltip-title">💰 Credit Details</span>
+                                    <hr>
+                                    <span class="badge bg-success">💳 Credit: {{ total_credit|floatformat:2 }} Taka</span><br>
+                                    <span class="badge bg-danger">📉 Debit: {{ total_debt|floatformat:2 }} Taka</span><br>
+                                    <span class="badge bg-warning text-dark">⚖️ Net: {{ net_balance|floatformat:2 }}</span>
+                                    <hr>
+                                    <span class="badge bg-info">📅 {{ bill.bill_date|date:"d M, Y" }}</span>
+                                    <span class="badge bg-purple">👤 {{ bill.cc_ID.FName }}</span>
+                                </div>
+                            </div>
+                            <small class="text-muted">Taka (Hover for details)</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Net Balance -->
+        <div class="col-md-3 col-sm-6">
+            <div class="card card-stats shadow-sm data-point">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle bg-warning text-white me-3">
+                            <i class="fas fa-balance-scale"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Net Balance</p>
+                            <h4 class="mb-0">{{ net_balance|floatformat:2 }}</h4>
+                            <small class="text-muted">Taka</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== BILL DETAILS ===== -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-transparent">
+            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Bill Information</h5>
+        </div>
+        <div class="card-body">
+            <div class="info-grid">
+                <div class="info-item">
+                    <div class="label">Bill Number</div>
+                    <div class="value"><code>{{ bill.bill_no|slice:'-4:' }}</code></div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Date</div>
+                    <div class="value">{{ bill.bill_date|date:"l, d F Y" }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Time</div>
+                    <div class="value">{{ bill.rtime|date:"h:i:s A" }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Fiscal Year</div>
+                    <div class="value">{{ bill.byear|default:"N/A" }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Landlord</div>
+                    <div class="value">
+                        <a href="{% url 'bills:landlord_detail' landlord_id=bill.cc_ID.LLordID %}">
+                            {{ bill.cc_ID.FName }} {{ bill.cc_ID.LName|default:"" }}
+                        </a>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Mobile</div>
+                    <div class="value">{{ bill.cc_ID.LMobile|default:"N/A" }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Entry By</div>
+                    <div class="value">{{ bill.entryperson.user.username|default:"N/A" }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="label">SMS Status</div>
+                    <div class="value">
+                        <span class="badge {% if bill.sms_status == 'Yes' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ bill.sms_status }}
+                        </span>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <div class="label">Company</div>
+                    <div class="value">{{ bill.com_id.company_name|default:"N/A" }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== DESCRIPTION ===== -->
+    {% if bill.Descr %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-transparent">
+            <h5 class="mb-0"><i class="fas fa-align-left me-2"></i>Description</h5>
+        </div>
+        <div class="card-body">
+            <p class="mb-0" style="white-space: pre-wrap;">{{ bill.Descr }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ===== BILL IMAGE ===== -->
+    {% if bill.image %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-image me-2"></i>Bill Image</h5>
+            <div class="tooltip-container">
+                <span class="badge bg-info">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Click to view full
+                </span>
+                <div class="tooltip-text">
+                    <span class="tooltip-title">🖼️ Image Preview</span>
+                    <hr>
+                    <span>Click to open full size image</span>
+                </div>
+            </div>
+        </div>
+        <div class="card-body text-center">
+            <img src="{{ bill.image.url }}" 
+                 alt="Bill Image" 
+                 class="bill-image"
+                 onclick="window.open('{{ bill.image.url }}', '_blank')">
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ===== RELATED BILLS ===== -->
+    {% if related_bills %}
+    <div class="card shadow-sm">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap">
+            <h5 class="mb-0">
+                <i class="fas fa-link me-2"></i>
+                Related Bills ({{ related_count }})
+            </h5>
+            <!-- ✅ TOOLTIP: Related Bills Total Credit -->
+            <div class="tooltip-container">
+                <span class="badge bg-success">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Total Credit: {{ related_total_credit|floatformat:2 }}
+                </span>
+                <div class="tooltip-text">
+                    <span class="tooltip-title">📊 Related Bills Summary</span>
+                    <hr>
+                    <span class="badge bg-success">💰 Credit: {{ related_total_credit|floatformat:2 }}</span><br>
+                    <span class="badge bg-danger">📉 Debit: {{ related_total_debt|floatformat:2 }}</span><br>
+                    <span class="badge bg-warning text-dark">⚖️ Net: {{ related_net_balance|floatformat:2 }}</span>
+                    <hr>
+                    <span class="badge bg-info">📄 Bills: {{ related_count }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-hover table-striped">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Bill No</th>
+                        <th>Date</th>
+                        <th>Debit</th>
+                        <!-- ✅ CREDIT COLUMN WITH TOOLTIP -->
+                        <th>
+                            <div class="tooltip-container">
+                                Credit
+                                <i class="fas fa-info-circle ms-1" style="font-size: 12px;"></i>
+                                <div class="tooltip-text">
+                                    <span class="tooltip-title">💳 Credit Column</span>
+                                    <hr>
+                                    <span>Hover on each credit value for details</span>
+                                </div>
+                            </div>
+                        </th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for related in related_bills %}
+                    <tr onclick="window.location.href='{% url 'bills:bill_detail' bill_no=related.bill_no %}'">
+                        <td>{{ forloop.counter }}</td>
+                        <td>
+                            <code>
+                                <a href="{% url 'bills:bill_detail' bill_no=related.bill_no %}" style="text-decoration: none;">
+                                    {{ related.bill_no|slice:'-4:' }}
+                                </a>
+                            </code>
+                        </td>
+                        <td>{{ related.bill_date|date:"d M, Y" }}</td>
+                        <td class="text-danger fw-bold">{{ related.debt_bill|floatformat:2 }}</td>
+                        <!-- ✅ EACH CREDIT VALUE WITH TOOLTIP -->
+                        <td>
+                            <div class="tooltip-container">
+                                <span class="text-success fw-bold credit-highlight" style="font-size: 14px;">
+                                    {{ related.credit_bill|floatformat:2 }}
+                                </span>
+                                <div class="tooltip-text">
+                                    <span class="tooltip-title">💰 Bill #{{ related.bill_no }}</span>
+                                    <hr>
+                                    <span class="badge bg-success">💳 Credit: {{ related.credit_bill|floatformat:2 }}</span><br>
+                                    <span class="badge bg-danger">📉 Debit: {{ related.debt_bill|floatformat:2 }}</span><br>
+                                    <span class="badge bg-warning text-dark">⚖️ Net: {{ related.debt_bill|add:related.credit_bill|floatformat:2 }}</span>
+                                    <hr>
+                                    <span class="badge bg-info">📅 {{ related.bill_date|date:"d M, Y" }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ related.Descr|truncatechars:30|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <!-- ✅ TABLE FOOTER WITH TOOLTIP -->
+                <tfoot class="table-secondary">
+                    <tr>
+                        <td colspan="3" class="text-end fw-bold">Total:</td>
+                        <td class="text-danger fw-bold">{{ related_total_debt|floatformat:2 }}</td>
+                        <td>
+                            <div class="tooltip-container">
+                                <span class="text-success fw-bold">{{ related_total_credit|floatformat:2 }}</span>
+                                <div class="tooltip-text">
+                                    <span class="tooltip-title">📊 Grand Total</span>
+                                    <hr>
+                                    <span>Total Credit: {{ related_total_credit|floatformat:2 }} Taka</span><br>
+                                    <span>Total Debit: {{ related_total_debt|floatformat:2 }} Taka</span><br>
+                                    <span class="badge bg-warning text-dark mt-1">
+                                        Net: {{ related_net_balance|floatformat:2 }}
+                                    </span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ related_count }} Bills</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ================================================= -->
+<!-- Pagination -->
+<!-- ================================================= -->
+{% include 'pagination/pagination.html' %}
+
+
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        'use strict';
+
+        // ===== CARD CLICK - SHOW DETAILS =====
+        const cards = document.querySelectorAll('.card-stats');
+        cards.forEach(card => {
+            card.addEventListener('click', function() {
+                const label = this.querySelector('.text-muted')?.textContent?.trim() || 'Value';
+                const value = this.querySelector('h4')?.textContent?.trim() || '0';
+                alert(`📊 ${label}\n━━━━━━━━━━━━━━━━━━━━━━━━\nValue: ${value}\nBill: {{ bill.bill_no }}\nLandlord: {{ bill.cc_ID.FName }} {{ bill.cc_ID.LName|default:"" }}`);
+            });
+        });
+
+        // ===== TABLE ROW HOVER EFFECT =====
+        const rows = document.querySelectorAll('.table tbody tr');
+        rows.forEach(row => {
+            row.addEventListener('mouseenter', function() {
+                this.style.backgroundColor = '#f0f8ff';
+                this.style.transition = 'background-color 0.3s ease';
+            });
+            row.addEventListener('mouseleave', function() {
+                this.style.backgroundColor = '';
+            });
+        });
+
+        // ===== DYNAMIC TOOLTIP POSITION =====
+        const tooltips = document.querySelectorAll('.tooltip-container');
+        tooltips.forEach(container => {
+            const tooltipText = container.querySelector('.tooltip-text');
+            if (tooltipText) {
+                container.addEventListener('mouseenter', function() {
+                    const rect = tooltipText.getBoundingClientRect();
+                    const viewportWidth = window.innerWidth;
+                    const viewportHeight = window.innerHeight;
+                    
+                    // Horizontal adjustment
+                    if (rect.right > viewportWidth - 20) {
+                        tooltipText.style.left = 'auto';
+                        tooltipText.style.right = '0';
+                        tooltipText.style.transform = 'translateX(0)';
+                    }
+                    if (rect.left < 20) {
+                        tooltipText.style.left = '0';
+                        tooltipText.style.transform = 'translateX(0)';
+                    }
+                    
+                    // Vertical adjustment
+                    if (rect.top < 50) {
+                        tooltipText.style.bottom = 'auto';
+                        tooltipText.style.top = '120%';
+                    }
+                });
+                
+                container.addEventListener('mouseleave', function() {
+                    tooltipText.style.left = '50%';
+                    tooltipText.style.right = 'auto';
+                    tooltipText.style.top = 'auto';
+                    tooltipText.style.bottom = '140%';
+                    tooltipText.style.transform = 'translateX(-50%)';
+                });
+            }
+        });
+
+        // ===== KEYBOARD SHORTCUTS =====
+        document.addEventListener('keydown', function(e) {
+            // 'R' key - Go to related bills
+            if (e.key === 'r' || e.key === 'R') {
+                const relatedSection = document.querySelector('.card:last-child');
+                if (relatedSection) {
+                    relatedSection.scrollIntoView({ behavior: 'smooth' });
+                }
+            }
+            // 'L' key - Go to landlord
+            if (e.key === 'l' || e.key === 'L') {
+                const landlordLink = document.querySelector('.breadcrumb-item a[href*="landlord"]');
+                if (landlordLink) {
+                    window.location.href = landlordLink.href;
+                }
+            }
+            // 'P' key - Print
+            if (e.key === 'p' || e.key === 'P') {
+                if (!e.ctrlKey && !e.metaKey) {
+                    window.print();
+                }
+            }
+        });
+
+        // ===== CONSOLE LOG =====
+        console.log('✅ Bill detail page loaded successfully');
+        console.log(`💰 Total Credit: {{ total_credit|floatformat:2 }}`);
+        console.log(`📉 Total Debit: {{ total_debt|floatformat:2 }}`);
+        console.log(`⚖️ Net Balance: {{ net_balance|floatformat:2 }}`);
+        console.log('🔑 Keyboard shortcuts: R=Related Bills, L=Landlord, P=Print');
+    });
+</script>
+{% endblock extra_js %}

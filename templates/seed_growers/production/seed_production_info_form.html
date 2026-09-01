@@ -1,7 +1,5 @@
 {% block content %}
-
 {% include "seed_growers/about/csg_info.html" %}
-
 <!-- Messages -->
 {% if messages %}
 <div class="container mt-3">
@@ -32,7 +30,7 @@
         <div class="card-header bg-gradient text-white border-0 py-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
             <div class="d-flex align-items-center">
                 <div class="me-3">
-                    {% if seed %}
+                    {% if is_edit %}
                     <i class="bi bi-pencil-square fs-3"></i>
                     {% else %}
                     <i class="bi bi-plus-circle fs-3"></i>
@@ -40,7 +38,7 @@
                 </div>
                 <div>
                     <h4 class="mb-0 fw-bold">
-                        {% if seed %}
+                        {% if is_edit %}
                         Edit Seed Production Information
                         {% else %}
                         Add New Seed Production Information
@@ -111,21 +109,39 @@
                         {% endif %}
                     </div>
                     
-                    <!-- Quantity -->
+                    <!-- Row Quantity -->
                     <div class="col-md-6">
                         <label class="form-label fw-semibold text-secondary">
-                            <i class="bi bi-box-seam me-2"></i>Quantity
+                            <i class="bi bi-box-seam me-2"></i>Row Quantity
                         </label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0">
                                 <i class="bi bi-calculator text-warning"></i>
                             </span>
-                            {{ form.quantity }}
+                            {{ form.row_quantity }}
                             <span class="input-group-text bg-light">kg</span>
                         </div>
-                        {% if form.quantity.errors %}
+                        {% if form.row_quantity.errors %}
                         <div class="text-danger small mt-1">
-                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.quantity.errors }}
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.row_quantity.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <!--Grading Loss -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary">
+                            <i class="bi bi-box-seam me-2"></i>Grading Loss
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-calculator text-warning"></i>
+                            </span>
+                            {{ form.grad_loss }}
+                            <span class="input-group-text bg-light">(%)</span>
+                        </div>
+                        {% if form.grad_loss.errors %}
+                        <div class="text-danger small mt-1">
+                            <i class="bi bi-exclamation-circle me-1"></i>{{ form.grad_loss.errors }}
                         </div>
                         {% endif %}
                     </div>
@@ -203,7 +219,7 @@
                         <button type="submit" class="btn btn-success rounded-pill px-5 shadow-sm" 
                                 style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border: none;">
                             <i class="bi {% if seed %}bi-check-circle{% else %}bi-save{% endif %} me-2"></i>
-                            {% if seed %}
+                            {% if is_edit %}
                             Update Record
                             {% else %}
                             Save Record

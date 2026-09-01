@@ -1,6 +1,7 @@
 {% extends "common_code/account_base.html" %}
 {% block title %}Blocks{% endblock %}
 {% block content %}
+{%  include 'account/block/block_byear_header.html'  %}
 <div class="d-flex justify-content-between mb-3">
     <h2>Block List</h2>
     <a class="btn btn-success" href="{% url 'account:block_add' %}">Add New Block</a>

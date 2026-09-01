@@ -1,49 +1,287 @@
 {% extends "common_code/account_base.html" %}
-{% block content %}
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>User Profiles</h2>
-        <a href="{% url 'account:add_user_with_profile' %}" class="btn btn-primary">Add New Profile</a>
-    </div>
+{% load static %}
 
-    <table class="table table-bordered table-striped">
-        <thead class="table-dark">
-            <tr>
-                <th>User</th>
-                <th>EmployeeID</th>
-                <th>Block ID</th>
-                <th>B year</th>
-                <th>Company</th>
-                <th>Per Deci Rate</th>
-                <th>Role</th>
-                <th>App Page</th>
-                <th>Created At</th>
-                <th style="width:150px;">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for profile in profiles %}
-            <tr>
-                <td>{{ profile.user.username }}</td>
-                <td>{{ profile.login_emp }}</td>
-                <td>{{ profile.blockid }}</td>
-                <td>{{ profile.byear.byear }}</td>
-                <td>{{ profile.com_id.cname }}</td>
-                <td>{{ profile.per_decimal }}</td>
-                <td>{{ profile.role }}</td> 
-                <td>{{ profile.app_page }}</td>
-                <td>{{ profile.created_at|date:"Y-m-d H:i" }}</td>
-                <td>
-                    <a href="{% url 'account:update_user_profile' profile.pk %}" class="btn btn-sm btn-warning">Edit</a>
-                    <a href="{% url 'account:userprofile_delete' profile.pk %}" class="btn btn-sm btn-danger">Delete</a>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="9" class="text-center">No profiles found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="card shadow-lg border-0">
+        <div class="card-header" style="background: linear-gradient(135deg, #05079a 0%, #1a3c6e 100%); color: white; padding: 20px 25px;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0 fw-bold">
+                        <i class="bi bi-people-fill me-2"></i>
+                        User Profiles
+                    </h3>
+                    <p class="mb-0 mt-1 opacity-75 small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Total: {{ profiles|length }} user{{ profiles|length|pluralize }}
+                    </p>
+                </div>
+                <a href="{% url 'account:add_user_with_profile' %}" class="btn btn-light btn-lg rounded-pill px-4">
+                    <i class="bi bi-person-plus-fill me-2"></i>
+                    Add New Profile
+                </a>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead style="background-color: #f8f9fa; border-bottom: 3px solid #05079a;">
+                        <tr>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-person me-1"></i> User
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-hash me-1"></i> Employee ID
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-grid me-1"></i> Block ID
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-calendar me-1"></i> B Year
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-building me-1"></i> Company
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-shield-check me-1"></i> Role
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small" style="color: #05079a;">
+                                <i class="bi bi-clock me-1"></i> Created At
+                            </th>
+                            <th class="py-3 px-3 fw-bold text-uppercase small text-center" style="color: #05079a; width: 160px;">
+                                <i class="bi bi-tools me-1"></i> Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for profile in profiles %}
+                        <tr class="border-bottom" style="transition: all 0.2s ease;">
+                            <td class="py-3 px-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-circle me-2" style="width: 32px; height: 32px; background: linear-gradient(135deg, #05079a, #1a3c6e); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px;">
+                                        {{ profile.user.username|first|upper }}
+                                    </div>
+                                    <span class="fw-semibold">{{ profile.user.username }}</span>
+                                </div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="badge bg-info bg-opacity-10 text-info p-2 px-3">
+                                    <i class="bi bi-hash me-1"></i>
+                                    {{ profile.login_emp|default:"N/A" }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary p-2 px-3">
+                                    <i class="bi bi-grid me-1"></i>
+                                    {{ profile.blockid|default:"N/A" }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="badge bg-warning bg-opacity-15 text-warning p-2 px-3">
+                                    <i class="bi bi-calendar me-1"></i>
+                                    {{ profile.byear.byear|default:"N/A" }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="badge bg-primary bg-opacity-10 text-primary p-2 px-3">
+                                    <i class="bi bi-building me-1"></i>
+                                    {{ profile.com_id.cname|default:"N/A" }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">
+                                {% if profile.role_groups.all %}
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% for role in profile.role_groups.all %}
+                                            <span class="badge bg-success bg-opacity-10 text-success p-2 px-3">
+                                                <i class="bi bi-shield-check me-1"></i>
+                                                {{ role.display_name }}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary p-2 px-3">
+                                        <i class="bi bi-shield-slash me-1"></i>
+                                        No Role Assigned
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3 px-3">
+                                <div class="d-flex flex-column">
+                                    <span class="small fw-semibold">
+                                        <i class="bi bi-calendar3 me-1 text-primary"></i>
+                                        {{ profile.created_at|date:"Y-m-d" }}
+                                    </span>
+                                    <span class="small text-muted">
+                                        <i class="bi bi-clock me-1 text-muted"></i>
+                                        {{ profile.created_at|date:"H:i" }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="py-3 px-3 text-center">
+                                <div class="btn-group" role="group">
+                                    <a href="{% url 'account:update_user_profile' profile.pk %}" 
+                                       class="btn btn-sm btn-outline-primary rounded-start-pill px-3"
+                                       data-bs-toggle="tooltip" title="Edit Profile">
+                                        <i class="bi bi-pencil-square me-1"></i> Edit
+                                    </a>
+                                    <a href="{% url 'account:userprofile_delete' profile.pk %}" 
+                                       class="btn btn-sm btn-outline-danger rounded-end-pill px-3"
+                                       data-bs-toggle="tooltip" title="Delete Profile"
+                                       onclick="return confirm('Are you sure you want to delete this profile?')">
+                                        <i class="bi bi-trash3 me-1"></i> Delete
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-5">
+                                <div class="empty-state">
+                                    <i class="bi bi-inbox display-1 text-muted"></i>
+                                    <h5 class="mt-3 text-muted">No profiles found</h5>
+                                    <p class="text-muted small">Click "Add New Profile" to create your first user profile.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-light border-top-0 py-3 px-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted small">
+                    <i class="bi bi-database me-1"></i>
+                    Showing {{ profiles|length }} entry{{ profiles|length|pluralize }}
+                </span>
+                <span class="text-muted small">
+                    <i class="bi bi-arrow-repeat me-1"></i>
+                    Last updated: {% now "Y-m-d H:i" %}
+                </span>
+            </div>
+        </div>
+    </div>
 </div>
+
+<style>
+    /* Custom hover effect for table rows */
+    .table-hover tbody tr {
+        transition: all 0.2s ease;
+        cursor: default;
+    }
+    
+    .table-hover tbody tr:hover {
+        background-color: #f0f4ff !important;
+        box-shadow: 0 2px 8px rgba(5, 7, 154, 0.06);
+    }
+    
+    .table-hover tbody tr:last-child {
+        border-bottom: none;
+    }
+    
+    /* Avatar circle */
+    .avatar-circle {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+        flex-shrink: 0;
+    }
+    
+    /* Badge hover effect */
+    .badge {
+        transition: all 0.2s ease;
+        cursor: default;
+    }
+    
+    .badge:hover {
+        transform: scale(1.05);
+    }
+    
+    /* Button group styling */
+    .btn-group .btn {
+        transition: all 0.2s ease;
+    }
+    
+    .btn-group .btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    /* Empty state */
+    .empty-state {
+        padding: 40px 0;
+    }
+    
+    .empty-state i {
+        font-size: 4rem;
+        opacity: 0.5;
+    }
+    
+    /* Table header icons */
+    .table thead th i {
+        margin-right: 4px;
+    }
+    
+    /* Status indicators */
+    .bg-opacity-10 {
+        --bs-bg-opacity: 0.1;
+    }
+    
+    .bg-opacity-15 {
+        --bs-bg-opacity: 0.15;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .btn-group {
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .btn-group .btn {
+            border-radius: 20px !important;
+            width: 100%;
+        }
+        
+        .card-header {
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+        
+        .table thead th {
+            font-size: 0.7rem;
+        }
+        
+        .table tbody td {
+            font-size: 0.85rem;
+        }
+    }
+</style>
+
+<!-- Initialize tooltips -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Bootstrap tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function(tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
+        // Add hover effect to table rows - visual enhancement
+        document.querySelectorAll('.table tbody tr').forEach(function(row) {
+            row.addEventListener('mouseenter', function() {
+                this.style.transform = 'scale(1.002)';
+            });
+            row.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1)';
+            });
+        });
+    });
+</script>
 {% endblock %}

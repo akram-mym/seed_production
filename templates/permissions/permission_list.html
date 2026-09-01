@@ -1,0 +1,231 @@
+<!-- permissions/templates/permissions/permission_list.html -->
+
+{% extends "permission_base.html" %}
+{% load static %}
+
+{% block title %}Permission List - Read Only{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <h4>
+                        <i class="fas fa-list"></i> Permission List 
+                        <small class="text-light">(Read Only)</small>
+                    </h4>
+                    <div>
+                        <span class="badge bg-light text-dark me-2">
+                            Total URLs: {{ permissions|length }}
+                        </span>
+                        <a href="{% url 'permissions:dashboard' %}" class="btn btn-light btn-sm">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                        <button onclick="window.print()" class="btn btn-light btn-sm">
+                            <i class="fas fa-print"></i> Print
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Search/Filter -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <input type="text" id="searchInput" class="form-control" 
+                                   placeholder="🔍 Search by URL name or path...">
+                        </div>
+                        <div class="col-md-3">
+                            <select id="groupFilter" class="form-select">
+                                <option value="">All Groups</option>
+                                {% for group in groups %}
+                                <option value="{{ group.id }}">{{ group.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="actionFilter" class="form-select">
+                                <option value="">All Actions</option>
+                                <option value="view">View</option>
+                                <option value="edit">Edit</option>
+                                <option value="delete">Delete</option>
+                                <option value="create">Create</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Table -->
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover" id="permissionTable">
+                            <thead class="table-secondary">
+                                <tr>
+                                    <th>#</th>
+                                    <th>URL Name</th>
+                                    <th>URL Path</th>
+                                    <th>Description</th>
+                                    {% for group in groups %}
+                                    <th colspan="4" class="text-center">{{ group.name }}</th>
+                                    {% endfor %}
+                                </tr>
+                                <tr>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    <th></th>
+                                    {% for group in groups %}
+                                    <th class="text-center">👁️ View</th>
+                                    <th class="text-center">✏️ Edit</th>
+                                    <th class="text-center">🗑️ Delete</th>
+                                    <th class="text-center">➕ Create</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for perm in permissions %}
+                                <tr data-url-id="{{ perm.id }}">
+                                    <td>{{ forloop.counter }}</td>
+                                    <td>
+                                        <strong>{{ perm.url_name }}</strong>
+                                        <br>
+                                        <small class="text-muted">{{ perm.view_name|default:'' }}</small>
+                                    </td>
+                                    <td>
+                                        <code>{{ perm.url_path }}</code>
+                                    </td>
+                                    <td>
+                                        {{ perm.description|default:'No description' }}
+                                        <br>
+                                        <span class="badge bg-{% if perm.is_active %}success{% else %}danger{% endif %}">
+                                            {% if perm.is_active %}Active{% else %}Inactive{% endif %}
+                                        </span>
+                                    </td>
+                                    {% for group in groups %}
+                                    <td class="text-center">
+                                        {% if group.id in perm.can_view %}
+                                        <span class="badge bg-success">✅</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">❌</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group.id in perm.can_edit %}
+                                        <span class="badge bg-success">✅</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">❌</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group.id in perm.can_delete %}
+                                        <span class="badge bg-success">✅</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">❌</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if group.id in perm.can_create %}
+                                        <span class="badge bg-success">✅</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">❌</span>
+                                        {% endif %}
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="{{ groups|length|add:5 }}" class="text-center text-muted">
+                                        <i class="fas fa-info-circle"></i> No permissions found.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="mt-3 p-3 bg-light rounded">
+                        <h6><i class="fas fa-info-circle"></i> Legend:</h6>
+                        <span class="badge bg-success">✅ Allowed</span>
+                        <span class="badge bg-danger">❌ Denied</span>
+                        <span class="badge bg-warning text-dark">⚠️ No Permission Set</span>
+                    </div>
+
+                    <!-- Statistics -->
+                    <div class="row mt-4">
+                        <div class="col-md-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ permissions|length }}</h5>
+                                    <small>Total URLs</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ active_permissions }}</h5>
+                                    <small>Active Permissions</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-info text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ groups|length }}</h5>
+                                    <small>Total Groups</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-warning text-dark">
+                                <div class="card-body text-center">
+                                    <h5>{{ total_perm_entries }}</h5>
+                                    <small>Total Permission Entries</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Search functionality
+    $('#searchInput').on('keyup', function() {
+        var value = $(this).val().toLowerCase();
+        $('#permissionTable tbody tr').filter(function() {
+            $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
+        });
+    });
+    
+    // Group filter
+    $('#groupFilter').change(function() {
+        var groupId = $(this).val();
+        if (groupId) {
+            // Show only rows where this group has any permission
+            $('#permissionTable tbody tr').each(function() {
+                var hasPermission = false;
+                $(this).find('td').each(function() {
+                    if ($(this).find('span.badge').length > 0) {
+                        // Check if any badge with this group exists
+                        // (simplified - you may need more complex logic)
+                    }
+                });
+                // $(this).toggle(hasPermission);
+            });
+        } else {
+            $('#permissionTable tbody tr').show();
+        }
+    });
+    
+    // Export as CSV
+    $('#exportCSV').click(function() {
+        // CSV export logic
+        alert('CSV export functionality can be added here');
+    });
+});
+</script>
+{% endblock %}

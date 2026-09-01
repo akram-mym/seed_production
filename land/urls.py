@@ -28,11 +28,15 @@ path('search-landlord-land/', views.search_landlord_land, name='search_landlord_
 path('search-landlord-land-bill/', views.search_landlord_land_bill, name='search_landlord_land_bill'),
 
 path('land-owner-bills/', views.land_owner_bill_list, name='land_owner_bill_list'),
-path('land-owner-bill/add/', views.land_owner_bill_form, name='land_owner_bill_add'),
-path('land-owner-bill/<int:pk>/edit/', views.land_owner_bill_form, name='land_owner_bill_edit'),
+path('land-owner-bill/add/', views.land_owner_bill_add, name='land_owner_bill_add'),
+path('land-owner-bill/<int:pk>/edit/', views.land_owner_bill_form, name='land_owner_bill_form'),
 path('land-owner-bill/<int:pk>/delete/', views.land_owner_bill_delete, name='land_owner_bill_delete'),
 
 #try to add bill
-path('land-measure/<str:pk>/add-bill/', views.add_landmeasure_bill, name='add_landmeasure_bill'),
+path('land-measure/<int:pk>/add-bill/', views.add_landmeasure_bill, name='add_landmeasure_bill'),
+
+path('ajax/get-landlord-details/<int:landlord_id>/', 
+         views.get_landlord_details, 
+         name='get_landlord_details'),
 
 ]

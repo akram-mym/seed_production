@@ -1,0 +1,192 @@
+<!-- seed_growers/about/grower_edit.html -->
+
+{% extends 'common_code/account_base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>
+            <i class="fas fa-user-edit text-primary me-2"></i>
+            {{ title }}
+        </h4>
+        <a href="{% url 'seed_growers:grower_list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i> Back to List
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                {% csrf_token %}
+                
+                <div class="row g-3">
+                    <!-- Left Column -->
+                    <div class="col-md-6">
+                        <!-- LLord ID (Read-only) -->
+                        <div class="mb-3">
+                            <label for="LLordID" class="form-label">Grower ID <span class="text-danger">*</span></label>
+                            <input type="text" 
+                                   name="LLordID" 
+                                   id="LLordID" 
+                                   class="form-control" 
+                                   value="{{ grower.LLordID }}" 
+                                   readonly>
+                            <small class="text-muted">ID cannot be changed.</small>
+                        </div>
+
+                        <!-- First Name -->
+                        <div class="mb-3">
+                            <label for="FName" class="form-label">First Name <span class="text-danger">*</span></label>
+                            <input type="text" 
+                                   name="FName" 
+                                   id="FName" 
+                                   class="form-control" 
+                                   value="{{ grower.FName }}" 
+                                   required>
+                            <div class="invalid-feedback">First name is required.</div>
+                        </div>
+
+                        <!-- Last Name -->
+                        <div class="mb-3">
+                            <label for="LName" class="form-label">Last Name</label>
+                            <input type="text" 
+                                   name="LName" 
+                                   id="LName" 
+                                   class="form-control" 
+                                   value="{{ grower.LName|default:'' }}">
+                        </div>
+
+                        <!-- Mobile -->
+                        <div class="mb-3">
+                            <label for="LMobile" class="form-label">Mobile Number</label>
+                            <input type="text" 
+                                   name="LMobile" 
+                                   id="LMobile" 
+                                   class="form-control" 
+                                   value="{{ grower.LMobile|default:'' }}">
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="col-md-6">
+                        <!-- Address -->
+                        <div class="mb-3">
+                            <label for="Address" class="form-label">Address</label>
+                            <textarea name="Address" 
+                                      id="Address" 
+                                      class="form-control" 
+                                      rows="3">{{ grower.Address|default:'' }}</textarea>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="mb-3">
+                            <label for="catagory" class="form-label">Category</label>
+                            <select name="catagory" id="catagory" class="form-select">
+                                <option value="">-- Select Category --</option>
+                                {% for category in categories %}
+                                    <option value="{{ category.id }}" 
+                                            {% if grower.catagory.id == category.id %}selected{% endif %}>
+                                        {{ category.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="mb-3">
+                            <label for="status" class="form-label">Status</label>
+                            <select name="status" id="status" class="form-select">
+                                <option value="ON" {% if grower.status == 'ON' %}selected{% endif %}>Active</option>
+                                <option value="OFF" {% if grower.status == 'OFF' %}selected{% endif %}>Inactive</option>
+                            </select>
+                        </div>
+
+                        <!-- Photo -->
+                        <div class="mb-3">
+                            <label for="photo" class="form-label">Photo</label>
+                            {% if grower.photo %}
+                                <div class="mb-2">
+                                    <img src="{{ grower.photo.url }}" 
+                                         alt="Current Photo" 
+                                         style="max-width: 100px; max-height: 100px; border-radius: 50%;">
+                                    <br>
+                                    <small class="text-muted">Current photo</small>
+                                </div>
+                            {% endif %}
+                            <input type="file" 
+                                   name="photo" 
+                                   id="photo" 
+                                   class="form-control" 
+                                   accept="image/*">
+                            <small class="text-muted">Leave blank to keep current photo.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Buttons -->
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i> Update Grower
+                    </button>
+                    <a href="{% url 'seed_growers:grower_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-times me-1"></i> Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Button -->
+    <div class="mt-3">
+        <button type="button" 
+                class="btn btn-danger" 
+                data-bs-toggle="modal" 
+                data-bs-target="#deleteModal">
+            <i class="fas fa-trash me-1"></i> Delete Grower
+        </button>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete grower <strong>{{ grower.LLordID }}</strong>?</p>
+                <p class="text-danger"><small>This action cannot be undone.</small></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="#">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Bootstrap form validation
+(function() {
+    'use strict';
+    const forms = document.querySelectorAll('.needs-validation');
+    Array.from(forms).forEach(form => {
+        form.addEventListener('submit', event => {
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            form.classList.add('was-validated');
+        }, false);
+    });
+})();
+</script>
+{% endblock %}

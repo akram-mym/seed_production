@@ -2,6 +2,8 @@
 {% block title %}Land Owner Bills{% endblock %}
 
 {% block content %}
+<!-- Include header info -->
+  {% include "land/land_header.html" %}
 <div class="container mt-4">
     <h4 class="mb-3">Land Owner Bills</h4>
 
@@ -12,7 +14,7 @@
                     <option value="">-- All Landlords --</option>
                     {% for l in landlords %}
                         <option value="{{ l.id }}" {% if l.id|stringformat:"s" == selected_landlord %}selected{% endif %}>
-                            {{ l.LName }}
+                            {{ l.FName}}({{l.LLordID}})
                         </option>
                     {% endfor %}
                 </select>

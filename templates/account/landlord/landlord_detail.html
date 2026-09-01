@@ -6,15 +6,22 @@
     <a href="{% url 'account:landlord_list' %}" class="btn btn-secondary mb-3">Back</a>
 
     <table class="table table-bordered">
-        <tr><th>Photo</th><td>{% if landlord.photo %}<img src="{{ landlord.photo.url }}" style="max-height:150px;">{% endif %}</td></tr>
+        <tr><th>Category</th><td>{{ landlord.catagory|default:"-" }}</td></tr>
+        <tr><th>Photo</th><td>
+                {% if landlord.photo %}
+                    <img src="{{ landlord.photo.url }}" style="max-height:60px; width:60px; border-radius:50%; object-fit:cover;">
+                {% else %}
+                    <span class="text-muted">No photo</span>
+                {% endif %}
+            </td>
         <tr><th>LLordID</th><td>{{ landlord.LLordID }}</td></tr>
-        <tr><th>Name</th><td>{{ landlord.LName }}</td></tr>
-        <tr><th>Father Name</th><td>{{ landlord.FName }}</td></tr>
+        <tr><th>First Name</th><td>{{ landlord.FName }}</td></tr>
+        <tr><th>Last Name</th><td>{{ landlord.LName }}</td></tr>
         <tr><th>Address</th><td>{{ landlord.Address }}</td></tr>
         <tr><th>Mobile</th><td>{{ landlord.LMobile }}</td></tr>
-        <tr><th>Category</th><td>{{ landlord.category|default:"-" }}</td></tr>
+        
         <tr><th>Status</th><td>{{ landlord.status }}</td></tr>
-        <tr><th>Status</th><td>{{ landlord.com_id.cname }}</td></tr>
+        <tr><th>Company Name</th><td>{{ landlord.com_id.cname }}</td></tr>
     </table>
 </div>
 

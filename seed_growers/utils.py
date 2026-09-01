@@ -3,6 +3,8 @@ from django.conf import settings
 from django.db import connection
 from datetime import datetime
 
+from requests import request
+
 
 def backup_table(Model):
     """
@@ -80,3 +82,25 @@ def reset_auto_increment(table_name, Model):
 
         else:
             raise NotImplementedError(f"Auto-increment reset not implemented for DB: {vendor}")
+
+def get_user_profile(request):
+    """ Get the user profile from the request. Assumes a OneToOne relationship with User. """
+    return request.user.profile 
+
+def apply_date_filter(queryset, from_date, to_date):
+    if from_date:
+        queryset = queryset.filter(bill_date__gte=from_date)
+
+    if to_date:
+        queryset = queryset.filter(bill_date__lte=to_date)
+
+    return queryset
+
+def apply_date_filter_sppc(queryset, from_date, to_date):
+    if from_date:
+        queryset = queryset.filter(send_date__gte=from_date)
+
+    if to_date:
+        queryset = queryset.filter(send_date__lte=to_date)
+
+    return queryset

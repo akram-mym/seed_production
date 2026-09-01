@@ -97,7 +97,7 @@ class Migration(migrations.Migration):
                 ('em_Join_Date', models.DateField(blank=True, null=True)),
                 ('em_Desin', models.CharField(choices=[('PM', 'Production Manager'), ('AM', 'Admin Manager'), ('FM', 'Finance Manager'), ('MM', 'Marketing Manager')], default='PM', max_length=20)),
                 ('em_Dept', models.CharField(blank=True, choices=[('SP', 'Seed Production'), ('SM', 'Seed Marketing'), ('OF', 'Office')], default='SP', max_length=20, null=True)),
-                ('em_photo', models.ImageField(blank=True, null=True, upload_to=account.models.employee_photo_path)),
+                ('em_photo', models.ImageField(blank=True, null=True, upload_to=account.models.EmployeePhotoPath())),
                 ('com_id', models.ForeignKey(db_column='com_id', on_delete=django.db.models.deletion.CASCADE, to='account.company')),
             ],
         ),

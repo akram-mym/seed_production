@@ -154,7 +154,7 @@ class CompanyDeliveryInvoice(models.Model):
     person = models.ForeignKey(
         'account.Landlord',
         on_delete=models.CASCADE,
-        limit_choices_to={'category_id': 3},
+        limit_choices_to={'catagory_id': 4},
         related_name='delivery_invoices'
     )
     invoice_no = models.CharField(max_length=100, unique=True)

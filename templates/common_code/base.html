@@ -1,88 +1,1000 @@
+<!-- common_code/account_base.html -->
+
 {% load static %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}SeedProduction@Home{% endblock %}</title>
+    
+    <!-- CSRF Token -->
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    
+    <title>{% block title %}Account{% endblock %}</title>
+
+    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+
     <style>
-        a.disabled {
-            pointer-events: none;
-            opacity: 0.6;
+        /* =========================================================
+           Navbar Customization
+           ========================================================= */
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+        
+        .navbar-dark .navbar-nav .nav-link {
+            color: rgba(255, 255, 255, 0.85);
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            transition: color 0.2s ease;
+        }
+        
+        .navbar-dark .navbar-nav .nav-link:hover,
+        .navbar-dark .navbar-nav .nav-link:focus {
+            color: #ffffff;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        
+        .navbar-dark .navbar-nav .nav-link.active {
+            color: #ffffff;
+            background-color: rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+        }
+        
+        .topbar {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 0.85rem;
+            padding: 0.25rem 0.5rem;
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            margin-left: 0.5rem;
+        }
+        
+        @media (max-width: 991.98px) {
+            .topbar {
+                border-left: none;
+                margin-left: 0;
+                padding: 0.5rem 0;
+            }
+        }
+
+        /* =========================================================
+           Multi-level Dropdown
+           ========================================================= */
+        .dropdown-submenu {
+            position: relative;
+        }
+
+        .dropdown-submenu > .dropdown-menu {
+            top: 0;
+            left: 100%;
+            margin-left: 0.1rem;
+            margin-right: 0.1rem;
+        }
+
+        .dropdown-submenu:hover > .dropdown-menu {
+            display: block;
+        }
+
+        .dropdown-menu .active > a {
+            font-weight: bold;
+            color: #0d6efd;
+        }
+
+        /* =========================================================
+           Employee Permission Watch
+           ========================================================= */
+        .employee-permission-watch {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            width: 330px;
+            z-index: 999999;
+            background: #ffffff;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.20);
+            overflow: hidden;
+        }
+
+        .employee-permission-watch.d-none {
+            display: none !important;
+        }
+
+        .epw-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            background: #0d6efd;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .epw-close {
+            border: none;
+            background: transparent;
+            color: #ffffff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 3px;
+        }
+
+        .epw-close:hover {
+            opacity: 0.75;
+        }
+
+        .epw-body {
+            padding: 15px;
+        }
+
+        .epw-employee {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .epw-year-row,
+        .epw-next-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .epw-year-row strong {
+            color: #0d6efd;
+        }
+
+        .epw-next-row strong {
+            color: #198754;
+        }
+
+        .epw-countdown-label {
+            text-align: center;
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 12px;
+        }
+
+        .epw-countdown {
+            text-align: center;
+            font-family: monospace;
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            margin: 4px 0 10px;
+            color: #dc3545;
+        }
+
+        .employee-permission-watch.warning {
+            border: 2px solid #ffc107;
+        }
+
+        .employee-permission-watch.warning .epw-countdown {
+            color: #fd7e14;
+        }
+
+        /* =========================================================
+           Session Timer
+           ========================================================= */
+        #sessionTimer {
+            position: fixed;
+            bottom: 20px;
+            right: 380px;
+            z-index: 9999;
+        }
+
+        @media (max-width: 768px) {
+            #sessionTimer {
+                right: 20px;
+                bottom: 80px;
+            }
+        }
+
+        /* =========================================================
+           Mobile Responsive
+           ========================================================= */
+        @media (max-width: 576px) {
+            .employee-permission-watch {
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+                width: auto;
+            }
+            
+            #sessionTimer {
+                right: 10px;
+                bottom: 70px;
+            }
+            
+            .navbar-brand {
+                font-size: 1rem;
+            }
         }
     </style>
+
+    {% block extra_css %}{% endblock %}
 </head>
+
 <body>
 
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-success">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="{% url 'myapp:home' %}">SeedProduction@Home</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:home' %}">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:dashboard' %}">Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:blogs' %}">Blogs</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:about' %}">About</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:production' %}">Production</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if not request.user.is_authenticated %}disabled{% endif %}" href="{% url 'myapp:contact' %}">Contact</a>
-                    </li>
-                </ul>
+<!-- =========================================================
+     NAVBAR - MAIN
+     ========================================================= -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-success shadow-sm">
+    <div class="container-fluid">
+        
+        <!-- Brand -->
+        <a class="navbar-brand" href="{% url 'account:dashboard' %}">
+            <i class="fas fa-seedling me-2"></i>Account
+        </a>
 
-                <form class="d-flex me-2" role="search">
-                    <input class="form-control me-2" type="search" placeholder="Search" {% if not request.user.is_authenticated %}disabled{% endif %}>
-                    <button class="btn btn-light" type="submit" {% if not request.user.is_authenticated %}disabled{% endif %}>Search</button>
-                </form>
+        <!-- Toggle Button -->
+        <button class="navbar-toggler" type="button" 
+                data-bs-toggle="collapse" 
+                data-bs-target="#navbarNav" 
+                aria-controls="navbarNav" 
+                aria-expanded="false" 
+                aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
 
+        <!-- Navbar Content -->
+        <div class="collapse navbar-collapse" id="navbarNav">
+            
+            <!-- ============================================
+                 MAIN MENU
+                 ============================================ -->
+            <ul class="navbar-nav me-auto">
+                
+                <!-- =========================================
+                     DASHBOARD
+                     ========================================= -->
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" 
+                       href="{% url 'account:dashboard' %}">
+                        <i class="fas fa-tachometer-alt me-1"></i>Dashboard
+                    </a>
+                </li>
+
+                <!-- =========================================
+                     REPORTS
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-chart-bar me-1"></i>Reports
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:seed_grower_report' %}">
+                            <i class="fas fa-users me-2"></i>Grower Report</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:common_expense_head' %}">
+                            <i class="fas fa-money-bill me-2"></i>Expense Report</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:immediate_duebill_report' %}">
+                            <i class="fas fa-file-invoice me-2"></i>Due Bill Report</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'investment:balance_sheet_01' %}">
+                            <i class="fas fa-balance-scale me-2"></i>Balance Sheet</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     QUICK ACTIONS
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-bolt me-1"></i>Quick Actions
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:cg_bill_create' %}">
+                            <i class="fas fa-plus-circle me-2 text-success"></i>New Bill</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:add_landlord' %}">
+                            <i class="fas fa-user-plus me-2 text-primary"></i>New Grower</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:add_employee_form' %}">
+                            <i class="fas fa-user-tie me-2 text-info"></i>New Employee</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc' %}">
+                            <i class="fas fa-truck me-2 text-warning"></i>Send to SPPC</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:common_expense_list' %}">
+                            <i class="fas fa-money-bill me-2 text-danger"></i>Add Expense</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     ADD DATA
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-plus-circle me-1"></i>Add Data
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'permissions:dashboard' %}">
+                            <i class="fas fa-shield-alt me-2"></i>Permission Dashboard</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:user_list' %}">
+                            <i class="fas fa-users me-2"></i>VVIP User List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:category_list' %}">
+                            <i class="fas fa-tags me-2"></i>Category List</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'account:main_dashboard' %}">
+                            <i class="fas fa-chart-pie me-2"></i>Main Dashboard</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'investment:balance_sheet_01' %}">
+                            <i class="fas fa-file-alt me-2"></i>Balance Sheet</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:emp_permition_create' %}">
+                            <i class="fas fa-user-check me-2"></i>Employee B Year Permit</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'permissions:group_list' %}">
+                            <i class="fas fa-layer-group me-2"></i>Group List Create</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'permissions:role_group_create' %}">
+                            <i class="fas fa-user-tag me-2"></i>Role Group Create</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:userprofile_list' %}">
+                            <i class="fas fa-id-card me-2"></i>Userprofile Add/Update</a>
+                        </li>
+                        <li><a class="dropdown-item text-danger" href="{% url 'account:dangerous_tools' %}">
+                            <i class="fas fa-exclamation-triangle me-2"></i>Dangerous Tools</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'account:emp_birthday' %}">
+                            <i class="fas fa-birthday-cake me-2"></i>Today Birthday</a>
+                        </li>
+                        
+                        <!-- Submenu: Shareholder -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-hand-holding-usd me-2"></i>Shareholder
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'shareholder:shareholder_list' %}">
+                                    <i class="fas fa-list me-2"></i>Shareholder Add/List</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'shareholder:list_business_share_invest' %}">
+                                    <i class="fas fa-chart-line me-2"></i>Business Share Add/List</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Bank -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-university me-2"></i>Bank
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'bank:bank_list' %}">
+                                    <i class="fas fa-list me-2"></i>Bank Add/List</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Category -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-tags me-2"></i>Category
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'account:category_create' %}">
+                                    <i class="fas fa-plus me-2"></i>Category Create</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'account:category_list' %}">
+                                    <i class="fas fa-list me-2"></i>Category List</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Person -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-user me-2"></i>Person
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'account:add_landlord' %}">
+                                    <i class="fas fa-plus me-2"></i>Person List</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'account:person_list' %}">
+                                    <i class="fas fa-search me-2"></i>Person Search</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: MRR -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-boxes me-2"></i>MRR
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'account:mrr_create' %}">
+                                    <i class="fas fa-plus me-2"></i>Add MRR</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'account:mrr_list' %}">
+                                    <i class="fas fa-list me-2"></i>MRR List</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Land & Landlord -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-landmark me-2"></i>Land & Landlord
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'land:landlord_list' %}">
+                                    <i class="fas fa-users me-2"></i>LLord List</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'land:land_measure_list' %}">
+                                    <i class="fas fa-ruler-combined me-2"></i>Land Measure List</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Seed Dealer -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-store me-2"></i>Seed Dealer
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'seeddealer:zilla_list' %}">
+                                    <i class="fas fa-map-marker-alt me-2"></i>Zilla</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'seeddealer:upazila_list' %}">
+                                    <i class="fas fa-map-pin me-2"></i>Upazila</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'seeddealer:farmer_list' %}">
+                                    <i class="fas fa-user-plus me-2"></i>Add Farmer</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'seeddealer:seeddealer_dashboard' %}">
+                                    <i class="fas fa-chart-simple me-2"></i>Dashboard</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Invoice -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-file-invoice me-2"></i>Invoice
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'invoice:dashboard' %}">
+                                    <i class="fas fa-chart-simple me-2"></i>Invoice Dashboard</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Investment -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-chart-line me-2"></i>Investment
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'investment:dashboard_view' %}">
+                                    <i class="fas fa-chart-simple me-2"></i>Dashboard</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'investment:own_investment_list' %}">
+                                    <i class="fas fa-hand-holding-usd me-2"></i>Add Own Invest</a>
+                                </li>
+                                <li><a class="dropdown-item" href="{% url 'investment:investment_list' %}">
+                                    <i class="fas fa-plus-circle me-2"></i>Add Invest</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <!-- Submenu: Worker -->
+                        <li class="dropdown-submenu">
+                            <a class="dropdown-item dropdown-toggle" href="#">
+                                <i class="fas fa-hard-hat me-2"></i>Worker
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'worker:add_worker_attendance' %}">
+                                    <i class="fas fa-user-plus me-2"></i>Add Worker</a>
+                                </li>
+                            </ul>
+                        </li>
+                        
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'account:dashboard_info' %}">
+                            <i class="fas fa-info-circle me-2"></i>Account Dashboard Info</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:com_product_delivery_create' %}">
+                            <i class="fas fa-truck me-2"></i>Common Product List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:common_expense_list' %}">
+                            <i class="fas fa-money-bill me-2"></i>Add Common</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:basic_expense_list' %}">
+                            <i class="fas fa-calculator me-2"></i>Add Basic</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:immediate_duebill_list' %}">
+                            <i class="fas fa-file-invoice me-2"></i>Add ImmediateDueBill</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:add_hvariety' %}">
+                            <i class="fas fa-seedling me-2"></i>Add Variety</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     CONTRACT SEED GROWERS
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-users me-1"></i>Contract Seed Growers
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:grower_list' %}">
+                            <i class="fas fa-list me-2"></i>Seed Growers List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:seed_grower_report' %}">
+                            <i class="fas fa-file-alt me-2"></i>Seed Grower Report</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:cg_bill_list' %}">
+                            <i class="fas fa-file-invoice me-2"></i>CG Bill List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'seed_growers:seed_send_to_sppc_list' %}">
+                            <i class="fas fa-truck me-2"></i>SPPC List</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     SEED BUYER COMPANY
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-building me-1"></i>Seed Buyer Company-SBC
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'seedbuyer:seed_buyer_company_list' %}">
+                            <i class="fas fa-list me-2"></i>Seed Buyer List</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     COMPANY PRODUCT
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-boxes me-1"></i>Company Product
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'product:product_company_list' %}">
+                            <i class="fas fa-list me-2"></i>Product Delivery Company List</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     HEAD OFFICE
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-building me-1"></i>Head Office
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'account:add_hvariety' %}">
+                            <i class="fas fa-seedling me-2"></i>Add HVariety</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:person_list' %}">
+                            <i class="fas fa-users me-2"></i>Person List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:common_expense_list' %}">
+                            <i class="fas fa-money-bill me-2"></i>Common Expense List</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:block_list' %}">
+                            <i class="fas fa-cubes me-2"></i>Block & Employee</a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- =========================================
+                     SETTINGS
+                     ========================================= -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" 
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog me-1"></i>Settings
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'account:profile_update' %}">
+                            <i class="fas fa-user-edit me-2"></i>Profile Settings</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:change_password' %}">
+                            <i class="fas fa-key me-2"></i>Change Password</a>
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'account:privacy_settings' %}">
+                            <i class="fas fa-shield-alt me-2"></i>Privacy Settings</a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="{% url 'account:delete_account' %}">
+                            <i class="fas fa-trash me-2"></i>Delete Account</a>
+                        </li>
+                    </ul>
+                </li>
+
+            </ul>
+
+            <!-- ============================================
+                 RIGHT SIDE - Company Info & User
+                 ============================================ -->
+            <div class="d-flex align-items-center flex-wrap">
+                
+                <!-- Company & Financial Year -->
+                <div class="topbar text-white me-2">
+                    <i class="fas fa-building me-1"></i>
+                    Company: {{ current_company|default:"N/A" }}
+                    <br class="d-lg-none">
+                    <i class="fas fa-calendar-alt me-1"></i>
+                    FY: {{ current_byear|default:"N/A" }}
+                </div>
+
+                <!-- User Info & Actions -->
                 {% if request.user.is_authenticated %}
-                    <a class="btn btn-outline-light ms-2" href="{% url 'account:user_logout' %}">Logout</a>
+                    <div class="topbar text-white">
+                        <i class="fas fa-user-circle me-1"></i>
+                        {{ user.username }}
+                        
+                        <a class="btn btn-sm btn-outline-light ms-2" 
+                           href="{% url 'account:dashboard' %}">
+                            <i class="fas fa-tachometer-alt me-1"></i>Dashboard
+                        </a>
+                        
+                        <a class="btn btn-sm btn-outline-light ms-2" 
+                           href="{% url 'account:user_logout' %}">
+                            <i class="fas fa-sign-out-alt me-1"></i>Logout
+                        </a>
+                    </div>
                 {% else %}
-                    <a class="btn btn-outline-light ms-2" href="{% url 'myapp:login' %}">Login</a>
+                    <div class="topbar text-white">
+                        <a class="btn btn-sm btn-outline-light" 
+                           href="{% url 'account:user_login' %}">
+                            <i class="fas fa-sign-in-alt me-1"></i>Login
+                        </a>
+                    </div>
                 {% endif %}
 
             </div>
-        </div>
-    </nav>
 
-    <!-- Alerts -->
-    {% if messages %}
-    <div class="container mt-3">
-        {% for message in messages %}
-            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        {% endfor %}
+        </div>
     </div>
+</nav>
+
+<!-- =========================================================
+     PAGE CONTENT
+     ========================================================= -->
+<div class="container mt-4">
+    {% if messages %}
+        <div class="row mt-3">
+            <div class="col-12">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
     {% endif %}
 
-    <!-- Main Content -->
-    <div class="container mt-4">
-        {% block content %}
-        <!-- Page-specific content will be injected here -->
-        {% endblock %}
+    {% block content %}
+        <div class="container-fluid">
+            <!-- Default content -->
+        </div>
+    {% endblock %}
+</div>
+
+<!-- =========================================================
+     GLOBAL EMPLOYEE BUSINESS YEAR PERMISSION WATCH
+     ========================================================= -->
+<div id="employeePermissionWatch" class="employee-permission-watch d-none">
+    <div class="epw-header">
+        <div><i class="fas fa-bell"></i> Business Year Permission</div>
+        <button type="button" id="closePermissionWatch" class="epw-close" title="Close">×</button>
     </div>
+    <div class="epw-body">
+        <div class="epw-employee">
+            <i class="fas fa-user-circle"></i>
+            <span id="epwEmployeeName">Employee</span>
+        </div>
+        <div class="epw-year-row">
+            <span>Current Year</span>
+            <strong id="epwCurrentYear">-</strong>
+        </div>
+        <div class="epw-countdown-label">Permission ends in</div>
+        <div id="epwCountdown" class="epw-countdown">00:00:00</div>
+        <div class="epw-next-row">
+            <span>Then →</span>
+            <strong id="epwNextYear">-</strong>
+        </div>
+    </div>
+</div>
 
-    <!-- Footer -->
-    <footer class="bg-success text-white text-center py-3 mt-5">
-        <p>All rights reserved © SeedProduction@Home</p>
-    </footer>
+<!-- =========================================================
+     SESSION TIMER
+     ========================================================= -->
+{% if user.is_authenticated %}
+<div id="sessionTimer">
+    <div class="alert alert-warning alert-dismissible fade show mb-0" role="alert">
+        <i class="fas fa-clock me-2"></i>
+        <strong>Session:</strong>
+        <span id="timerDisplay">10:00</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+</div>
+{% endif %}
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- =========================================================
+     JAVASCRIPT - Bootstrap
+     ========================================================= -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- =========================================================
+     JAVASCRIPT - Multi-level Dropdown
+     ========================================================= -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // Multi-level dropdown
+    document.querySelectorAll('.dropdown-submenu .dropdown-toggle').forEach(function(element) {
+        element.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            let submenu = this.nextElementSibling;
+            if (!submenu) return;
+            
+            submenu.classList.toggle("show");
+            
+            // Close other open submenus
+            let siblings = this.parentElement.parentElement.querySelectorAll('.dropdown-menu.show');
+            siblings.forEach(function(el) {
+                if (el !== submenu) {
+                    el.classList.remove('show');
+                }
+            });
+        });
+    });
+});
+</script>
+
+<!-- =========================================================
+     JAVASCRIPT - Session Timer
+     ========================================================= -->
+{% if user.is_authenticated %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const SESSION_TIMEOUT = 600;
+    let timeLeft = SESSION_TIMEOUT;
+    const timerElement = document.getElementById('timerDisplay');
+    const timerContainer = document.getElementById('sessionTimer');
+    
+    if (timerContainer) {
+        timerContainer.style.display = 'block';
+    }
+    
+    function updateTimer() {
+        timeLeft--;
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        if (timerElement) {
+            timerElement.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+        
+        if (timeLeft <= 120 && timerContainer) {
+            timerContainer.querySelector('.alert').className = 'alert alert-danger alert-dismissible fade show';
+        }
+        
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            if (timerContainer) {
+                timerContainer.style.display = 'none';
+            }
+        }
+    }
+    
+    function resetTimer() {
+        timeLeft = SESSION_TIMEOUT;
+        if (timerContainer) {
+            timerContainer.querySelector('.alert').className = 'alert alert-warning alert-dismissible fade show';
+        }
+        
+        // Ping server
+        fetch('/account/ping-session/', {
+            method: 'GET',
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                console.log('Session extended');
+            }
+        })
+        .catch(error => console.error('Error:', error));
+    }
+    
+    const timerInterval = setInterval(updateTimer, 1000);
+    
+    document.addEventListener('click', resetTimer);
+    document.addEventListener('keypress', resetTimer);
+    document.addEventListener('scroll', resetTimer);
+    document.addEventListener('mousemove', resetTimer);
+});
+</script>
+{% endif %}
+
+<!-- =========================================================
+     JAVASCRIPT - Employee Permission Watch
+     ========================================================= -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const watch = document.getElementById("employeePermissionWatch");
+    if (!watch) return;
+    
+    const employeeName = document.getElementById("epwEmployeeName");
+    const currentYear = document.getElementById("epwCurrentYear");
+    const nextYear = document.getElementById("epwNextYear");
+    const countdown = document.getElementById("epwCountdown");
+    const closeButton = document.getElementById("closePermissionWatch");
+    
+    let permissionEnd = null;
+    let updateSent = false;
+    let manuallyClosed = false;
+    
+    if (sessionStorage.getItem("permission_watch_closed") === "1") {
+        manuallyClosed = true;
+    }
+    
+    if (closeButton) {
+        closeButton.addEventListener("click", function() {
+            manuallyClosed = true;
+            watch.classList.add("d-none");
+            sessionStorage.setItem("permission_watch_closed", "1");
+        });
+    }
+    
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+            const cookies = document.cookie.split(";");
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === name + "=") {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    function formatTime(milliseconds) {
+        let totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        totalSeconds = totalSeconds % 3600;
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+    
+    function runCountdown() {
+        if (!permissionEnd || updateSent) return;
+        const now = new Date();
+        const remaining = permissionEnd - now;
+        
+        if (remaining <= 0) {
+            countdown.textContent = "00:00:00";
+            updateEmployeeBusinessYear();
+            return;
+        }
+        
+        countdown.textContent = formatTime(remaining);
+        
+        if (remaining <= 5 * 60 * 1000) {
+            watch.classList.add("warning");
+        } else {
+            watch.classList.remove("warning");
+        }
+    }
+    
+    async function updateEmployeeBusinessYear() {
+        if (updateSent) return;
+        updateSent = true;
+        
+        const csrftoken = getCookie("csrftoken");
+        
+        try {
+            const response = await fetch("{% url 'account:update_employee_to_current_byear' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": csrftoken,
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+            
+            if (!response.ok) throw new Error("Server error: " + response.status);
+            const data = await response.json();
+            
+            if (!data.success) throw new Error(data.message || "Business Year update failed.");
+            
+            countdown.textContent = "00:00:00";
+            countdown.style.color = "#198754";
+            nextYear.innerHTML = `<span class="text-success">✓ Changed to ${data.byear || '-'}</span>`;
+            
+            setTimeout(function() {
+                window.location.reload();
+            }, 1500);
+            
+        } catch (error) {
+            console.error("Business Year update failed:", error);
+            updateSent = false;
+        }
+    }
+    
+    async function loadPermission() {
+        try {
+            const response = await fetch("/account/employee-permission-status/", {
+                method: "GET",
+                headers: {"Accept": "application/json"}
+            });
+            
+            if (!response.ok) throw new Error("HTTP error: " + response.status);
+            const data = await response.json();
+            
+            if (data.active && !manuallyClosed) {
+                watch.classList.remove("d-none");
+                if (employeeName) employeeName.textContent = data.employee_name || "Employee";
+                if (currentYear) currentYear.textContent = data.current_byear || "-";
+                if (nextYear) nextYear.textContent = data.next_byear || "-";
+                
+                if (data.end_time) {
+                    permissionEnd = new Date(data.end_time);
+                    runCountdown();
+                    setInterval(runCountdown, 1000);
+                }
+            }
+        } catch (error) {
+            console.error("Permission load failed:", error);
+        }
+    }
+    
+    loadPermission();
+});
+</script>
+
 </body>
 </html>

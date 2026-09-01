@@ -26,7 +26,8 @@ def seed_buyer_company_list(request):
     else:
         seed_buyers_qs = Landlord.objects.filter(
             com_id=com_id,
-            category_id=4   # ✅ Seed Buyer Company
+            catagory_id=3,   # ✅ Seed Buyer Company
+            status='ON'
         ).order_by('LLordID')
 
     # Search
@@ -70,7 +71,7 @@ def sbc_edit_ajax(request):
     fname = request.POST.get('FName', '').strip()
     address = request.POST.get('Address', '').strip()
     lmobile = request.POST.get('LMobile', '').strip()
-    category_id = request.POST.get('category_id')
+    catagory_id = request.POST.get('catagory_id')
 
     # Validate required ID
     if not llord_id:
@@ -90,13 +91,13 @@ def sbc_edit_ajax(request):
     grower.LMobile = lmobile
 
     # Update category safely
-    if category_id:
+    if catagory_id:
         try:
-            grower.category = Category.objects.get(id=category_id)
+            grower.catagory = Category.objects.get(id=catagory_id)
         except (Category.DoesNotExist, ValueError):
             return JsonResponse({'success': False, 'error': 'Invalid category.'}, status=400)
     else:
-        grower.category = None
+        grower.catagory = None
 
     # Save with error handling
     try:
@@ -113,8 +114,8 @@ def sbc_edit_ajax(request):
             'FName': grower.FName,
             'Address': grower.Address,
             'LMobile': grower.LMobile,
-            'category_id': grower.category.id if grower.category else '',
-            'category_name': grower.category.name if grower.category else '-'
+            'catagory_id': grower.catagory.id if grower.catagory else '',
+            'category_name': grower.catagory.name if grower.catagory else '-'
         }
     }
 
@@ -139,67 +140,771 @@ def get_user_com_id(user):
 # =========================
 # Bill Date Search
 # =========================
-from django.db.models import Q, Sum
+
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import (
+    Q,
+    Sum,
+    Window,
+    F,
+    Value,
+    DecimalField,
+)
+from django.db.models.functions import Coalesce
+
+
 @login_required
 def bill_date_search(request):
+
+    # =========================
+    # Company / Year
+    # =========================
     com_id = get_user_com_id(request.user)
     byear = request.user.profile.byear
 
-    bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_no')
+    # =========================
+    # Base Query
+    # =========================
+    bills = SBCBill.objects.filter(
+        com_id=com_id,
+        byear=byear
+    ).select_related(
+        'cc_ID'
+    ).order_by(
+        'bill_date',
+        'bill_no'
+    )
 
-    start_date = request.GET.get('start_date')
-    end_date = request.GET.get('end_date')
-    search = request.GET.get('search', '')
-    search = search.strip()  # ✅ Remove leading/trailing spaces
+    # =========================
+    # Filters
+    # =========================
+    start_date = request.GET.get(
+        'start_date',
+        ''
+    ).strip()
 
+    end_date = request.GET.get(
+        'end_date',
+        ''
+    ).strip()
+
+    search = request.GET.get(
+        'search',
+        ''
+    ).strip()
+
+    # =========================
+    # Date Filter
+    # =========================
     if start_date and end_date:
-        bills = bills.filter(bill_date__range=[start_date, end_date])
-    # Only from date    
+
+        bills = bills.filter(
+            bill_date__range=[
+                start_date,
+                end_date
+            ]
+        )
+
     elif start_date:
-       bills = bills.filter(bill_date__gte=start_date)
-    # Only end date      
+
+        bills = bills.filter(
+            bill_date__gte=start_date
+        )
+
     elif end_date:
-        bills = bills.filter(bill_date__lte=end_date)  
-    
+
+        bills = bills.filter(
+            bill_date__lte=end_date
+        )
+
+    # =========================
+    # Search Filter
+    # =========================
+    if search:
+
+        bills = bills.filter(
+            Q(bill_no__icontains=search) |
+            Q(cc_ID__LName__icontains=search) |
+            Q(cc_ID__LLordID__icontains=search)
+        )
+
+    # =========================
+    # Decimal Field
+    # =========================
+    decimal_field = DecimalField(
+        max_digits=20,
+        decimal_places=2
+    )
+
+    # =========================
+    # Cumulative Credit
+    # =========================
+    bills = bills.annotate(
+
+        credit_bill_cumilative_sum=Window(
+
+            expression=Sum(
+
+                Coalesce(
+                    F('credit_bill'),
+                    Value(
+                        0,
+                        output_field=decimal_field
+                    ),
+                    output_field=decimal_field
+                )
+
+            ),
+
+            order_by=[
+                
+                F('bill_no').asc(),
+                # F('bill_date').asc(),
+            ]
+
+        )
+
+    )
+
+    # =========================
+    # Totals
+    # =========================
+    totals = bills.aggregate(
+
+        total_debt=Sum('debt_bill'),
+
+        total_credit=Sum('credit_bill')
+
+    )
+
+    total_debt = totals['total_debt'] or 0
+
+    total_credit = totals['total_credit'] or 0
+
+    # =========================
+    # Balance Due
+    # =========================
+    dues = total_debt - total_credit
+
+    # =========================
+    # Cumulative Credit Total
+    # =========================
+    cumulative_credit = total_credit
+
+    # =========================
+    # Page Size
+    # =========================
+    page_size_options = [
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+    ]
+
+    page_size = request.GET.get(
+        'page_size',
+        '25'
+    )
+
+    try:
+
+        page_size = int(page_size)
+
+    except (
+        ValueError,
+        TypeError
+    ):
+
+        page_size = 25
+
+    if page_size not in page_size_options:
+
+        page_size = 25
+
+    # =========================
+    # Pagination
+    # =========================
+    paginator = Paginator(
+        bills,
+        page_size
+    )
+
+    page_number = request.GET.get(
+        'page'
+    )
+
+    bills = paginator.get_page(
+        page_number
+    )
+
+    # =========================
+    # Context
+    # =========================
+    context = {
+
+        'bills': bills,
+
+        'start_date': start_date,
+
+        'end_date': end_date,
+
+        'search': search,
+
+        'totals': totals,
+
+        'total_debt': total_debt,
+
+        'total_credit': total_credit,
+
+        'dues': dues,
+
+        'cumulative_credit': cumulative_credit,
+
+        'page_size': page_size,
+
+        'page_size_options': page_size_options,
+
+    }
+
+    return render(
+        request,
+        "seedbuyer/bill/bill_date_search.html",
+        context
+    )
+from decimal import Decimal
+
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import (
+    Q,
+    F,
+    Sum,
+    Value,
+    DecimalField,
+    Window,
+)
+from django.db.models.functions import Coalesce
+from django.shortcuts import render
+
+from .models import SBCBill, Landlord, Byear
+
+from decimal import Decimal
+
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import (
+    Q,
+    F,
+    Sum,
+    Value,
+    DecimalField,
+    Window,
+)
+from django.db.models.functions import Coalesce
+from django.shortcuts import render
+
+
+@login_required
+def sbc_bill_list(request):
+
+    # =====================================================
+    # Company / Current Business Year
+    # =====================================================
+
+    user_com_id = get_user_com_id(request.user)
+    current_byear = request.user.profile.byear
+
+    decimal_field = DecimalField(
+        max_digits=18,
+        decimal_places=2
+    )
+
+    zero_decimal = Value(
+        Decimal('0.00'),
+        output_field=decimal_field
+    )
+
+    # =====================================================
+    # Base QuerySet
+    # =====================================================
+
+    bills = (
+        SBCBill.objects
+        .select_related(
+            'cc_ID',
+            'cc_ID__b_id',
+            'cc_ID__catagory',
+            'entryperson',
+            'byear',
+            'com_id',
+        )
+        .filter(
+            com_id_id=user_com_id,
+            byear=current_byear,
+        )
+    )
+
+    # =====================================================
+    # Search
+    # =====================================================
+
+    search = request.GET.get('search', '').strip()
+
     if search:
         bills = bills.filter(
-        Q(bill_no__icontains=search) |
-        Q(cc_ID__LName__icontains=search) |
-        Q(cc_ID__LLordID__icontains=search)
-    )
+            Q(bill_no__icontains=search)
+            | Q(cc_ID__LLordID__icontains=search)
+            | Q(cc_ID__FName__icontains=search)
+            | Q(cc_ID__LName__icontains=search)
+            | Q(cc_ID__LMobile__icontains=search)
+            | Q(Descr__icontains=search)
+        )
+
+    # =====================================================
+    # Bill Year Filter
+    # =====================================================
+
+    byear_id = request.GET.get('byear', '').strip()
+
+    if byear_id:
+        bills = bills.filter(
+            byear_id=byear_id
+        )
+
+    # =====================================================
+    # Landlord / CC Filter
+    # =====================================================
+
+    landlord_id = request.GET.get('landlord', '').strip()
+
+    if landlord_id:
+        bills = bills.filter(
+            cc_ID_id=landlord_id
+        )
+
+    # =====================================================
+    # SMS Status
+    # =====================================================
+
+    sms_status = request.GET.get('sms_status', '').strip()
+
+    if sms_status:
+        bills = bills.filter(
+            sms_status=sms_status
+        )
+
+    # =====================================================
+    # Date From
+    # =====================================================
+
+    date_from = request.GET.get('date_from', '').strip()
+
+    if date_from:
+        bills = bills.filter(
+            bill_date__gte=date_from
+        )
+
+    # =====================================================
+    # Date To
+    # =====================================================
+
+    date_to = request.GET.get('date_to', '').strip()
+
+    if date_to:
+        bills = bills.filter(
+            bill_date__lte=date_to
+        )
+
+    # =====================================================
+    # Totals
+    #
+    # Calculate totals BEFORE adding Window annotation/order
+    # =====================================================
+
     totals = bills.aggregate(
-        total_credit=Sum('credit_bill'),
-        total_debt=Sum('debt_bill')      
-        
+        total_debt=Coalesce(
+            Sum('debt_bill'),
+            zero_decimal,
+            output_field=decimal_field
+        ),
+        total_credit=Coalesce(
+            Sum('credit_bill'),
+            zero_decimal,
+            output_field=decimal_field
+        ),
     )
-    total_credit = totals['total_credit'] or 0
-    total_debt = totals['total_debt'] or 0
+
+    total_debt = totals['total_debt']
+    total_credit = totals['total_credit']
+
     dues = total_debt - total_credit
-    
-    
+
+    cumulative_credit = total_credit
+
+    # =====================================================
+    # Sort
+    # =====================================================
+
+    sort = request.GET.get(
+        'sort',
+        '-bill_date'
+    ).strip()
+
+    allowed_sort = [
+        'bill_no',
+        '-bill_no',
+
+        'bill_date',
+        '-bill_date',
+
+        'debt_bill',
+        '-debt_bill',
+
+        'credit_bill',
+        '-credit_bill',
+
+        'rtime',
+        '-rtime',
+
+        'sms_status',
+        '-sms_status',
+    ]
+
+    if sort not in allowed_sort:
+        sort = '-bill_date'
+
+    # =====================================================
+    # Cumulative Credit
+    #
+    # IMPORTANT:
+    # Window annotation must be added before Paginator.
+    #
+    # This calculates cumulative credit across ALL filtered
+    # records, not only the records visible on the current page.
+    # =====================================================
+
+    bills = bills.annotate(
+        credit_bill_cumilative_sum=Window(
+            expression=Sum(
+                Coalesce(
+                    F('credit_bill'),
+                    zero_decimal,
+                    output_field=decimal_field
+                )
+            ),
+            order_by=[
+                F('bill_date').asc(),
+                F('bill_no').asc(),
+            ],
+        )
+    )
+
+    # =====================================================
+    # Final Ordering
+    # =====================================================
+
+    bills = bills.order_by(sort)
+
+    # =====================================================
+    # Rows Per Page
+    # =====================================================
+
+    rows_per_page = [
+        10,
+        20,
+        50,
+        100,
+        250,
+        500,
+    ]
+
+    try:
+        per_page = int(
+            request.GET.get(
+                'per_page',
+                20
+            )
+        )
+    except (TypeError, ValueError):
+        per_page = 20
+
+    if per_page not in rows_per_page:
+        per_page = 20
+
+    # =====================================================
+    # Pagination
+    # =====================================================
+
+    paginator = Paginator(
+        bills,
+        per_page
+    )
+
+    page_number = request.GET.get(
+        'page',
+        1
+    )
+
+    page_obj = paginator.get_page(
+        page_number
+    )
+
+    # =====================================================
+    # Filter Dropdown Data
+    # =====================================================
+
+    byears = (
+        Byear.objects
+        .filter(
+            com_id_id=user_com_id
+        )
+        .order_by('-byear')
+    )
+
+    landlords = (
+        Landlord.objects
+        .filter(
+            com_id_id=user_com_id,
+            catagory_id=3
+        )
+        .order_by(
+            'FName',
+            'LName'
+        )
+    )
+
+    # =====================================================
+    # Context
+    # =====================================================
+
     context = {
-        'bills': bills,
-        'start_date': start_date,
-        'end_date': end_date,
+
+        # Use page_obj for the table
+        'bills': page_obj,
+
+        'page_obj': page_obj,
+
+        # Dropdowns
+        'byears': byears,
+        'landlords': landlords,
+
+        # Pagination
+        'per_page': per_page,
+        'rows_per_page': rows_per_page,
+
+        # Filters
         'search': search,
-        'dues' : dues,
-        'totals': totals,
-        
+        'selected_byear': byear_id,
+        'selected_landlord': landlord_id,
+        'selected_sms_status': sms_status,
+        'date_from': date_from,
+        'date_to': date_to,
+
+        # Sorting
+        'selected_sort': sort,
+
+        # Totals
+        'cumulative_credit': cumulative_credit,
+        'total_debt': total_debt,
+        'total_credit': total_credit,
+        'dues': dues,
     }
-    return render(request, "seedbuyer/bill/bill_date_search.html", context)
+
+    return render(
+        request,
+        'seedbuyer/bill/bill_list.html',
+        context
+    )
 
 
 # =========================
 # Bill List
 # =========================
-@login_required
-def sbc_bill_list(request):
-    com_id = get_user_com_id(request.user)
-    byear = request.user.profile.byear
-    bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_date')
-    return render(request, 'seedbuyer/bill/bill_list.html', {'bills': bills})
+# @login_required
+# def sbc_bill_list(request):
+#     com_id = get_user_com_id(request.user)
+#     byear = request.user.profile.byear
+#     bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_date')
+#     return render(request, 'seedbuyer/bill/bill_list.html', {'bills': bills})
 
 
+
+import matplotlib.pyplot as plt
+import io
+import base64
+from django.db.models import Sum, Count
+from django.shortcuts import render
+from django.utils import timezone
+from datetime import datetime, timedelta
+from .models import SBCBill, Landlord, Byear
+from .forms import BillAnalysisForm
+
+def bill_analysis_with_filter(request):
+    form = BillAnalysisForm(request.GET or None)
+    
+    # ডিফল্ট কোয়েরিসেট
+    bills = SBCBill.objects.all()
+    
+    # ফিল্টার অ্যাপ্লাই
+    if form.is_valid():
+        start_date = form.cleaned_data.get('start_date')
+        end_date = form.cleaned_data.get('end_date')
+        landlord = form.cleaned_data.get('landlord')
+        byear = form.cleaned_data.get('byear')
+        
+        if start_date:
+            bills = bills.filter(bill_date__gte=start_date)
+        if end_date:
+            bills = bills.filter(bill_date__lte=end_date)
+        if landlord:
+            bills = bills.filter(cc_ID=landlord)
+        if byear:
+            bills = bills.filter(byear=byear)
+    
+    # বেসিক অ্যানালাইসিস
+    total_debt = bills.aggregate(Sum('debt_bill'))['debt_bill__sum'] or 0
+    total_credit = bills.aggregate(Sum('credit_bill'))['credit_bill__sum'] or 0
+    total_bills = bills.count()
+    net_amount = total_debt - total_credit
+    
+    # চার্ট টাইপ নির্বাচন
+    chart_type = request.GET.get('chart_type', 'line')
+    
+    # === গ্রাফ/চার্ট তৈরি ===
+    chart_image = None
+    
+    if chart_type in ['line', 'bar']:
+        # মাসভিত্তিক ডেটা (লাইন/বার চার্টের জন্য)
+        monthly_data = get_monthly_data(bills)
+        chart_image = create_monthly_chart(monthly_data, chart_type)
+    
+    elif chart_type == 'pie':
+        # পাই চার্টের জন্য ডেটা
+        pie_data = {
+            'ডেবিট': float(total_debt),
+            'ক্রেডিট': float(total_credit)
+        }
+        chart_image = create_pie_chart(pie_data)
+    
+    # ল্যান্ডলর্ড ভিত্তিক বিশ্লেষণ (সব সময়)
+    landlord_analysis = bills.values('cc_ID__name', 'cc_ID__id').annotate(
+        total_debt=Sum('debt_bill'),
+        total_credit=Sum('credit_bill'),
+        bill_count=Count('bill_no')
+    ).order_by('-total_debt')
+    
+    context = {
+        'form': form,
+        'chart_image': chart_image,
+        'chart_type': chart_type,
+        'total_debt': total_debt,
+        'total_credit': total_credit,
+        'total_bills': total_bills,
+        'net_amount': net_amount,
+        'landlord_analysis': landlord_analysis,
+        'filter_active': any(request.GET.values()),
+    }
+    
+    return render(request, 'bill_analysis_filter.html', context)
+
+# === হেল্পার ফাংশন ===
+
+def get_monthly_data(bills):
+    """মাসভিত্তিক ডেবিট ও ক্রেডিট ডেটা সংগ্রহ"""
+    monthly_data = []
+    current_year = timezone.now().year
+    
+    for month in range(1, 13):
+        month_start = datetime(current_year, month, 1)
+        if month == 12:
+            month_end = datetime(current_year, 12, 31, 23, 59, 59)
+        else:
+            month_end = datetime(current_year, month + 1, 1) - timedelta(days=1)
+        
+        month_bills = bills.filter(
+            bill_date__gte=month_start,
+            bill_date__lte=month_end
+        ).aggregate(
+            total_debt=Sum('debt_bill'),
+            total_credit=Sum('credit_bill')
+        )
+        
+        monthly_data.append({
+            'month': f'{month_start.strftime("%B")}',  # মাসের নাম
+            'debt': float(month_bills['total_debt'] or 0),
+            'credit': float(month_bills['total_credit'] or 0)
+        })
+    
+    return monthly_data
+
+def create_monthly_chart(monthly_data, chart_type='line'):
+    """লাইন বা বার চার্ট তৈরি"""
+    months = [d['month'] for d in monthly_data]
+    debts = [d['debt'] for d in monthly_data]
+    credits = [d['credit'] for d in monthly_data]
+    
+    plt.figure(figsize=(12, 6))
+    
+    if chart_type == 'line':
+        plt.plot(months, debts, marker='o', label='ডেবিট (প্রাপ্য)', 
+                color='red', linewidth=2, markersize=8)
+        plt.plot(months, credits, marker='s', label='ক্রেডিট (দেয়)', 
+                color='green', linewidth=2, markersize=8)
+    else:  # বার চার্ট
+        x = range(len(months))
+        width = 0.35
+        plt.bar([i - width/2 for i in x], debts, width, label='ডেবিট', 
+                color='red', alpha=0.7)
+        plt.bar([i + width/2 for i in x], credits, width, label='ক্রেডিট', 
+                color='green', alpha=0.7)
+        plt.xticks(x, months, rotation=45)
+    
+    plt.xlabel('মাস')
+    plt.ylabel('টাকা')
+    plt.title(f'মাসভিত্তিক বিল বিশ্লেষণ - {chart_type.upper()}')
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    
+    return save_chart_to_base64()
+
+def create_pie_chart(data):
+    """পাই চার্ট তৈরি"""
+    plt.figure(figsize=(8, 8))
+    
+    labels = list(data.keys())
+    values = list(data.values())
+    colors = ['#ff6b6b', '#51cf66']  # লাল ও সবুজ
+    
+    # শুধুমাত্র শূন্য নয় এমন ডেটা দেখান
+    non_zero_data = [(l, v) for l, v in zip(labels, values) if v > 0]
+    
+    if non_zero_data:
+        labels, values = zip(*non_zero_data)
+        plt.pie(values, labels=labels, colors=colors[:len(labels)], 
+                autopct='%1.1f%%', startangle=90, explode=[0.05]*len(labels))
+        plt.title('ডেবিট ও ক্রেডিটের অনুপাত')
+    else:
+        plt.text(0.5, 0.5, 'কোন ডেটা নেই', ha='center', va='center')
+    
+    plt.axis('equal')
+    plt.tight_layout()
+    
+    return save_chart_to_base64()
+
+def save_chart_to_base64():
+    """চার্টকে base64 এ কনভার্ট"""
+    buffer = io.BytesIO()
+    plt.savefig(buffer, format='png', dpi=100)
+    buffer.seek(0)
+    image_base64 = base64.b64encode(buffer.getvalue()).decode()
+    buffer.close()
+    plt.close()
+    return image_base64
 # =========================
 # Bill Create
 # =========================
@@ -226,27 +931,56 @@ def sbc_bill_create(request):
     profile = get_user_com_profile(request.user)
 
     if request.method == 'POST':
-        form = SBCBillForm(request.POST, request.FILES)
+
+        form = SBCBillForm(
+            request.POST,
+            request.FILES,
+            company=profile.com_id
+        )
+
         if form.is_valid():
+
             bill = form.save(commit=False)
 
-            # auto fields
+            # Auto fields
             bill.entryperson = profile.login_emp
-            bill.byear = profile.byear
+            bill.byear = form.cleaned_data['byear']
             bill.com_id = profile.com_id
             bill.rtime = timezone.now()
-            
+
+            # print(
+            #     f"com_id: {profile.com_id}, "
+            #     f"byear: {bill.byear}, "
+            #     f"login_emp: {profile.login_emp}"
+            # )
 
             bill.save()
-            messages.success(request, "SBC Bill সফলভাবে সংরক্ষণ করা হয়েছে।")
-            return redirect('seedbuyer:sbc_bill_list')
-        else:
-            print(form.errors)  # 👈 debug
-            messages.error(request, "ফর্মে ভুল আছে।")
-    else:
-        form = SBCBillForm()
 
-    return render(request, 'seedbuyer/bill/bill_form.html', {'form': form})
+            messages.success(
+                request,
+                "SBC Bill সফলভাবে সংরক্ষণ করা হয়েছে।"
+            )
+
+            return redirect('seedbuyer:sbc_bill_create')
+
+        else:
+            print(form.errors)
+            messages.error(
+                request,
+                "ফর্মে ভুল আছে।"
+            )
+
+    else:
+
+        form = SBCBillForm(
+            company=profile.com_id
+        )
+
+    return render(
+        request,
+        'seedbuyer/bill/bill_form.html',
+        {'form': form}
+    )
 
 
 
@@ -255,22 +989,56 @@ def sbc_bill_create(request):
 @login_required
 def sbc_bill_edit(request, bill_no):
     profile = get_user_com_profile(request.user)
-    bill = get_object_or_404(SBCBill, bill_no=bill_no)
+
+    bill = get_object_or_404(
+        SBCBill,
+        bill_no=bill_no,
+        com_id=profile.com_id
+    )
 
     if request.method == 'POST':
-        form = SBCBillForm(request.POST, request.FILES, instance=bill)
+
+        form = SBCBillForm(
+            request.POST,
+            request.FILES,
+            instance=bill,
+            company=profile.com_id
+        )
+
         if form.is_valid():
+
             bill = form.save(commit=False)
+
             bill.com_id = profile.com_id
-            bill.byear = profile.byear
             bill.entryperson = profile.login_emp
+
+            # Keep selected Business Year from form
+            bill.byear = form.cleaned_data['byear']
+
             bill.save()
+
+            messages.success(
+                request,
+                "SBC Bill সফলভাবে Update করা হয়েছে।"
+            )
+
             return redirect('seedbuyer:sbc_bill_list')
+
     else:
-        form = SBCBillForm(instance=bill)
 
-    return render(request, 'seedbuyer/bill/bill_form.html', {'form': form})
+        form = SBCBillForm(
+            instance=bill,
+            company=profile.com_id
+        )
 
+    return render(
+        request,
+        'seedbuyer/bill/bill_form.html',
+        {'form': form}
+    )
+
+
+    
 from django.db.models import (
     Sum, F, FloatField, ExpressionWrapper,
     Count, Case, When, Value
@@ -281,7 +1049,7 @@ def sbc_total_bill(request):
     com_id = get_user_com_id(request.user)
     byear = request.user.profile.byear
     bills = SBCBill.objects.filter(
-        cc_ID__category=4,
+        cc_ID__catagory_id=3,
         com_id=com_id,
         byear=byear,
     )
@@ -361,7 +1129,7 @@ def sbc_buyer_bill_detail(request, buyer_id):
 
     # Fetch bills as QuerySet
     bills_qs = SBCBill.objects.filter(
-        cc_ID__category=4,
+        cc_ID__catagory=3,
         com_id=com_id,
         byear=byear,
         cc_ID=buyer
@@ -384,7 +1152,7 @@ def sbc_buyer_bill_detail(request, buyer_id):
 
     if last_bill:
         # Calculate due and paid_percent for last_bill
-        last_bill.due = (last_bill.debt_bill or Decimal('0.0')) - (last_bill.credit_bill or Decimal('0.0'))
+        last_bill.due = ((last_bill.debt_bill or Decimal('0.0')) - (last_bill.credit_bill or Decimal('0.0'))) or Decimal('0.0')
         last_bill.bill_date = last_bill.bill_date
         last_bill.credit_bill = last_bill.credit_bill or Decimal('0.0')
 
@@ -422,6 +1190,177 @@ def sbc_bill_delete(request, bill_no):
         return redirect('seedbuyer:sbc_bill_list')
 
     return render(request, 'seedbuyer/bill/bill_confirm_delete.html', {'bill': bill})
+
+# ==============================================
+# CSV EXPORT VIEW ⭐ (Your main requirement)
+# ==============================================
+@login_required
+def export_sbc_bill_csv(request):
+    """Export SBC bills to CSV file"""
+    
+    # Get all bills with related data
+    bills = SBCBill.objects.select_related(
+        'cc_ID', 'entryperson', 'byear', 'com_id'
+    ).all().order_by('-bill_date')
+    
+    # Apply filters if needed (optional)
+    from_date = request.GET.get('from_date', '')
+    to_date = request.GET.get('to_date', '')
+    
+    if from_date:
+        bills = bills.filter(bill_date__gte=from_date)
+    if to_date:
+        bills = bills.filter(bill_date__lte=to_date)
+    
+    # Create CSV response
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="sbc_bills_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv"'
+    
+    # Create CSV writer
+    writer = csv.writer(response)
+    
+    # Write headers (Bengali or English)
+    writer.writerow([
+        'Bill No',
+        'Bill Date',
+        'ID',
+        'Landlord Name',
+        'Landlord Phone',
+        'Debit Bill',
+        'Credit Bill',
+        'Description',
+        'Entry Person',
+        'Financial Year',
+        'Company',
+        'SMS Status',
+        'Created Time'
+    ])
+    
+    # Write data rows
+    for bill in bills:
+        writer.writerow([
+            bill.bill_no,
+            bill.bill_date.strftime('%d-%m-%Y') if bill.bill_date else '',
+            bill.cc_ID,
+            bill.cc_ID.FName if bill.cc_ID else '',
+            bill.cc_ID.LMobile if bill.cc_ID and hasattr(bill.cc_ID, 'LMobile') else '',
+            float(bill.debt_bill),
+            float(bill.credit_bill),
+            bill.Descr or '',
+            bill.entryperson.em_Name if bill.entryperson else '',
+            bill.byear.byear if bill.byear else '',
+            bill.com_id.cname if bill.com_id else '',
+            bill.sms_status,
+            bill.rtime.strftime('%d-%m-%Y %H:%M:%S') if bill.rtime else ''
+        ])
+    
+    return response
+
+import csv
+import io
+from django.http import HttpResponse
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.core.paginator import Paginator
+from datetime import datetime
+from .models import SBCBill, Landlord, Employee_Info, Byear, Company
+from django.contrib import messages
+from django.utils import timezone
+
+
+# ==============================================
+# BILL DETAIL VIEW
+# ==============================================
+@login_required
+def sbc_bill_detail(request, bill_no):
+    """Display single bill details"""
+    
+    bill = get_object_or_404(
+        SBCBill.objects.select_related('cc_ID', 'entryperson', 'byear', 'com_id'),
+        bill_no=bill_no
+    )
+    
+    context = {
+        'bill': bill,
+    }
+    
+    return render(request, 'seedbuyer/bill/bill_detail.html', context)
+
+
+# ==============================================
+# CSV EXPORT WITH FILTERS (Advanced)
+# ==============================================
+@login_required
+def export_sbc_bill_csv_filtered(request):
+    """Export filtered SBC bills to CSV"""
+    
+    bills = SBCBill.objects.select_related(
+        'cc_ID', 'entryperson', 'byear', 'com_id'
+    ).all()
+    
+    # Apply filters from request
+    search = request.GET.get('search', '')
+    if search:
+        bills = bills.filter(
+            Q(bill_no__icontains=search) |
+            Q(cc_ID__FName__icontains=search)
+        )
+    
+    from_date = request.GET.get('from_date', '')
+    if from_date:
+        bills = bills.filter(bill_date__gte=from_date)
+    
+    to_date = request.GET.get('to_date', '')
+    if to_date:
+        bills = bills.filter(bill_date__lte=to_date)
+    
+    # Also apply any other filters
+    landlord_filter = request.GET.get('landlord', '')
+    if landlord_filter:
+        bills = bills.filter(cc_ID_id=landlord_filter)
+    
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="sbc_bills_filtered_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv"'
+    
+    writer = csv.writer(response)
+    
+    # Write headers
+    writer.writerow([
+        'বিল নম্বর',  # Bengali headers
+        'তারিখ',
+        'আইডিনং',
+        'জমিদারের নাম',
+        'ডেবিট',
+        'ক্রেডিট',
+        'বিবরণ',
+        'প্রবেশকারী',
+        'অর্থবছর',
+        'কোম্পানি',
+        'এসএমএস স্ট্যাটাস'
+    ])
+    
+    for bill in bills:
+        writer.writerow([
+            bill.bill_no,
+            bill.bill_date.strftime('%d-%m-%Y'),
+            bill.cc_ID if bill.cc_ID else '',
+            bill.cc_ID,
+            bill.cc_ID.FName if bill.cc_ID and hasattr(bill.cc_ID, 'FName')  else 'No Name',
+            float(bill.debt_bill),
+            float(bill.credit_bill),
+            bill.Descr or '',
+            bill.entryperson.em_Name if bill.entryperson else '',
+            bill.byear.byear if bill.byear else '',
+            bill.com_id.cname if bill.com_id else '',
+            bill.sms_status
+        ])
+    
+    return response
+
+
+
+
 
 
 #==================================
@@ -559,7 +1498,7 @@ def seed_loss_profit_info(request):
     user_profile = request.user.profile
     user_com_id = user_profile.com_id
     user_byear = user_profile.byear
-    
+   
     
     # Basic Expenses
     total_basic_expenses = BasicExpanseOffice.objects.filter(
@@ -587,12 +1526,13 @@ def seed_loss_profit_info(request):
     total_amount = totals['total_amount'] or 0
     avg_rate = total_amount / total_seed if total_seed > 0 else 0
 
-    # Seed Production Info
-    landlords = Landlord.objects.filter(com_id=user_com_id, category_id=3 )
+    # Seed Production Inf
+    landlords = Landlord.objects.filter(com_id=user_com_id, catagory=4 )
     total_SeedProductionInfo = SeedProductionInfo.objects.filter(
         person__in = landlords,   # FIXED (lowercase landlord)
         byear=user_byear,
-    )
+    )    
+    
     total_info = total_SeedProductionInfo.aggregate(
         total_seed=Sum('quantity'),
         total_price=Sum('total_price')
@@ -608,8 +1548,7 @@ def seed_loss_profit_info(request):
     business_percntage =( profit_loss / total_cost) * 100 if total_cost > 0 else 0
     total_purchase_cost_rate =(total_rate_info + avg_basic_expenses_interest)
     P_L_rate = (avg_rate - total_purchase_cost_rate) if total_purchase_cost_rate > 0 else 0
-    unsale_seed = (total_seed_info - total_seed) if total_seed_info > total_seed else 0
-    
+    unsale_seed = (total_seed_info - total_seed) if total_seed_info > total_seed else 0  
     
 
     context = {

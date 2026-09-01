@@ -1,0 +1,172 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}All Groups - Permissions Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <!-- মেসেজ দেখানো -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-users"></i> All Groups
+                        <span class="badge bg-light text-dark ms-2">{{ total_groups }}</span>
+                    </h4>
+                    <div><a href="{% url 'permissions:group_create' %}"
+                              class="btn btn-success btn-sm">
+                               Add Group
+                          </a>
+                   </div>
+                    <div>
+                        <a href="{% url 'admin:auth_group_add' %}" class="btn btn-success btn-sm" target="_blank">
+                            <i class="fas fa-plus"></i> Create New Group
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- সার্চ ফর্ম -->
+                    <form method="get" class="mb-4">
+                        <div class="input-group">
+                            <input type="text" 
+                                   name="search" 
+                                   class="form-control" 
+                                   placeholder="Search groups by name..." 
+                                   value="{{ search_query }}">
+                            <button class="btn btn-outline-primary" type="submit">
+                                <i class="fas fa-search"></i> Search
+                            </button>
+                            {% if search_query %}
+                                <a href="{% url 'permissions:group_list' %}" class="btn btn-outline-danger">
+                                    <i class="fas fa-times"></i> Clear
+                                </a>
+                            {% endif %}
+                        </div>
+                    </form>
+
+                    <!-- গ্রুপ কার্ড লিস্ট -->
+                    {% if groups %}
+                        <div class="row">
+                            {% for group in groups %}
+                                <div class="col-md-4 col-lg-3 mb-4">
+                                    <div class="card h-100 shadow-sm hover-shadow">
+                                        <div class="card-body">
+                                            <div class="d-flex align-items-center mb-3">
+                                                <div class="avatar-circle bg-primary text-white me-2">
+                                                    <i class="fas fa-user-group"></i>
+                                                </div>
+                                                <h5 class="card-title mb-0">{{ group.name }}</h5>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <span class="badge bg-info">
+                                                    <i class="fas fa-lock"></i> 
+                                                    {{ group.permission_count }} Permissions
+                                                </span>
+                                            </div>
+                                            
+                                            <div class="btn-group w-100" role="group">
+                                                <a href="{% url 'permissions:group_permissions_list' group.id %}" 
+                                                   class="btn btn-outline-primary btn-sm">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                                <a href="{% url 'permissions:remove_all_group_permissions' group.id %}" 
+                                                   class="btn btn-outline-danger btn-sm"
+                                                   onclick="return confirm('Are you sure you want to remove ALL permissions from "{{ group.name }}"? This action cannot be undone!')">
+                                                    <i class="fas fa-trash"></i> Remove All
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- পেজিনেশন -->
+                        {% if is_paginated %}
+                            <nav aria-label="Page navigation">
+                                <ul class="pagination justify-content-center">
+                                    {% if page_obj.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}">
+                                                <i class="fas fa-angle-double-left"></i>
+                                            </a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                                <i class="fas fa-angle-left"></i>
+                                            </a>
+                                        </li>
+                                    {% endif %}
+
+                                    {% for num in page_obj.paginator.page_range %}
+                                        {% if page_obj.number == num %}
+                                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                            <li class="page-item">
+                                                <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                                    {{ num }}
+                                                </a>
+                                            </li>
+                                        {% endif %}
+                                    {% endfor %}
+
+                                    {% if page_obj.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                                <i class="fas fa-angle-right"></i>
+                                            </a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                                                <i class="fas fa-angle-double-right"></i>
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
+                        {% endif %}
+
+                    {% else %}
+                        <div class="alert alert-info text-center py-5">
+                            <i class="fas fa-info-circle fa-3x mb-3"></i>
+                            <h5>No Groups Found</h5>
+                            <p class="mb-3">There are no groups in the system yet.</p>
+                            <a href="{% url 'admin:auth_group_add' %}" class="btn btn-primary" target="_blank">
+                                <i class="fas fa-plus"></i> Create First Group
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hover-shadow:hover {
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+        transition: all 0.3s ease;
+    }
+    .avatar-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+</style>
+{% endblock %}
