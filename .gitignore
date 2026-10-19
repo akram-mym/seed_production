@@ -10,21 +10,25 @@ __pycache__/
 db.sqlite3
 media/
 staticfiles/
-.env
 
-# Virtual environment
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Virtual environments
 venv/
 .venv/
 env/
+
+# Logs
+logs/
+*.log
 
 # React / Node
 node_modules/
 dist/
 build/
-
-# Environment variables
-.env.*
-!.env.example
 
 # IDE
 .vscode/
@@ -33,6 +37,3 @@ build/
 # OS files
 .DS_Store
 Thumbs.db
-
-logs/
-*.log
