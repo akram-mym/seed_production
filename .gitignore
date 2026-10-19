@@ -37,3 +37,6 @@ Thumbs.db
 # Logs
 *.log
 
+# Log files
+logs/
+*.log
