@@ -1,0 +1,150 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    @page { size: A4; margin: 15mm; }
+    body {
+        font-family: "Times New Roman", Georgia, serif;
+        color: #111;
+        margin: 0;
+        padding: 0;
+        font-size: 20px;
+    }
+    .page { page-break-after: always; padding: 10px 20px; }
+    .page:last-child { page-break-after: auto; }
+
+    /* ---- Header ---- */
+    .report-header { text-align: center; margin-bottom: 18px; }
+    .report-header .company-name {
+        font-size: 22px; font-weight: bold; letter-spacing: 1px;
+    }
+    .report-header .period {
+        font-size: 16px; margin-top: 8px;
+    }
+    .report-header .period strong { font-weight: bold; }
+
+    /* ---- Table ---- */
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td {
+        padding: 7px 10px;
+        border-bottom: 1px solid #ccc;
+        text-align: left;
+        vertical-align: top;
+    }
+    th {
+        background: #f2f2f2;
+        font-weight: bold;
+        border-top: 2px solid #333;
+        border-bottom: 2px solid #333;
+    }
+    td.num, th.num { text-align: right; }
+    td.sl, th.sl { text-align: center; width: 60px; }
+    tfoot td {
+        font-weight: bold;
+        border-top: 2px solid #333;
+        border-bottom: 2px solid #333;
+        font-size: 20px;
+    }
+    tr:nth-child(even) td { background: #fafafa; }
+
+    /* ---- Signatures ---- */
+    .signature-block {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 80px;
+    }
+    .signature-block .sig {
+        width: 45%;
+        text-align: center;
+        border-top: 1px solid #333;
+        padding-top: 6px;
+    }
+
+    /* ---- Filter bar (screen-only) ---- */
+    .filters {
+        display: flex; gap: 10px; flex-wrap: wrap;
+        padding: 10px 20px; margin-bottom: 10px;
+        background: #f7f7f7; border: 1px solid #ddd;
+    }
+    .filters select, .filters input, .filters button {
+        padding: 5px 8px; font-size: 13px;
+    }
+    @media print {
+        .filters, .no-print { display: none !important; }
+        .page { page-break-after: always; }
+        .page:last-child { page-break-after: auto; }
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+{% include 'bills/bill_header.html' %}
+
+<!-- ================= Filter bar (screen only) ================= -->
+<form class="filters no-print" method="get">
+    <label>Year:
+        <input type="number" name="year" value="{{ year }}" placeholder="Year">
+    </label>
+
+    <label>Customer:
+        <select name="customer">
+            <option value="">-- All Customers --</option>
+            {% for l in landlords %}
+                <option value="{{ l.pk }}" {% if selected_customer == l.pk|stringformat:"s" %}selected{% endif %}>
+                    {{ l }}
+                </option>
+            {% endfor %}
+        </select>
+    </label>
+
+    <button type="submit">Filter</button>
+    <button type="button" onclick="window.print()">🖨 Print / Save PDF</button>
+</form>
+
+<!-- ================= Report ================= -->
+<div class="page">
+    <div class="report-header">
+        <div class="company-name">
+            {{ company.cname|default:"Sonali Agro firm" }}
+        </div>
+        <div class="period">
+            <strong>Year: {{ year }}</strong>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="sl">SL</th>
+                <th>Month</th>
+                <th class="num" style="width:180px;">Paid Amount Tk.</th>
+                <th class="num" style="width:180px;">Cum. Total Tk</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in months_data %}
+            <tr>
+                <td class="sl">{{ row.sl|stringformat:"02d" }}</td>
+                <td>{{ row.month_label }}</td>
+                <td class="num">{{ row.amount|floatformat:2 }}</td>
+                <td class="num">{{ row.cum_total|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="2" style="text-align:right;">Total=</td>
+                <td class="num"><strong>{{ grand_total|floatformat:2 }}</strong></td>
+                <td class="num"><strong>{{ grand_total|floatformat:2 }}</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="signature-block">
+        {% for sig in signatures %}
+            <div class="sig">{{ sig }}</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock content %}

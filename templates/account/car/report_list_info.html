@@ -1,0 +1,174 @@
+<!-- account/templates/car/report_list_info.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} - ড্রাইভ ট্র্যাকার{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- হেডার সেকশন -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="text-primary font-weight-bold">🚗 ড্রাইভ রিপোর্ট লিস্ট</h2>
+        <span class="badge bg-secondary p-2">মোট রিপোর্ট: {{ total_summary.total_count|default:0 }} টি</span>
+    </div>
+
+    <!-- টোটাল সামারি কার্ড সেকশন -->
+    <div class="row g-3 mb-4">
+        <!-- জমানো টাকা এবং খরচ -->
+        <div class="col-md-3">
+            <div class="card bg-success text-white shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase opacity-75">মোট জমা (Deposited)</h6>
+                    <h3 class="card-text">৳{{ total_summary.total_deposited|default:0 }}</h3>                    
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-danger text-white shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase opacity-75">মোট খরচ (Expenses)</h6>
+                    <h3 class="card-text">৳{{ total_expenses|default:0 }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-dark shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase opacity-75">মোট ড্রাইভ কিমি</h6>
+                    <h3 class="card-text">{{ total_summary.total_drive_km|default:0 }} KM</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase opacity-75">প্রতি কিমি খরচ (Per KM Cost)</h6>
+                    <h3 class="card-text">৳{{ per_km_cost|default:0 }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- অতিরিক্ত সামারি (জ্বালানি ও ড্রাইভার বিল) -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-left-primary shadow-sm">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">মোট ফুয়েল খরচ:</span>
+                    <span class="text-dark fw-bold float-end">৳{{ total_fuel|default:0 }}
+                    (per:<small>৳{{ per_total_fuel_cost|default:0|floatformat:2 }}</small>)</span>
+                    <hr class="my-1">
+                    <div class="small text-muted">
+                        LPG: ৳{{ total_summary.total_fuel_lpg|default:0 }} | 
+                        Petrol: ৳{{ total_summary.total_fuel_petrol|default:0 }} | 
+                        Others: ৳{{ total_summary.total_motor_others|default:0 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-left-info shadow-sm">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">মোট ড্রাইভার বিল:</span>
+                    <span class="text-dark fw-bold float-end">৳{{ total_driver_bill|default:0 }}
+                    (per:<small>৳{{ per_km_driver_bill|default:0|floatformat:2 }}</small>)</span>
+                    <hr class="my-1">
+                    <div class="small text-muted">
+                        Salary: ৳{{ total_summary.total_driver_salary|default:0 }} | 
+                        Allowance: ৳{{ total_summary.total_daily_allowances|default:0 }} | 
+                        Tour: ৳{{ total_summary.total_tour_bill|default:0 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-left-warning shadow-sm">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">মোট অন্যান্য বিল:</span>
+                    <span class="text-dark fw-bold float-end">৳{{ total_others_cost|floatformat:2 }}
+                    (per:<small>৳{{ per_total_others_cost|default:0|floatformat:2 }}</small>)</span>
+                    <hr class="my-1">                   
+                    <div class="small text-muted">
+                        <!-- অন্যান্য খরচ (Trol + Others): ৳{{ total_summary.total_trol|add:total_summary.total_others|default:0 }} -->
+                        Trol: ৳{{ total_summary.total_trol|default:0 }} |
+                        Others: ৳{{ total_summary.total_others|default:0 }}
+                    </div>                   
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <a href="{% url 'account:report_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-success">Back
+                </a>
+    <!-- ড্রাইভ রিপোর্ট টেবিল -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold text-secondary">
+            📋 ড্রাইভ রিপোর্টের বিস্তারিত তালিকা
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>তারিখ</th>
+                            <th>ড্রাইভ (KM)</th>
+                            <th>জমা (৳)</th>
+                            <th>ফুয়েল (LPG/Petrol/Motor)</th>
+                            <th>ড্রাইভার বিল (Salary/Allow/Tour)</th>
+                            <th>Trol / Others</th>
+                            <th class="text-center">অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for report in reports %}
+                        <tr>                            
+                            <td class="fw-bold"><a href="{% url 'account:report_list_info_search' month=report.drive_day|date:'m' %}" >{{ report.drive_day|date:"d M, Y" }}</a></td>
+                            <td><span class="badge bg-light text-dark border">{{ report.drive_km }} KM</span></td>
+                            <td class="text-success fw-bold">৳{{ report.deposited_amount }}</td>
+                            <td>
+                                <small>
+                                    LPG: ৳{{ report.fuel_LPG }} <br>
+                                    Pet: ৳{{ report.fuel_petrol }} <br>
+                                    Mot: ৳{{ report.motor_others }}
+                                </small>
+                            </td>
+                            <td>
+                                <small>
+                                    Sal: ৳{{ report.driver_salary }} <br>
+                                    Allow: ৳{{ report.daily_allowances }} <br>
+                                    Tour: ৳{{ report.tour_bill }}
+                                </small>
+                            </td>
+                            <td>
+                                <small>
+                                    Trol: ৳{{ report.trol }} <br>
+                                    Oth: ৳{{ report.others }}
+                                </small>
+                            </td>
+                            <td class="text-center">
+                                <!-- আপনার ভিউ বা ইউআরএল এর নাম অনুযায়ী নিচের লিংকগুলো পরিবর্তন করে নিবেন -->
+                                <a href="{% url 'account:report_update' report.pk %}" class="btn btn-sm btn-outline-primary">
+                                  <i class="fas fa-eye"></i> দেখুন</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">কোনো ড্রাইভ রিপোর্ট খুঁজে পাওয়া যায়নি।</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- কিছু কাস্টম স্টাইল (ঐচ্ছিক) -->
+<a href="{% url 'account:report_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-success">Back
+                </a>
+<style>
+    .border-left-primary { border-left: 4px solid #0d6efd; }
+    .border-left-info { border-left: 4px solid #0dcaf0; }
+    .border-left-warning { border-left: 4px solid #ffc107; }
+</style>
+{% endblock %}

@@ -91,6 +91,148 @@
         }
 
         /* =========================================================
+           Responsive Multi-level Navbar
+           ========================================================= */
+
+        /* Desktop: submenu opens to the right */
+        @media (min-width: 992px) {
+            .dropdown-submenu > .dropdown-menu {
+                display: none;
+                position: absolute;
+                top: 0;
+                left: 100%;
+                margin-top: 0;
+                margin-left: 0.15rem;
+            }
+
+            .dropdown-submenu:hover > .dropdown-menu,
+            .dropdown-submenu > .dropdown-menu.show {
+                display: block;
+            }
+
+            .dropdown-submenu > .dropdown-toggle::after {
+                float: right;
+                margin-top: 0.55em;
+                transform: rotate(-90deg);
+            }
+        }
+
+        /* Tablet/mobile: nested submenu becomes an accordion */
+        @media (max-width: 991.98px) {
+            .navbar-collapse {
+                max-height: calc(100vh - 70px);
+                overflow-y: auto;
+                padding: 0.5rem 0;
+            }
+
+            .navbar-nav {
+                width: 100%;
+            }
+
+            .navbar-nav .nav-item {
+                width: 100%;
+            }
+
+            .navbar-nav .nav-link {
+                padding: 0.75rem 0.9rem;
+            }
+
+            .navbar-nav .dropdown-menu {
+                position: static !important;
+                float: none;
+                width: 100%;
+                margin: 0;
+                border: 0;
+                border-radius: 0;
+                box-shadow: none;
+                background: rgba(0, 0, 0, 0.08);
+            }
+
+            .navbar-nav .dropdown-menu .dropdown-item {
+                white-space: normal;
+                padding: 0.65rem 1.5rem;
+            }
+
+            .dropdown-submenu {
+                width: 100%;
+            }
+
+            .dropdown-submenu > .dropdown-menu {
+                display: none;
+                padding-left: 0.75rem;
+                background: rgba(0, 0, 0, 0.05);
+            }
+
+            .dropdown-submenu > .dropdown-menu.show {
+                display: block;
+            }
+
+            .dropdown-submenu > .dropdown-toggle {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .dropdown-submenu > .dropdown-toggle::after {
+                transition: transform 0.2s ease;
+            }
+
+            .dropdown-submenu.open > .dropdown-toggle::after {
+                transform: rotate(180deg);
+            }
+
+            .navbar-nav .dropdown-divider {
+                margin: 0.35rem 0;
+            }
+
+            #navbarNav > .d-flex {
+                width: 100%;
+                margin-top: 0.5rem;
+                padding-top: 0.75rem;
+                border-top: 1px solid rgba(255, 255, 255, 0.18);
+            }
+
+            #navbarNav > .d-flex .topbar {
+                width: 100%;
+                margin-left: 0 !important;
+                border-left: 0;
+                padding: 0.5rem 0;
+            }
+
+            #navbarNav > .d-flex .btn {
+                margin-top: 0.35rem;
+            }
+        }
+
+        @media (max-width: 576px) {
+            .navbar {
+                padding-top: 0.55rem;
+                padding-bottom: 0.55rem;
+            }
+
+            .navbar-brand {
+                font-size: 1rem;
+            }
+
+            .navbar-toggler {
+                padding: 0.3rem 0.5rem;
+            }
+
+            .navbar-collapse {
+                max-height: calc(100vh - 60px);
+            }
+
+            .navbar-nav .dropdown-menu {
+                font-size: 0.95rem;
+            }
+
+            .navbar-nav .dropdown-menu .dropdown-item {
+                padding-top: 0.6rem;
+                padding-bottom: 0.6rem;
+            }
+        }
+
+        /* =========================================================
            Employee Permission Watch
            ========================================================= */
         .employee-permission-watch {
@@ -277,6 +419,8 @@
                         <li><a class="dropdown-item" href="{% url 'account:main_dashboard' %}">Main Dashboard</a></li>
                         <li><a class="dropdown-item" href="{% url 'investment:balance_sheet_01' %}">Balance Sheet 01</a></li>
                         <li><a class="dropdown-item" href="{% url 'account:emp_permition_create' %}">Employee B Year Permit</a></li>
+                        <li><a class="dropdown-item" href="{% url 'account:add_employee_form' %}">Add Employee </a></li>
+                        
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{% url 'permissions:group_list' %}">Group List Create</a></li>
                         <li><a class="dropdown-item" href="{% url 'permissions:role_group_create' %}">Role Group Create</a></li>
@@ -441,6 +585,8 @@
                         <li><a class="dropdown-item" href="{% url 'account:common_expense_list' %}">Common Expense List</a></li>
                         <li><a class="dropdown-item" href="{% url 'account:block_list' %}">Block & Employee</a></li>
                         <li><a class="dropdown-item" href="{% url 'account:byear_list' %}">Byear List</a></li>
+                        <li><a class="dropdown-item" href="{% url 'account:report_list' %}">Car Report</a></li>
+
                        
                     </ul>
                 </li>
@@ -472,10 +618,15 @@
                             <i class="fas fa-tachometer-alt me-1"></i>Dashboard
                         </a>
                         
-                        <a class="btn btn-sm btn-outline-light ms-2" 
-                           href="{% url 'account:user_logout' %}">
-                            <i class="fas fa-sign-out-alt me-1"></i>Logout
-                        </a>
+                        <form method="post" 
+                            action="{% url 'account:user_logout' %}" 
+                            style="display:inline;">
+                            {% csrf_token %}
+                            <button type="submit" 
+                                    class="btn btn-sm btn-outline-light ms-2">
+                                <i class="fas fa-sign-out-alt me-1"></i>Logout
+                            </button>
+                        </form>
                     </div>
                 {% else %}
                     <div class="topbar text-white">
@@ -567,26 +718,81 @@
      ========================================================= -->
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    // Multi-level dropdown
-    document.querySelectorAll('.dropdown-submenu .dropdown-toggle').forEach(function(element) {
+    /*
+     * Responsive multi-level dropdown
+     *
+     * Desktop (>= 992px):
+     *   - submenu opens on hover
+     *   - click also toggles the submenu
+     *
+     * Mobile/tablet (< 992px):
+     *   - submenu opens as an accordion
+     *   - tapping a submenu parent does not close the main Bootstrap dropdown
+     */
+
+    document.querySelectorAll('.dropdown-submenu > .dropdown-toggle').forEach(function(element) {
         element.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            
-            let submenu = this.nextElementSibling;
+
+            const submenu = this.nextElementSibling;
             if (!submenu) return;
-            
-            submenu.classList.toggle("show");
-            
-            // Close other open submenus
-            let siblings = this.parentElement.parentElement.querySelectorAll('.dropdown-menu.show');
-            siblings.forEach(function(el) {
-                if (el !== submenu) {
-                    el.classList.remove('show');
-                }
-            });
+
+            const parent = this.parentElement;
+            const isOpen = submenu.classList.contains('show');
+
+            const parentContainer = parent.parentElement;
+
+            if (parentContainer) {
+                parentContainer.querySelectorAll('.dropdown-submenu > .dropdown-menu.show')
+                    .forEach(function(openMenu) {
+                        if (openMenu !== submenu) {
+                            openMenu.classList.remove('show');
+
+                            const openParent = openMenu.parentElement;
+                            if (openParent) {
+                                openParent.classList.remove('open');
+                            }
+                        }
+                    });
+            }
+
+            submenu.classList.toggle('show', !isOpen);
+            parent.classList.toggle('open', !isOpen);
         });
     });
+
+    // Reset nested submenu state when the main Bootstrap dropdown closes.
+    document.querySelectorAll('.navbar .dropdown').forEach(function(dropdown) {
+        dropdown.addEventListener('hidden.bs.dropdown', function() {
+            this.querySelectorAll('.dropdown-submenu > .dropdown-menu.show')
+                .forEach(function(menu) {
+                    menu.classList.remove('show');
+                });
+
+            this.querySelectorAll('.dropdown-submenu.open')
+                .forEach(function(item) {
+                    item.classList.remove('open');
+                });
+        });
+    });
+
+    // Reset nested submenu state when the mobile navbar collapses.
+    const navbarCollapse = document.getElementById('navbarNav');
+
+    if (navbarCollapse) {
+        navbarCollapse.addEventListener('hidden.bs.collapse', function() {
+            this.querySelectorAll('.dropdown-submenu > .dropdown-menu.show')
+                .forEach(function(menu) {
+                    menu.classList.remove('show');
+                });
+
+            this.querySelectorAll('.dropdown-submenu.open')
+                .forEach(function(item) {
+                    item.classList.remove('open');
+                });
+        });
+    }
 });
 </script>
 
@@ -662,135 +868,151 @@ document.addEventListener('DOMContentLoaded', function() {
 document.addEventListener("DOMContentLoaded", function() {
     const watch = document.getElementById("employeePermissionWatch");
     if (!watch) return;
-    
+
     const employeeName = document.getElementById("epwEmployeeName");
-    const currentYear = document.getElementById("epwCurrentYear");
-    const nextYear = document.getElementById("epwNextYear");
-    const countdown = document.getElementById("epwCountdown");
-    const closeButton = document.getElementById("closePermissionWatch");
-    
-    let permissionEnd = null;
-    let updateSent = false;
-    let manuallyClosed = false;
-    
-    if (sessionStorage.getItem("permission_watch_closed") === "1") {
-        manuallyClosed = true;
-    }
-    
+    const currentYear  = document.getElementById("epwCurrentYear");
+    const nextYear     = document.getElementById("epwNextYear");
+    const countdown    = document.getElementById("epwCountdown");
+    const closeButton  = document.getElementById("closePermissionWatch");
+
+    // ✅ URL — Django reverse দিয়ে, hardcode নয়
+    const PERMISSION_URL = "{% url 'account:employee_permission_status' %}";
+    const UPDATE_URL     = "{% url 'account:update_employee_to_current_byear' %}";
+
+    let permissionEnd  = null;
+    let countdownTimer = null;        // setInterval ID
+    let updateAttempts = 0;           // retry counter
+    let updateInFlight = false;       // double-fire ঠেকাতে
+    let manuallyClosed = sessionStorage.getItem("permission_watch_closed") === "1";
+
+    // ── Close button ───────────────────────────────────────
     if (closeButton) {
         closeButton.addEventListener("click", function() {
             manuallyClosed = true;
             watch.classList.add("d-none");
             sessionStorage.setItem("permission_watch_closed", "1");
+            stopCountdown();
         });
     }
-    
+
+    // ── CSRF ───────────────────────────────────────────────
     function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== "") {
-            const cookies = document.cookie.split(";");
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === name + "=") {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
+        if (!document.cookie) return null;
+        for (const cookie of document.cookie.split(";")) {
+            const c = cookie.trim();
+            if (c.startsWith(name + "=")) {
+                return decodeURIComponent(c.slice(name.length + 1));
             }
         }
-        return cookieValue;
+        return null;
     }
-    
-    function formatTime(milliseconds) {
-        let totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
-        totalSeconds = totalSeconds % 3600;
-        const minutes = Math.floor(totalSeconds / 60);
-        const seconds = totalSeconds % 60;
-        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+    // ── Time formatter ─────────────────────────────────────
+    function formatTime(ms) {
+        let s = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(s / 3600);  s %= 3600;
+        const m = Math.floor(s / 60);    s %= 60;
+        return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     }
-    
+
+    function stopCountdown() {
+        if (countdownTimer) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+    }
+
+    // ── Countdown tick ─────────────────────────────────────
     function runCountdown() {
-        if (!permissionEnd || updateSent) return;
-        const now = new Date();
-        const remaining = permissionEnd - now;
-        
+        if (!permissionEnd) return;
+
+        const remaining = permissionEnd - new Date();
+
         if (remaining <= 0) {
             countdown.textContent = "00:00:00";
+            stopCountdown();                  // ✅ আর tick হবে না
             updateEmployeeBusinessYear();
             return;
         }
-        
+
         countdown.textContent = formatTime(remaining);
-        
-        if (remaining <= 5 * 60 * 1000) {
-            watch.classList.add("warning");
-        } else {
-            watch.classList.remove("warning");
-        }
+        watch.classList.toggle("warning", remaining <= 5 * 60 * 1000);
     }
-    
+
+    // ── Business Year update (retry limit সহ) ─────────────
     async function updateEmployeeBusinessYear() {
-        if (updateSent) return;
-        updateSent = true;
-        
-        const csrftoken = getCookie("csrftoken");
-        
+        if (updateInFlight || updateAttempts >= 3) return;
+
+        updateInFlight = true;
+        updateAttempts += 1;
+
         try {
-            const response = await fetch("{% url 'account:update_employee_to_current_byear' %}", {
+            const response = await fetch(UPDATE_URL, {
                 method: "POST",
+                credentials: "same-origin",
                 headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-CSRFToken": csrftoken,
+                    "X-CSRFToken": getCookie("csrftoken") || "",
                     "X-Requested-With": "XMLHttpRequest"
                 }
             });
-            
-            if (!response.ok) throw new Error("Server error: " + response.status);
+
+            if (!response.ok) throw new Error("HTTP " + response.status);
+
             const data = await response.json();
-            
-            if (!data.success) throw new Error(data.message || "Business Year update failed.");
-            
+            if (!data.success) throw new Error(data.message || "BY update failed");
+
             countdown.textContent = "00:00:00";
             countdown.style.color = "#198754";
-            nextYear.innerHTML = `<span class="text-success">✓ Changed to ${data.byear || '-'}</span>`;
-            
-            setTimeout(function() {
-                window.location.reload();
-            }, 1500);
-            
-        } catch (error) {
-            console.error("Business Year update failed:", error);
-            updateSent = false;
+
+            if (nextYear) {
+                nextYear.textContent = "✓ Changed to " + (data.byear || "-");  // ✅ textContent
+                nextYear.classList.add("text-success");
+            }
+
+            setTimeout(() => window.location.reload(), 1500);
+
+        } catch (err) {
+            console.error("Business Year update failed:", err);
+            updateInFlight = false;
+
+            // ✅ Backoff — ৫ সেকেন্ড পর retry (সর্বোচ্চ ৩ বার)
+            if (updateAttempts < 3) {
+                setTimeout(updateEmployeeBusinessYear, 5000);
+            }
         }
     }
-    
+
+    // ── Permission load ────────────────────────────────────
     async function loadPermission() {
         try {
-            const response = await fetch("/account/employee-permission-status/", {
+            const response = await fetch(PERMISSION_URL, {   // ✅ reverse URL
                 method: "GET",
-                headers: {"Accept": "application/json"}
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
             });
-            
-            if (!response.ok) throw new Error("HTTP error: " + response.status);
+
+            if (!response.ok) throw new Error("HTTP " + response.status);
+
             const data = await response.json();
-            
-            if (data.active && !manuallyClosed) {
-                watch.classList.remove("d-none");
-                if (employeeName) employeeName.textContent = data.employee_name || "Employee";
-                if (currentYear) currentYear.textContent = data.current_byear || "-";
-                if (nextYear) nextYear.textContent = data.next_byear || "-";
-                
-                if (data.end_time) {
-                    permissionEnd = new Date(data.end_time);
-                    runCountdown();
-                    setInterval(runCountdown, 1000);
-                }
+            if (!data.active || manuallyClosed) return;
+
+            watch.classList.remove("d-none");
+            if (employeeName) employeeName.textContent = data.employee_name || "Employee";
+            if (currentYear)  currentYear.textContent  = data.current_byear || "-";
+            if (nextYear)     nextYear.textContent     = data.next_byear || "-";
+
+            if (data.end_time) {
+                permissionEnd = new Date(data.end_time);
+                stopCountdown();                 // ✅ পুরোনো timer বন্ধ
+                runCountdown();
+                countdownTimer = setInterval(runCountdown, 1000);
             }
-        } catch (error) {
-            console.error("Permission load failed:", error);
+
+        } catch (err) {
+            console.error("Permission load failed:", err);
         }
     }
-    
+
     loadPermission();
 });
 </script>

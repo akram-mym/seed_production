@@ -2,9 +2,11 @@
 # dashboard/urls.py
 
 from django.urls import include, path
+from account import views
 
 
 urlpatterns = [
+    path('account/ping-session/', views.ping_session, name='account_ping_session'),
     path('', include(('account.urls', 'account'), namespace='account')),
     path('csg/', include(('seed_growers.urls', 'seed_growers'), namespace='seed_growers')),
     path('land/', include(('land.urls', 'land'), namespace='land')),

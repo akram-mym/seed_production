@@ -93,6 +93,7 @@
 {% endblock extra_css %}
 
 {% block content %}
+{% include 'bills/bill_header.html' %}
 <div class="container-fluid py-4">
     <!-- ===== FILTER FORM (BillAnalysisForm) ===== -->
     {% if form.errors %}

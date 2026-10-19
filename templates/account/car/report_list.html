@@ -1,0 +1,446 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}ড্রাইভ রিপোর্ট তালিকা{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+<style>
+    .page-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px 0;
+        margin-bottom: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .page-header h2 {
+        margin: 0;
+        font-weight: 600;
+    }
+    .summary-card {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        transition: transform 0.3s;
+        border: 1px solid #e9ecef;
+    }
+    .summary-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
+    .summary-card .card-icon {
+        font-size: 2rem;
+        color: #667eea;
+        margin-bottom: 10px;
+    }
+    .summary-card .card-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #2c3e50;
+    }
+    .summary-card .card-label {
+        color: #7f8c8d;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+    .summary-card.positive .card-value {
+        color: #27ae60;
+    }
+    .summary-card.negative .card-value {
+        color: #e74c3c;
+    }
+    .table-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #e9ecef;
+    }
+    .btn-group-sm .btn {
+        margin: 0 2px;
+    }
+    .filter-section {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #e9ecef;
+    }
+    .badge-status {
+        font-size: 0.8rem;
+        padding: 5px 10px;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+    @media (max-width: 768px) {
+        .summary-card .card-value {
+            font-size: 1.2rem;
+        }
+        .action-buttons {
+            flex-direction: column;
+        }
+    }
+    .pagination-container {
+        margin-top: 20px;
+    }
+    .table-responsive {
+        overflow-x: auto;
+    }
+    .text-truncate-custom {
+        max-width: 100px;
+        display: inline-block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .dataTables_wrapper .dataTables_filter input {
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        padding: 5px 10px;
+    }
+    .dataTables_wrapper .dataTables_length select {
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        padding: 5px 10px;
+    }
+    .table-primary {
+        background-color: #667eea !important;
+        color: white !important;
+    }
+    .table-primary th {
+        color: white !important;
+        font-weight: 600;
+    }
+    .table tfoot {
+        background-color: #2c3e50 !important;
+        color: white !important;
+    }
+    .table tfoot th {
+        color: white !important;
+        font-weight: 600;
+    }
+    .page-item.active .page-link {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+    .page-link {
+        color: #667eea;
+    }
+    .page-link:hover {
+        color: #764ba2;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <!-- Page Header -->
+    <div class="page-header text-center">
+        <div class="container">
+            <h2><i class="fas fa-truck me-2"></i>দৈনিক ড্রাইভ রিপোর্ট তালিকা</h2>
+            <p class="mb-0 opacity-75">সকল ড্রাইভ রিপোর্টের তালিকা এবং সারসংক্ষেপ</p>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="summary-card text-center">
+                <div class="card-icon"><i class="fas fa-file-alt"></i></div>
+                <div class="card-value">{{ total_summary.total_count|default:"0" }}</div>
+                <div class="card-label">মোট রিপোর্ট</div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="summary-card text-center">
+                <div class="card-icon"><i class="fas fa-money-bill-wave"></i></div>
+                <div class="card-value">৳{{ total_summary.total_deposited|default:"0"|floatformat:2 }}</div>
+                <div class="card-label">মোট জমা</div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="summary-card text-center">
+                <div class="card-icon"><i class="fas fa-coins"></i></div>
+                <div class="card-value">৳{{ total_summary.total_expenses|default:"0"|floatformat:2 }}</div>
+                <div class="card-label">মোট খরচ</div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="summary-card text-center {% if total_summary.total_net >= 0 %}positive{% else %}negative{% endif %}">
+                <div class="card-icon"><i class="fas fa-hand-holding-usd"></i></div>
+                <div class="card-value">৳{{ total_summary.total_net|default:"0"|floatformat:2 }}</div>
+                <div class="card-label">নিট পরিমাণ</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'account:report_create' %}" class="btn btn-primary">
+                    <i class="fas fa-plus me-1"></i> নতুন রিপোর্ট
+                </a>
+                <a href="{% url 'account:report_bulk_upload' %}" class="btn btn-success">
+                    <i class="fas fa-upload me-1"></i> বাল্ক আপলোড
+                </a>
+                <a href="{% url 'account:report_export_csv' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-info text-white">
+                    <i class="fas fa-file-csv me-1"></i> সিএসভি এক্সপোর্ট
+                </a>
+                <a href="{% url 'account:report_export_excel' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-success">
+                    <i class="fas fa-file-excel me-1"></i> এক্সেল এক্সপোর্ট
+                </a>
+                <a href="{% url 'account:report_list_info' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-success">Report info
+                </a>
+                <button class="btn btn-secondary" data-bs-toggle="collapse" data-bs-target="#filterSection">
+                    <i class="fas fa-filter me-1"></i> ফিল্টার
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="collapse {% if search_form.errors or request.GET %}show{% endif %}" id="filterSection">
+        <div class="filter-section">
+            <form method="get" class="row g-3 align-items-end">
+                {% for field in search_form %}
+                    <div class="col-md-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <small class="form-text text-muted">{{ field.help_text }}</small>
+                        {% endif %}
+                        {% if field.errors %}
+                            <div class="text-danger small">{{ field.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search me-1"></i> খুঁজুন
+                    </button>
+                    <a href="{% url 'account:report_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-redo me-1"></i> রিসেট
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table -->    
+    <div class="table-container">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped" id="reportTable">
+                <thead>
+                    <tr class="table-primary">
+                        <th>#</th>
+                        <th>তারিখ</th>
+                        <th>জমা (৳)</th>
+                        <th>কিমি</th>
+                        <th>এলপিজি</th>
+                        <th>পেট্রোল</th>
+                        <th>মোটর অন্যান্য</th>
+                        <th>ট্রল</th>
+                        <th>ট্রুর বিল</th>
+                        <th>দৈনিক ভাতা</th>
+                        <th>চালকের বেতন</th>
+                        <th>অন্যান্য</th>
+                        <th>মোট খরচ</th>
+                        <th>নেট</th>
+                        <th>প্রতি কিমি</th>
+                        <th>অ্যাকশন</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in reports %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>                            
+                            <td><a href="{% url 'account:report_list_info_search' month=report.drive_day|date:'m' %}">{{ report.drive_day }}</a></td>
+                            <td class="fw-bold text-success">৳{{ report.deposited_amount|floatformat:2 }}</td>
+                            <td>{{ report.drive_km|floatformat:1 }}</td>
+                            <td>{{ report.fuel_LPG|floatformat:1 }}</td>
+                            <td>{{ report.fuel_petrol|floatformat:1 }}</td>
+                            <td>৳{{ report.motor_others|floatformat:2 }}</td>
+                            <td>৳{{ report.trol|floatformat:2 }}</td>
+                            <td>৳{{ report.tour_bill|floatformat:2 }}</td>
+                            <td>৳{{ report.daily_allowances|floatformat:2 }}</td>
+                            <td>৳{{ report.driver_salary|floatformat:2 }}</td>
+                            <td>৳{{ report.others|floatformat:2 }}</td>
+                            <td class="text-danger">৳{{ report.total_expenses|floatformat:2 }}</td>
+                            <td class="{% if report.net_amount >= 0 %}text-success{% else %}text-danger{% endif %} fw-bold">
+                                ৳{{ report.net_amount|floatformat:2 }}
+                            </td>
+                            <td>৳{{ report.row_per_km_cost|floatformat:2 }}</td>                            
+                            <td>
+                                <div class="action-buttons">
+                                    <a href="{% url 'account:report_detail' report.id %}" class="btn btn-sm btn-info" title="বিস্তারিত">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'account:report_update' report.id %}" class="btn btn-sm btn-warning" title="সম্পাদনা">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ report.id }}" title="ডিলিট">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Delete Modal -->
+                                <div class="modal fade" id="deleteModal{{ report.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header bg-danger text-white">
+                                                <h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>ডিলিট নিশ্চিত করুন</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>আপনি কি নিশ্চিত যে আপনি <strong>{{ report.drive_day|date:"d M, Y" }}</strong> তারিখের রিপোর্টটি ডিলিট করতে চান?</p>
+                                                <p class="text-danger"><small>এই কাজটি অপরিবর্তনীয়!</small></p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">বাতিল</button>
+                                                <form method="post" action="{% url 'account:report_delete' report.id %}">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-danger">
+                                                        <i class="fas fa-trash me-1"></i> ডিলিট
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="15" class="text-center py-4">
+                                <i class="fas fa-inbox fa-3x text-muted mb-3 d-block"></i>
+                                <p class="text-muted">কোন রিপোর্ট পাওয়া যায়নি।</p>
+                                <a href="{% url 'account:report_create' %}" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-plus me-1"></i> নতুন রিপোর্ট তৈরি করুন
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-dark">
+                    <tr>
+                        <th colspan="2">মোট</th>
+                        <th>৳{{ total_summary.total_deposited|default:"0"|floatformat:2 }}</th>
+                        <th>{{ total_summary.total_drive_km|default:"0"|floatformat:1 }}</th>
+                        <th>{{ total_summary.total_fuel_lpg|default:"0"|floatformat:1 }}</th>
+                        <th>{{ total_summary.total_fuel_petrol|default:"0"|floatformat:1 }}</th>
+                        <th>৳{{ total_summary.total_motor_others|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_trol|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_tour_bill|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_daily_allowances|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_driver_salary|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_others|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_expenses|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{ total_summary.total_net|default:"0"|floatformat:2 }}</th>
+                        <th>৳{{total_summary.per_km_cost|default:"0"|floatformat:2 }}</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if reports.has_other_pages %}
+        <div class="pagination-container">
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center">
+                    {% if reports.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" aria-label="First">
+                                <span aria-hidden="true">&laquo;&laquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ reports.previous_page_number }}{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    {% for num in reports.paginator.page_range %}
+                        {% if reports.number == num %}
+                            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                        {% elif num > reports.number|add:'-3' and num < reports.number|add:'3' %}
+                            <li class="page-item"><a class="page-link" href="?page={{ num }}{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}">{{ num }}</a></li>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if reports.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ reports.next_page_number }}{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ reports.paginator.num_pages }}{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" aria-label="Last">
+                                <span aria-hidden="true">&raquo;&raquo;</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            <div class="text-center text-muted small">
+                পৃষ্ঠা {{ reports.number }} / {{ reports.paginator.num_pages }} | মোট {{ reports.paginator.count }} টি রিপোর্ট
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script>
+    $(document).ready(function() {
+        // Initialize DataTable with custom options
+        $('#reportTable').DataTable({
+            "paging": false, // Disable DataTables pagination since we're using Django pagination
+            "ordering": true,
+            "info": false,
+            "searching": true,
+            "language": {
+                "search": "খুঁজুন:",
+                "lengthMenu": "প্রতি পৃষ্ঠায় _MENU_ টি দেখান",
+                "info": "_TOTAL_ টি রিপোর্টের মধ্যে _START_ থেকে _END_ পর্যন্ত দেখানো হচ্ছে",
+                "infoEmpty": "কোন রিপোর্ট পাওয়া যায়নি",
+                "infoFiltered": "(_MAX_ টি রিপোর্ট থেকে ফিল্টার করা হয়েছে)",
+                "zeroRecords": "কোন মিল পাওয়া যায়নি",
+                "emptyTable": "কোন ডেটা উপলব্ধ নেই"
+            },
+            "columnDefs": [
+                { "orderable": false, "targets": [0, 13] } // Disable ordering on serial and action columns
+            ]
+        });
+        
+        // Auto-dismiss alerts after 5 seconds
+        setTimeout(function() {
+            $('.alert').fadeOut('slow');
+        }, 5000);
+    });
+</script>
+{% endblock %}

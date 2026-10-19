@@ -88,13 +88,13 @@
                         <div>
                             <h6 class="text-muted mb-1">Quick Actions</h6>
                             <div class="btn-group">
-                                <a href="{% url 'account:category_create' %}" class="btn btn-sm btn-warning">
+                                <a href="{% url 'account:category_create' %}" class="btn btn-sm btn-warning" title="Create Catagory">
                                     <i class="bi bi-plus"></i>
                                 </a>
-                                <button class="btn btn-sm btn-outline-warning" onclick="window.print()">
+                                <button class="btn btn-sm btn-outline-warning" title="Print" onclick="window.print()">
                                     <i class="bi bi-printer"></i>
                                 </button>
-                                <a href="{% url 'account:category_export' %}" class="btn btn-sm btn-outline-warning">
+                                <a href="{% url 'account:category_export' %}" class="btn btn-sm btn-outline-warning" title="Catagory Export">
                                     <i class="bi bi-download"></i>
                                 </a>
                             </div>

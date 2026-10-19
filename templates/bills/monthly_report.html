@@ -1,0 +1,189 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    @page { size: A4; margin: 15mm; }
+    body {
+        font-family: "Times New Roman", Georgia, serif;
+        color: #111;
+        margin: 0;
+        padding: 0;
+        font-size: 20px;
+    }
+    .page { page-break-after: always; padding: 10px 20px; }
+    .page:last-child { page-break-after: auto; }
+
+    .report-header { text-align: center; margin-bottom: 14px; }
+    .report-header .company-name {
+        font-size: 22px; font-weight: bold; letter-spacing: 1px;
+    }
+    .report-header .period {
+        font-size: 15px; margin-top: 6px;
+    }
+    .report-header .period strong { font-weight: bold; }
+
+    .customer-banner {
+        font-size: 14px;
+        font-weight: bold;
+        margin: 18px 0 10px;
+        border-bottom: 1px solid #999;
+        padding-bottom: 4px;
+    }
+    .customer-banner small { font-weight: normal; color: #555; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #ccc;
+        text-align: left;
+        vertical-align: top;
+    }
+    th {
+        background: #f2f2f2;
+        font-weight: bold;
+        border-top: 2px solid #333;
+        border-bottom: 2px solid #333;
+    }
+    td.num, th.num { text-align: right; }
+    tfoot td {
+        font-weight: bold;
+        border-top: 2px solid #333;
+        border-bottom: 2px solid #333;
+        font-size: 20px;
+    }
+    tr:nth-child(even) td { background: #fafafa; }
+
+    .signature-block {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 80px;
+    }
+    .signature-block .sig {
+        width: 45%;
+        text-align: center;
+        border-top: 1px solid #333;
+        padding-top: 6px;
+    }
+
+    .filters {
+        display: flex; gap: 10px; flex-wrap: wrap;
+        padding: 10px 20px; margin-bottom: 10px;
+        background: #f7f7f7; border: 1px solid #ddd;
+    }
+    .filters select, .filters input, .filters button {
+        padding: 5px 8px; font-size: 13px;
+    }
+    @media print {
+        .filters, .no-print { display: none !important; }
+        .page { page-break-after: always; }
+        .page:last-child { page-break-after: auto; }
+    }
+</style>
+{% endblock extra_css %}
+
+{% block content %}
+{% include 'bills/bill_header.html' %}
+
+<!-- ================= Filter bar (screen only) ================= -->
+<form class="filters no-print" method="get">
+    <label>Month:
+        <select name="month">
+            <option value="1"  {% if month == 1  %}selected{% endif %}>January</option>
+            <option value="2"  {% if month == 2  %}selected{% endif %}>February</option>
+            <option value="3"  {% if month == 3  %}selected{% endif %}>March</option>
+            <option value="4"  {% if month == 4  %}selected{% endif %}>April</option>
+            <option value="5"  {% if month == 5  %}selected{% endif %}>May</option>
+            <option value="6"  {% if month == 6  %}selected{% endif %}>June</option>
+            <option value="7"  {% if month == 7  %}selected{% endif %}>July</option>
+            <option value="8"  {% if month == 8  %}selected{% endif %}>August</option>
+            <option value="9"  {% if month == 9  %}selected{% endif %}>September</option>
+            <option value="10" {% if month == 10 %}selected{% endif %}>October</option>
+            <option value="11" {% if month == 11 %}selected{% endif %}>November</option>
+            <option value="12" {% if month == 12 %}selected{% endif %}>December</option>
+        </select>
+    </label>
+
+    <label>Customer:
+        <select name="customer">
+            <option value="">-- All Customers --</option>
+            {% for l in landlords %}
+                <option value="{{ l.pk }}" {% if selected_customer == l.pk|stringformat:"s" %}selected{% endif %}>
+                    {{ l }}
+                </option>
+            {% endfor %}
+        </select>
+    </label>
+
+    <button type="submit">Filter</button>
+    <button type="button" onclick="window.print()">🖨 Print / Save PDF</button>
+</form>
+
+<!-- ================= Report pages ================= -->
+<div class="page">
+    <div class="report-header">
+        <div class="company-name">
+            {{ company.cname|default:"Sonali Agro firm" }}
+        </div>
+        <div class="period">
+            <strong>{{ month_name }} {{ year }}.</strong>
+            Total Bills: <strong>{{ total_bills }}</strong>
+        </div>
+    </div>
+
+    {% if not customers %}
+        <p style="text-align:center;margin-top:60px;color:#666;">
+            এই মাসে কোনো বিল পাওয়া যায়নি।
+        </p>
+    {% endif %}
+
+    {% for grp in customers %}
+        <div class="customer-banner">
+            Customer: {{ grp.customer }}
+            <small>({{ grp.customer.pk|stringformat:"04d" }})</small>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px;">#</th>
+                    <th style="width:90px;">Bill No</th>
+                    <th style="width:130px;">Date</th>
+                    <th class="num" style="width:110px;">Debt</th>
+                    <th class="num" style="width:120px;">Credit</th>
+                    <th class="num" style="width:130px;">Cumulative Credit</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in grp.rows %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><strong>{{ row.bill.bill_no|slice:"-4:" }}</strong></td>
+                    <td>{{ row.bill.bill_date|date:"d-m-Y" }}</td>
+                    <td class="num">{{ row.bill.debt_bill|floatformat:2 }}</td>
+                    <td class="num">{{ row.bill.credit_bill|floatformat:2 }}</td>
+                    <td class="num"><strong>{{ row.cumulative_credit|floatformat:2 }}</strong></td>
+                    <td>{{ row.bill.Descr|default:"" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" style="text-align:right;">Total:</td>
+                    <td class="num">{{ grp.total_debit|floatformat:2 }}</td>
+                    <td class="num">{{ grp.total_credit|floatformat:2 }}</td>
+                    <td class="num">{{ grp.cumulative_credit|floatformat:2 }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="signature-block">
+            {% for sig in signatures %}
+                <div class="sig">{{ sig }}</div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock content %}

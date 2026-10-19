@@ -596,6 +596,13 @@
                             >
                                 Edit
                             </a>
+                            {% if b.sms_status == "No" %}
+                                <a href="{% url 'seed_growers:cg_bill_sms_send' b.bill_no %}"
+                                class="btn btn-sm btn-warning"
+                                >SMS Send</a>
+                            {% else %}
+                                <span class="badge bg-success">SMS Sent</span>
+                            {% endif %}
 
                             <a
                                 href="{% url 'seed_growers:cg_bill_delete' b.bill_no %}"

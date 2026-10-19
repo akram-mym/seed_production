@@ -20,6 +20,7 @@ urlpatterns = [
     # CG BILL (Payment)
     # ========================================================================
     path('bills/', views.cg_bill_list, name='cg_bill_list'),
+    path('bills/sms/<str:bill_no>/', views.cg_bill_sms_send, name='cg_bill_sms_send'),
     path('bills/date-search/', views.bill_date_search, name='bill_date_search'),
     path('bills/add/', views.cg_bill_create, name='cg_bill_create'),
     path('bills/<str:bill_no>/edit/', views.cg_bill_edit, name='cg_bill_edit'),
@@ -27,6 +28,14 @@ urlpatterns = [
     path('bills/<int:pk>/detail/', views.cg_bill_detail, name='cg_bill_detail'),
     path('bills/total/', views.cgbill_total_bill, name='cgbill_total_bill'),
     path('bills/total/export/pdf/', views.total_cg_export_pdf, name='total_cg_export_pdf'),
+
+    # ========================================================================
+    # CG BILL NOTIFICATION
+    # ========================================================================
+    path('notify-cgbill/', views.notify_cgbill_change,   name='notify_cgbill_change'),
+    path('cgbill-today/',  views.cgbill_today_summary,    name='cgbill_today_summary'),
+    path('test-email/',    views.test_email,              name='test_email'),
+    
     
     # ========================================================================
     # SEED SEND TO SPPC

@@ -1,0 +1,560 @@
+<!-- account/templates/reports/report_detail.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}রিপোর্ট বিস্তারিত - ড্রাইভ ট্র্যাকার{% endblock %}
+
+{% block extra_css %}
+<style>
+    .detail-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px 0;
+        margin-bottom: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .detail-header h2 {
+        margin: 0;
+        font-weight: 600;
+    }
+    .detail-card {
+        background: white;
+        border-radius: 10px;
+        padding: 25px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #e9ecef;
+        transition: transform 0.3s;
+    }
+    .detail-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
+    .detail-card .card-title {
+        color: #2c3e50;
+        font-weight: 600;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #e9ecef;
+    }
+    .detail-card .card-title i {
+        color: #667eea;
+        margin-right: 10px;
+    }
+    .detail-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+    .detail-item:last-child {
+        border-bottom: none;
+    }
+    .detail-item .label {
+        color: #6c757d;
+        font-weight: 500;
+    }
+    .detail-item .value {
+        font-weight: 600;
+        color: #2c3e50;
+    }
+    .detail-item .value.text-success {
+        color: #28a745 !important;
+    }
+    .detail-item .value.text-danger {
+        color: #dc3545 !important;
+    }
+    .detail-item .value.text-primary {
+        color: #667eea !important;
+    }
+    .summary-card {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #e9ecef;
+        transition: transform 0.3s;
+        height: 100%;
+    }
+    .summary-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
+    .summary-card .icon {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+    }
+    .summary-card .icon.primary {
+        color: #667eea;
+    }
+    .summary-card .icon.success {
+        color: #28a745;
+    }
+    .summary-card .icon.danger {
+        color: #dc3545;
+    }
+    .summary-card .icon.warning {
+        color: #ffc107;
+    }
+    .summary-card .value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #2c3e50;
+    }
+    .summary-card .label {
+        color: #6c757d;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 20px;
+    }
+    .action-buttons .btn {
+        padding: 10px 25px;
+        border-radius: 8px;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+    .action-buttons .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+    .btn-print {
+        background: #6c757d;
+        color: white;
+        border: none;
+    }
+    .btn-print:hover {
+        background: #5a6268;
+        color: white;
+    }
+    .btn-pdf {
+        background: #dc3545;
+        color: white;
+        border: none;
+    }
+    .btn-pdf:hover {
+        background: #c82333;
+        color: white;
+    }
+    .btn-edit {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        border: none;
+    }
+    .btn-edit:hover {
+        color: white;
+    }
+    .btn-back {
+        background: #6c757d;
+        color: white;
+        border: none;
+    }
+    .btn-back:hover {
+        color: white;
+    }
+    .status-badge {
+        padding: 8px 20px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    .status-badge.positive {
+        background: #d4edda;
+        color: #155724;
+    }
+    .status-badge.negative {
+        background: #f8d7da;
+        color: #721c24;
+    }
+    .status-badge.neutral {
+        background: #e9ecef;
+        color: #495057;
+    }
+    .progress-container {
+        margin-top: 15px;
+    }
+    .progress {
+        height: 25px;
+        border-radius: 12px;
+        background: #e9ecef;
+        overflow: hidden;
+    }
+    .progress-bar {
+        background: linear-gradient(90deg, #28a745, #20c997);
+        font-weight: 600;
+        font-size: 0.85rem;
+        line-height: 25px;
+        transition: width 1s ease;
+    }
+    .progress-bar.expense {
+        background: linear-gradient(90deg, #dc3545, #ff6b6b);
+    }
+    @media (max-width: 768px) {
+        .detail-item {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .detail-item .value {
+            margin-top: 5px;
+        }
+        .summary-card {
+            margin-bottom: 15px;
+        }
+        .action-buttons .btn {
+            width: 100%;
+        }
+    }
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+        .detail-header {
+            background: #667eea !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .status-badge {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .summary-card {
+            border: 1px solid #ddd !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <!-- Page Header -->
+    <div class="detail-header text-center">
+        <div class="container">
+            <h2><i class="fas fa-file-invoice me-2"></i>ড্রাইভ রিপোর্ট বিস্তারিত</h2>
+            <p class="mb-0 opacity-75">
+                <i class="fas fa-calendar-alt me-1"></i>
+                {{ report.drive_day|date:"l, d F Y" }}
+                <span class="mx-2">|</span>
+                <i class="fas fa-id-card me-1"></i>
+                রিপোর্ট #{{ report.id }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="summary-card">
+                <div class="icon primary"><i class="fas fa-money-bill-wave"></i></div>
+                <div class="value">৳{{ report.deposited_amount|floatformat:2 }}</div>
+                <div class="label">জমা করা অর্থ</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="summary-card">
+                <div class="icon danger"><i class="fas fa-coins"></i></div>
+                <div class="value">৳{{ total_expenses|floatformat:2 }}</div>
+                <div class="label">মোট খরচ</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="summary-card">
+                <div class="icon success"><i class="fas fa-gas-pump"></i></div>
+                <div class="value">{{ total_fuel|floatformat:1 }} L</div>
+                <div class="label">মোট জ্বালানি</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="summary-card">
+                <div class="icon {% if net_amount >= 0 %}success{% else %}danger{% endif %}">
+                    <i class="fas fa-hand-holding-usd"></i>
+                </div>
+                <div class="value {% if net_amount >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    ৳{{ net_amount|floatformat:2 }}
+                </div>
+                <div class="label">নিট পরিমাণ</div>
+                <div class="mt-2">
+                    <span class="status-badge {% if net_amount >= 0 %}positive{% else %}negative{% endif %}">
+                        {% if net_amount >= 0 %}
+                            <i class="fas fa-check-circle me-1"></i>লাভ
+                        {% else %}
+                            <i class="fas fa-exclamation-circle me-1"></i>ক্ষতি
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Main Details -->
+        <div class="col-lg-8">
+            <div class="detail-card">
+                <div class="card-title">
+                    <i class="fas fa-info-circle"></i>রিপোর্ট বিবরণ
+                </div>
+                
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-calendar-day me-2"></i>তারিখ</span>
+                    <span class="value">{{ report.drive_day|date:"l, d F Y" }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-tachometer-alt me-2"></i>ড্রাইভ দূরত্ব</span>
+                    <span class="value">{{ report.drive_km|floatformat:2 }} কিমি</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-money-bill me-2"></i>জমা করা অর্থ</span>
+                    <span class="value text-success">৳{{ report.deposited_amount|floatformat:2 }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-gas-pump me-2"></i>এলপিজি জ্বালানি</span>
+                    <span class="value">{{ report.fuel_LPG|floatformat:2 }} লিটার</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-gas-pump me-2"></i>পেট্রোল জ্বালানি</span>
+                    <span class="value">{{ report.fuel_petrol|floatformat:2 }} লিটার</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-wrench me-2"></i>মোটর অন্যান্য খরচ</span>
+                    <span class="value">৳{{ report.motor_others|floatformat:2 }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-route me-2"></i>ট্যুর খরচ</span>
+                    <span class="value">৳{{ report.trol|floatformat:2 }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-utensils me-2"></i>দৈনিক ভাতা</span>
+                    <span class="value">৳{{ report.daily_allowances|floatformat:2 }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-user me-2"></i>চালকের বেতন</span>
+                    <span class="value">৳{{ report.driver_salary|floatformat:2 }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><i class="fas fa-ellipsis-h me-2"></i>অন্যান্য খরচ</span>
+                    <span class="value">৳{{ report.others|floatformat:2 }}</span>
+                </div>
+                
+                <div class="detail-item" style="border-top: 2px solid #e9ecef; margin-top: 10px; padding-top: 15px;">
+                    <span class="label"><strong><i class="fas fa-calculator me-2"></i>মোট খরচ</strong></span>
+                    <span class="value text-danger"><strong>৳{{ total_expenses|floatformat:2 }}</strong></span>
+                </div>
+                <div class="detail-item">
+                    <span class="label"><strong><i class="fas fa-balance-scale me-2"></i>নেট পরিমাণ</strong></span>
+                    <span class="value {% if net_amount >= 0 %}text-success{% else %}text-danger{% endif %}">
+                        <strong>৳{{ net_amount|floatformat:2 }}</strong>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <!-- Expense Breakdown -->
+            <div class="detail-card">
+                <div class="card-title">
+                    <i class="fas fa-chart-pie"></i>খরচের বিশ্লেষণ
+                </div>
+                
+                <div class="progress-container">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>এলপিজি</span>
+                        <span>{{ report.fuel_LPG|floatformat:2 }} L</span>
+                    </div>
+                    <div class="progress mb-3">
+                        {% with max_fuel=report.fuel_LPG|add:report.fuel_petrol %}
+                            {% if max_fuel > 0 %}
+                                <div class="progress-bar bg-info" style="width: {% widthratio report.fuel_LPG max_fuel 100 %}%">
+                                    {% widthratio report.fuel_LPG max_fuel 100 %}%
+                                </div>
+                            {% else %}
+                                <div class="progress-bar bg-info" style="width: 0%">0%</div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                    
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>পেট্রোল</span>
+                        <span>{{ report.fuel_petrol|floatformat:2 }} L</span>
+                    </div>
+                    <div class="progress mb-3">
+                        {% with max_fuel=report.fuel_LPG|add:report.fuel_petrol %}
+                            {% if max_fuel > 0 %}
+                                <div class="progress-bar bg-warning" style="width: {% widthratio report.fuel_petrol max_fuel 100 %}%">
+                                    {% widthratio report.fuel_petrol max_fuel 100 %}%
+                                </div>
+                            {% else %}
+                                <div class="progress-bar bg-warning" style="width: 0%">0%</div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                    
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>অন্যান্য খরচ</span>
+                        <span>৳{{ report.motor_others|add:report.trol|add:report.daily_allowances|add:report.driver_salary|add:report.others|floatformat:2 }}</span>
+                    </div>
+                    <div class="progress">
+                        {% with total=total_expenses %}
+                            {% if total > 0 %}
+                                {% with other_cost=report.motor_others|add:report.trol|add:report.daily_allowances|add:report.driver_salary|add:report.others %}
+                                    <div class="progress-bar expense" style="width: {% widthratio other_cost total 100 %}%">
+                                        {% widthratio other_cost total 100 %}%
+                                    </div>
+                                {% endwith %}
+                            {% else %}
+                                <div class="progress-bar expense" style="width: 0%">0%</div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between">
+                        <span>মোট জ্বালানি খরচ:</span>
+                        <span><strong>{{ estimated_fuel|floatformat:2 }} L</strong></span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>জ্বালানি মূল্য (আনুমানিক):</span>
+                        <span><strong>৳{{ estimated_fuel_cost|floatformat:2 }}</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="detail-card">
+                <div class="card-title">
+                    <i class="fas fa-clock"></i>মেটাডেটা
+                </div>
+                
+                <div class="detail-item">
+                    <span class="label">তৈরির তারিখ</span>
+                    <span class="value small">{{ report.created_at|date:"d F Y, h:i A" }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label">শেষ আপডেট</span>
+                    <span class="value small">{{ report.updated_at|date:"d F Y, h:i A" }}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="label">রিপোর্ট আইডি</span>
+                    <span class="value small">#{{ report.id }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-buttons no-print">
+        <a href="{% url 'account:report_list' %}" class="btn btn-back">
+            <i class="fas fa-arrow-left me-2"></i>রিপোর্ট তালিকা
+        </a>
+        <a href="{% url 'account:report_update' report.id %}" class="btn btn-edit">
+            <i class="fas fa-edit me-2"></i>সম্পাদনা করুন
+        </a>
+        <button onclick="window.print()" class="btn btn-print">
+            <i class="fas fa-print me-2"></i>প্রিন্ট করুন
+        </button>
+        <a href="{% url 'account:report_pdf' report.id %}" class="btn btn-pdf">
+            <i class="fas fa-file-pdf me-2"></i>পিডিএফ ডাউনলোড
+        </a>
+        <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+            <i class="fas fa-trash me-2"></i>ডিলিট করুন
+        </button>
+    </div>
+
+    <!-- Delete Modal -->
+    <div class="modal fade no-print" id="deleteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2"></i>ডিলিট নিশ্চিত করুন
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>আপনি কি নিশ্চিত যে আপনি <strong>{{ report.drive_day|date:"d M, Y" }}</strong> তারিখের রিপোর্টটি ডিলিট করতে চান?</p>
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        <strong>সতর্কতা:</strong> এই কাজটি অপরিবর্তনীয়! রিপোর্ট ডিলিট হয়ে গেলে পুনরুদ্ধার করা সম্ভব হবে না।
+                    </div>
+                    <p class="text-muted small">রিপোর্ট আইডি: #{{ report.id }}</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>বাতিল
+                    </button>
+                    <form method="post" action="{% url 'account:report_delete' report.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-trash me-2"></i>ডিলিট করুন
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto-dismiss alerts after 5 seconds
+    setTimeout(function() {
+        $('.alert').fadeOut('slow');
+    }, 5000);
+
+    // Animate progress bars on load
+    $(document).ready(function() {
+        $('.progress-bar').each(function() {
+            const width = $(this).css('width');
+            $(this).css('width', '0%');
+            setTimeout(function() {
+                $(this).css('width', width);
+            }.bind(this), 100);
+        });
+    });
+
+    // Keyboard shortcuts
+    $(document).keydown(function(e) {
+        // Press 'E' for Edit
+        if (e.key === 'e' || e.key === 'E') {
+            if (!e.ctrlKey && !e.metaKey) {
+                window.location.href = "{% url 'account:report_update' report.id %}";
+            }
+        }
+        // Press 'P' for Print
+        if (e.key === 'p' || e.key === 'P') {
+            if (!e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                window.print();
+            }
+        }
+        // Press 'Esc' to go back
+        if (e.key === 'Escape') {
+            window.location.href = "{% url 'account:report_list' %}";
+        }
+    });
+
+    // Show keyboard shortcuts hint
+    console.log('Keyboard shortcuts: E=Edit, P=Print, Esc=Back');
+</script>
+{% endblock %}

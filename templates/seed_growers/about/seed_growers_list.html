@@ -1,135 +1,170 @@
 {% extends "common_code/account_base.html" %}
 {% block content %}
 
+<div class="card">   {# ✅ card wrapper যোগ — card-footer কাজ করবে #}
 
-
-<form method="get" class="mb-3">
-    <input type="text" name="q" value="{{ search }}" placeholder="Search by name">
-    <button type="submit">Search</button>
-</form>
-
-<table>
-    <tr> 
-        add here related th 
-    </tr>
-    {% for grower in seed_growers %}
-        <tr>
-            <td>{{ grower.LLordID|slice:"-4:" }}</td>
-            <td>
-                                {% if grower.photo %}
-                                    <img src="{{ grower.photo.url }}" alt="{{ grower.FName }} {{ grower.LName }}" class="rounded-circle" style="height:48px; width:48px; object-fit:cover; border:2px solid #e9edf2;">
-                                {% else %}
-                                    <div class="d-flex align-items-center justify-content-center bg-light rounded-circle" style="height:48px; width:48px; border:2px solid #e9edf2;">
-                                        <i class="fas fa-user text-secondary"></i>
-                                    </div>
-                                {% endif %}
-            </td>
-            <td>{{ grower.LName }}</td>
-            <td>{{ grower.LMobile }}</td>
-            <td>{{ grower.category }}</td>
-            <td>{{ grower.com_id }}</td>
-            <td>
-                                {% if grower.status == 'ON' or grower.status == 'Active' %}
-                                    <span class="badge bg-success">
-                                        <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
-                                        Active
-                                    </span>
-                                {% elif grower.status == 'OFF' or grower.status == 'Inactive' %}
-                                    <span class="badge bg-secondary">
-                                        <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
-                                        Inactive
-                                    </span>
-                                {% else %}
-                                    <span class="badge bg-warning">{{ grower.status|default:"Unknown" }}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <!-- View Button -->
-                                    <button type="button" 
-                                            class="btn btn-info text-white view-grower-btn" 
-                                            data-grower-llord="{{ grower.LLordID }}"
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#growerViewModal"
-                                            title="View Grower">
-                                        <i class="fas fa-eye"></i>
-                                    </button>
-                                    
-                                    <!-- Edit Button -->
-                                    <a href="{% url 'seed_growers:grower_edit' grower.LLordID %}" 
-                                       class="btn btn-warning" 
-                                       title="Edit Grower">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    
-                                    <!-- Bills Button -->
-                                    <a href="{% url 'seed_growers:cg_bill_list' %}?grower={{ grower.LLordID }}" 
-                                       class="btn btn-success" 
-                                       title="View Bills">
-                                        <i class="fas fa-file-invoice"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-
-        </tr>
-    {% empty %}
-        <tr><td colspan="2">No growers found.</td></tr>
-    {% endfor %}
-</table>
-
-<!-- Pagination controls -->
-<!-- Pagination -->
-        {% if page_obj.paginator.num_pages > 1 %}
-        <div class="card-footer">
-            <div class="d-flex justify-content-between align-items-center">
-                <small class="text-muted">
-                    Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }}
-                </small>
-                <nav aria-label="Page navigation">
-                    <ul class="pagination pagination-sm mb-0">
-                        {% if page_obj.has_previous %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
-                                    <i class="fas fa-angle-double-left"></i>
-                                </a>
-                            </li>
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
-                                    <i class="fas fa-angle-left"></i>
-                                </a>
-                            </li>
-                        {% endif %}
-
-                        {% for num in page_obj.paginator.page_range %}
-                            {% if page_obj.number == num %}
-                                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
-                            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
-                                        {{ num }}
-                                    </a>
-                                </li>
-                            {% endif %}
-                        {% endfor %}
-
-                        {% if page_obj.has_next %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
-                                    <i class="fas fa-angle-right"></i>
-                                </a>
-                            </li>
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
-                                    <i class="fas fa-angle-double-right"></i>
-                                </a>
-                            </li>
-                        {% endif %}
-                    </ul>
-                </nav>
-            </div>
+    <!-- Search Form -->
+    <form method="get" class="mb-3 p-3">
+        <div class="input-group">
+            <input type="text" name="q" value="{{ search|default:'' }}"
+                   placeholder="Search by name or mobile" class="form-control">
+            <button type="submit" class="btn btn-primary">Search</button>
+            {% if search %}
+                <a href="?" class="btn btn-outline-secondary">Clear</a>
+            {% endif %}
         </div>
-        {% endif %}
+    </form>
+
+    <!-- Growers Table -->
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Photo</th>
+                    <th>First Name</th>       {# ✅ FName যোগ #}
+                    <th>Last Name</th>
+                    <th>Mobile</th>
+                    <th>Category</th>          {# ✅ catagory #}
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for grower in seed_growers %}
+                <tr>
+                    <td>{{ grower.LLordID|slice:"-4:" }}</td>
+                    <td>
+                        {% if grower.photo %}
+                            <img src="{{ grower.photo.url }}"
+                                 alt="{{ grower.FName }} {{ grower.LName }}"
+                                 class="rounded-circle"
+                                 style="height:48px; width:48px; object-fit:cover; border:2px solid #e9edf2;">
+                        {% else %}
+                            <div class="d-flex align-items-center justify-content-center bg-light rounded-circle"
+                                 style="height:48px; width:48px; border:2px solid #e9edf2;">
+                                <i class="fas fa-user text-secondary"></i>
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>{{ grower.FName|default:"—" }}</td>       {# ✅ FName #}
+                    <td>{{ grower.LName|default:"—" }}</td>
+                    <td>{{ grower.LMobile|default:"—" }}</td>
+                    <td>{{ grower.catagory|default:"—" }}</td>     {# ✅ catagory #}
+                    <td>
+                        {% if grower.status == 'ON' or grower.status == 'Active' %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
+                                Active
+                            </span>
+                        {% elif grower.status == 'OFF' or grower.status == 'Inactive' %}
+                            <span class="badge bg-secondary">
+                                <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
+                                Inactive
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning">
+                                {{ grower.status|default:"Unknown" }}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <!-- View Button -->
+                            <button type="button"
+                                    class="btn btn-info text-white view-grower-btn"
+                                    data-grower-llord="{{ grower.LLordID }}"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#growerViewModal"
+                                    title="View Grower">
+                                <i class="fas fa-eye"></i>
+                            </button>
+
+                            
+
+                            <!-- Bills Button -->
+                            <a href="{% url 'seed_growers:cg_bill_list' %}?grower={{ grower.LLordID }}"
+                               class="btn btn-success"
+                               title="View Bills">
+                                <i class="fas fa-file-invoice"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                        No growers found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
+
+    <!-- Pagination -->
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="card-footer">
+        <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">
+                Showing {{ page_obj.start_index }} - {{ page_obj.end_index }}
+                of {{ page_obj.paginator.count }}
+            </small>
+            <nav aria-label="Page navigation">
+                <ul class="pagination pagination-sm mb-0">
+                    {# ✅ Helper macro এর বদলে সরাসরি URL; q parameter ব্যবহার #}
+
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page=1{% if search %}&q={{ search|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
+                                <i class="fas fa-angle-double-left"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page={{ page_obj.previous_page_number }}{% if search %}&q={{ search|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
+                                <i class="fas fa-angle-left"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if page_obj.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="?page={{ num }}{% if search %}&q={{ search|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
+                                    {{ num }}
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page={{ page_obj.next_page_number }}{% if search %}&q={{ search|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
+                                <i class="fas fa-angle-right"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page={{ page_obj.paginator.num_pages }}{% if search %}&q={{ search|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">
+                                <i class="fas fa-angle-double-right"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+    {% endif %}
+
+</div>   {# ✅ card বন্ধ #}
 
 {% endblock %}

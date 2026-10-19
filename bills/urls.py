@@ -53,7 +53,12 @@ urlpatterns = [
     
     # ===== Health Check =====
     path('health/', views.health_check, name='health_check'),
+
+    path("monthly-report/", views.monthly_report, name="monthly_report"),
+    path("yearly-report/",  views.yearly_report,  name="yearly_report"), 
+    
 ]
+
 
 # =============================================
 # ERROR HANDLERS

@@ -104,3 +104,72 @@ def apply_date_filter_sppc(queryset, from_date, to_date):
         queryset = queryset.filter(send_date__lte=to_date)
 
     return queryset
+
+
+
+# seed_growers/utils.py
+from django.conf import settings
+from django.core.mail import send_mail
+from django.utils import timezone
+
+
+def send_cgbill_notification(action, instance, user=None):
+    """
+    Send email notification when a CgBill is inserted or edited today.
+
+    Args:
+        action (str): 'inserted' or 'edited'
+        instance (CgBill): The CgBill model instance
+        user (str|None): Username who performed the action
+    """
+    now = timezone.localtime(timezone.now())
+    today_str = now.strftime('%d-%b-%Y %I:%M:%S %p')
+
+    subject = f"[CgBill {action.upper()}] Bill No: {instance.bill_no} - {now.strftime('%d-%b-%Y')}"
+
+    landlord_name = str(instance.cc_ID) if instance.cc_ID else "N/A"
+    company_name = str(instance.com_id) if instance.com_id else "N/A"
+    year = str(instance.byear) if instance.byear else "N/A"
+    entry_person = str(instance.entryperson) if instance.entryperson else "N/A"
+
+    message = f"""
+    ══════════════════════════════════════════════════
+    CG BILL DATA CHANGE NOTIFICATION
+    ══════════════════════════════════════════════════
+
+    Action         : {action.upper()}
+    Date & Time    : {today_str}
+
+    ─── BILL INFORMATION ──────────────────────────────
+    Bill No        : {instance.bill_no}
+    Bill Date      : {instance.sfdate}
+    Landlord       : {landlord_name}
+    Company        : {company_name}
+    Business Year  : {year}
+    Entry Person   : {entry_person}
+
+    ─── AMOUNTS ──────────────────────────────────────
+    Debt Bill      : {instance.debt_bill}
+    Credit Bill    : {instance.credit_bill}
+
+    ─── OTHER ─────────────────────────────────────────
+    SMS Status     : {instance.sms_status}
+    Description    : {instance.Descr[:200] if instance.Descr else '(none)'}
+    Image Attached : {'Yes' if instance.image else 'No'}
+
+    ─── AUDIT ─────────────────────────────────────────
+    Triggered By   : {user if user else 'System / Unknown'}
+    Record Time    : {instance.rtime}
+
+    ══════════════════════════════════════════════════
+    This is an automated notification. Do not reply.
+    ══════════════════════════════════════════════════
+    """
+
+    send_mail(
+        subject=subject,
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[settings.NOTIFICATION_EMAIL],
+        fail_silently=False,
+    )

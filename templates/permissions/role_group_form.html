@@ -389,115 +389,243 @@
 </style>
 
 <script>
-    // Toggle status label when switch changes
-    document.addEventListener('DOMContentLoaded', function() {
-        const switchInput = document.querySelector('input[type="checkbox"][name="is_active"]');
+    document.addEventListener('DOMContentLoaded', function () {
+
+        /* =========================================================
+           STATUS SWITCH
+           ========================================================= */
+
+        const switchInput = document.querySelector(
+            'input[type="checkbox"][name="is_active"]'
+        );
+
         const statusLabel = document.getElementById('statusLabel');
-        
+
         if (switchInput && statusLabel) {
+
             function updateStatusLabel() {
                 if (switchInput.checked) {
-                    statusLabel.innerHTML = '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Active</span>';
+                    statusLabel.innerHTML =
+                        '<span class="badge bg-success">' +
+                            '<i class="bi bi-check-circle me-1"></i> Active' +
+                        '</span>';
                 } else {
-                    statusLabel.innerHTML = '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i> Inactive</span>';
+                    statusLabel.innerHTML =
+                        '<span class="badge bg-danger">' +
+                            '<i class="bi bi-x-circle me-1"></i> Inactive' +
+                        '</span>';
                 }
             }
-            
-            // Update on change
-            switchInput.addEventListener('change', updateStatusLabel);
-            
-            // Initial update
+
+            switchInput.addEventListener(
+                'change',
+                updateStatusLabel
+            );
+
             updateStatusLabel();
         }
-        
-        // Auto-focus first input
-        const firstInput = document.querySelector('input:not([type="hidden"]), select, textarea');
+
+
+        /* =========================================================
+           PRIORITY SLIDER
+           ========================================================= */
+
+        const priorityInput = document.querySelector(
+            'input[name="priority"]'
+        );
+
+        const prioritySlider = document.getElementById(
+            'prioritySlider'
+        );
+
+        const priorityDisplay = document.getElementById(
+            'priorityValueDisplay'
+        );
+
+        const priorityBadge = document.getElementById(
+            'priorityBadge'
+        );
+
+        const priorityLevelText = document.getElementById(
+            'priorityLevelText'
+        );
+
+
+        function getPriorityInfo(value) {
+
+            if (value >= 8) {
+                return {
+                    text: '🔥 Critical Priority',
+                    badge: 'bg-danger',
+                    color: '#dc3545'
+                };
+            }
+
+            if (value >= 6) {
+                return {
+                    text: '⚡ High Priority',
+                    badge: 'bg-warning text-dark',
+                    color: '#ffc107'
+                };
+            }
+
+            if (value >= 4) {
+                return {
+                    text: '📊 Medium Priority',
+                    badge: 'bg-info text-dark',
+                    color: '#0dcaf0'
+                };
+            }
+
+            if (value >= 2) {
+                return {
+                    text: '📉 Low Priority',
+                    badge: 'bg-primary',
+                    color: '#0d6efd'
+                };
+            }
+
+            return {
+                text: '⬇️ Very Low Priority',
+                badge: 'bg-secondary',
+                color: '#6c757d'
+            };
+        }
+
+
+        function updatePriorityDisplay(value) {
+
+            // Make sure value is always between 0 and 10
+            value = Math.min(Math.max(parseInt(value) || 0, 0), 10);
+
+
+            /* Value badge */
+
+            if (priorityDisplay) {
+                priorityDisplay.textContent = value;
+            }
+
+
+            /* Priority level */
+
+            if (priorityBadge && priorityLevelText) {
+
+                const priorityInfo = getPriorityInfo(value);
+
+                priorityLevelText.textContent =
+                    priorityInfo.text;
+
+                priorityBadge.className =
+                    'badge ' + priorityInfo.badge;
+            }
+
+
+            /* Slider progress */
+
+            if (prioritySlider) {
+
+                const percentage = (value / 10) * 100;
+
+                const priorityInfo = getPriorityInfo(value);
+
+                prioritySlider.style.background =
+                    `linear-gradient(
+                        to right,
+                        ${priorityInfo.color} 0%,
+                        ${priorityInfo.color} ${percentage}%,
+                        #dee2e6 ${percentage}%,
+                        #dee2e6 100%
+                    )`;
+            }
+        }
+
+
+        if (priorityInput && prioritySlider) {
+
+            /* ---------------------------------------------
+               Manual number input → slider
+               --------------------------------------------- */
+
+            priorityInput.addEventListener(
+                'input',
+                function () {
+
+                    let value = parseInt(this.value);
+
+                    if (isNaN(value)) {
+                        value = 0;
+                    }
+
+                    value = Math.min(
+                        Math.max(value, 0),
+                        10
+                    );
+
+                    this.value = value;
+                    prioritySlider.value = value;
+
+                    updatePriorityDisplay(value);
+                }
+            );
+
+
+            /* ---------------------------------------------
+               Slider → number input
+               --------------------------------------------- */
+
+            prioritySlider.addEventListener(
+                'input',
+                function () {
+
+                    const value = parseInt(this.value) || 0;
+
+                    priorityInput.value = value;
+
+                    updatePriorityDisplay(value);
+                }
+            );
+
+
+            /* ---------------------------------------------
+               Initial value
+               --------------------------------------------- */
+
+            let initialValue =
+                parseInt(priorityInput.value);
+
+            if (isNaN(initialValue)) {
+                initialValue = 0;
+            }
+
+            initialValue = Math.min(
+                Math.max(initialValue, 0),
+                10
+            );
+
+            priorityInput.value = initialValue;
+            prioritySlider.value = initialValue;
+
+            updatePriorityDisplay(initialValue);
+        }
+
+
+        /* =========================================================
+           AUTO FOCUS
+           ========================================================= */
+
+        const firstInput = document.querySelector(
+            'input:not([type="hidden"]), select, textarea'
+        );
+
         if (firstInput) {
             firstInput.focus();
         }
+
     });
 </script>
-// Priority slider functionality
-document.addEventListener('DOMContentLoaded', function() {
-    const priorityInput = document.querySelector('input[name="priority"]');
-    const prioritySlider = document.getElementById('prioritySlider');
-    const priorityDisplay = document.getElementById('priorityValueDisplay');
-    const priorityBadge = document.getElementById('priorityBadge');
-    const priorityLevelText = document.getElementById('priorityLevelText');
-    
-    if (prioritySlider && priorityInput) {
-        // Update slider when input changes
-        priorityInput.addEventListener('input', function() {
-            let value = parseInt(this.value) || 0;
-            // Ensure value is within 0-10
-            if (value < 0) value = 0;
-            if (value > 10) value = 10;
-            this.value = value;
-            prioritySlider.value = value;
-            updatePriorityDisplay(value);
-        });
-        
-        // Update input when slider changes
-        prioritySlider.addEventListener('input', function() {
-            let value = parseInt(this.value);
-            priorityInput.value = value;
-            updatePriorityDisplay(value);
-        });
-        
-        // Initial update
-        let initialValue = parseInt(priorityInput.value) || 0;
-        if (initialValue < 0 || initialValue > 10) {
-            initialValue = Math.min(Math.max(initialValue, 0), 10);
-            priorityInput.value = initialValue;
-        }
-        prioritySlider.value = initialValue;
-        updatePriorityDisplay(initialValue);
-    }
-    
-    function updatePriorityDisplay(value) {
-        // Update the display badge
-        if (priorityDisplay) {
-            priorityDisplay.textContent = value;
-        }
-        
-        // Update the level indicator
-        if (priorityBadge && priorityLevelText) {
-            let levelText = '';
-            let badgeClass = '';
-            
-            if (value >= 9) {
-                levelText = '🌟 Ultimate Priority';
-                badgeClass = 'bg-danger';
-            } else if (value >= 7) {
-                levelText = '🔥 Critical Priority';
-                badgeClass = 'bg-danger';
-            } else if (value >= 5) {
-                levelText = '⚡ High Priority';
-                badgeClass = 'bg-warning text-dark';
-            } else if (value >= 3) {
-                levelText = '📊 Medium Priority';
-                badgeClass = 'bg-info text-dark';
-            } else if (value >= 1) {
-                levelText = '📉 Low Priority';
-                badgeClass = 'bg-primary';
-            } else {
-                levelText = '⬇️ Very Low Priority';
-                badgeClass = 'bg-secondary';
-            }
-            
-            priorityLevelText.textContent = levelText;
-            priorityBadge.className = 'badge ' + badgeClass;
-        }
-        
-        // Update slider color based on value
-        if (prioritySlider) {
-            const percentage = (value / 10) * 100;
-            const color = value >= 7 ? '#dc3545' : 
-                         value >= 5 ? '#ffc107' : 
-                         value >= 3 ? '#0dcaf0' : '#6c757d';
-            prioritySlider.style.background = `linear-gradient(to right, ${color} 0%, ${color} ${percentage}%, #dee2e6 ${percentage}%, #dee2e6 100%)`;
-        }
-    }
-});
+
+
+
+
 
 {% endblock %}

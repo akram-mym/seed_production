@@ -643,3 +643,117 @@ class ImediateDueBill(models.Model):
 #     vehicle_type = models.CharField(choices=CAR_CHOICES, max_length=20)
 #     visit_time = models.DateTimeField(auto_now_add=True)
 #     fuel_amount = models.FloatField()
+
+
+# account/models.py
+from django.db import models
+from django.utils import timezone
+
+
+class DailyDriveReport(models.Model):
+    id = models.AutoField(primary_key=True, verbose_name="আইডি", editable=False)  # Add editable=False
+    drive_day = models.DateField(verbose_name="ড্রাইভের দিন", help_text="যে দিনে ড্রাইভ সম্পন্ন হয়েছে")
+    deposited_amount = models.DecimalField(
+        max_digits=12, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="জমা করা অর্থ",
+        help_text="সেই দিন জমা করা মোট অর্থ"
+    )
+    drive_km = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="ড্রাইভ কিলোমিটার",
+        help_text="মোট ড্রাইভ দূরত্ব (কিমি)"
+    )
+    fuel_LPG = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="এলপিজি জ্বালানি",
+        help_text="এলপিজি জ্বালানির পরিমাণ (লিটার)"
+    )
+    fuel_petrol = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="পেট্রোল জ্বালানি",
+        help_text="পেট্রোল জ্বালানির পরিমাণ (লিটার)"
+    )
+    motor_others = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="মোটর অন্যান্য খরচ",
+        help_text="মোটরের অন্যান্য খরচ"
+    )
+    trol = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="ট্রুল খরচ",
+        help_text="ট্রুল সম্পর্কিত খরচ"
+    )
+    tour_bill = models.DecimalField(
+            max_digits=8, 
+            decimal_places=2, 
+            default=0.00,
+            verbose_name="ট্যুর খরচ",
+            help_text="ট্যুর সম্পর্কিত খরচ"
+        )
+    daily_allowances = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="দৈনিক ভাতা",
+        help_text="দৈনিক ভাতার পরিমাণ"
+    )
+    driver_salary = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="চালকের বেতন",
+        help_text="চালকের দৈনিক বেতন"
+    )
+    others = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="অন্যান্য খরচ",
+        help_text="অন্যান্য খরচসমূহ"
+    )
+    
+    byear = models.ForeignKey('account.Byear', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="ব্যবসায়িক বছর")
+    entry_by = models.ForeignKey('account.UserProfile', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="এন্ট্রি করেছেন")
+    com_id = models.ForeignKey('account.Company', on_delete=models.CASCADE, verbose_name="কোম্পানি")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="তৈরির তারিখ")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="আপডেটের তারিখ")
+    
+    @property
+    def total_fuel(self):
+        """মোট জ্বালানি খরচ"""
+        return (self.fuel_LPG or 0) + (self.fuel_petrol or 0)
+    
+    @property
+    def total_expenses(self):
+        """মোট খরচ"""
+        return (
+            (self.fuel_LPG or 0) + (self.fuel_petrol or 0) + 
+            (self.motor_others or 0) + (self.trol or 0) + (self.tour_bill or 0) +
+            (self.daily_allowances or 0) + (self.driver_salary or 0) + 
+            (self.others or 0)
+        )
+    
+    @property
+    def net_amount(self):
+        """নিট পরিমাণ (জমা - খরচ)"""
+        return (self.deposited_amount or 0) - self.total_expenses
+    
+    def __str__(self):
+        return f"{self.drive_day} - {self.driver_salary} TK"
+    
+    class Meta:
+        verbose_name = "দৈনিক ড্রাইভ রিপোর্ট"
+        verbose_name_plural = "দৈনিক ড্রাইভ রিপোর্টসমূহ"
+        ordering = ['-drive_day']

@@ -731,7 +731,16 @@ def sbc_bill_list(request):
 #     bills = SBCBill.objects.filter(com_id=com_id, byear=byear).order_by('-bill_date')
 #     return render(request, 'seedbuyer/bill/bill_list.html', {'bills': bills})
 
+# views.py
+from .services import send_mail_async
 
+def resend_notification(request, bill_no):
+    bill = get_object_or_404(SBCBill, pk=bill_no)
+    send_mail_async(
+        subject=f"[SBCBill] Manual resend – {bill.bill_no}",
+        body=f"Manually resent for {bill.bill_no}",
+    )
+    return redirect("seedbuyer:sbcbill_list")
 
 import matplotlib.pyplot as plt
 import io

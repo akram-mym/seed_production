@@ -1,0 +1,605 @@
+```html
+<!-- account/templates/account/car/report_list_info_search.html -->
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}{{ title|default:"মাসিক ড্রাইভ রিপোর্ট" }} - ড্রাইভ ট্র্যাকার{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid mt-4">
+
+    <!-- হেডার -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="text-primary font-weight-bold">
+                🚗 মাসিক ড্রাইভ রিপোর্ট
+            </h2>
+
+            <p class="text-muted mb-0">
+                নির্বাচিত মাসের ড্রাইভ রিপোর্টের বিস্তারিত হিসাব
+            </p>
+        </div>
+
+        <span class="badge bg-secondary p-2">
+            মোট রিপোর্ট:
+            {{ total_summary.total_count|default:0 }} টি
+        </span>
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- TOTAL SUMMARY CARDS -->
+    <!-- ===================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- মোট জমা -->
+        <div class="col-md-3">
+            <div class="card bg-success text-white shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="card-title text-uppercase opacity-75">
+                        মোট জমা (Deposited)
+                    </h6>
+
+                    <h3 class="card-text">
+                        ৳{{ total_summary.total_deposited|default:0|floatformat:2 }}
+                    </h3>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- মোট খরচ -->
+        <div class="col-md-3">
+            <div class="card bg-danger text-white shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="card-title text-uppercase opacity-75">
+                        মোট খরচ (Expenses)
+                    </h6>
+
+                    <h3 class="card-text">
+                        ৳{{ total_expenses|default:0|floatformat:2 }}
+                    </h3>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- মোট KM -->
+        <div class="col-md-3">
+            <div class="card bg-info text-dark shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="card-title text-uppercase opacity-75">
+                        মোট ড্রাইভ কিমি
+                    </h6>
+
+                    <h3 class="card-text">
+                        {{ total_summary.total_drive_km|default:0|floatformat:2 }} KM
+                    </h3>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- প্রতি KM খরচ -->
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="card-title text-uppercase opacity-75">
+                        প্রতি কিমি খরচ
+                    </h6>
+
+                    <h3 class="card-text">
+                        ৳{{ per_km_cost|default:0|floatformat:2 }}
+                    </h3>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- SECONDARY SUMMARY -->
+    <!-- ===================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- মোট Fuel -->
+        <div class="col-md-4">
+            <div class="card border-left-primary shadow-sm h-100">
+                <div class="card-body">
+
+                    <span class="text-muted small fw-bold">
+                        মোট ফুয়েল খরচ:
+                    </span>
+
+                    <span class="text-dark fw-bold float-end">
+                        ৳{{ total_fuel|default:0|floatformat:2 }}
+                        (per:<small>৳{{ per_km_fuel|default:0|floatformat:2 }}</small>)
+                    </span>
+
+                    <hr class="my-2">
+
+                    <div class="small text-muted">
+                        LPG:
+                        ৳{{ total_summary.total_fuel_lpg|default:0|floatformat:2 }}
+
+                        <br>
+
+                        Petrol:
+                        ৳{{ total_summary.total_fuel_petrol|default:0|floatformat:2 }}
+
+                        <br>
+
+                        Motor Others:
+                        ৳{{ total_summary.total_motor_others|default:0|floatformat:2 }}
+                        <br>
+                        Per km cost:
+                        ৳{{ total_summary.Per_km_fuel|default:0|floatformat:2 }}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Driver Bill -->
+        <div class="col-md-4">
+            <div class="card border-left-info shadow-sm h-100">
+                <div class="card-body">
+
+                    <span class="text-muted small fw-bold">
+                        মোট ড্রাইভার বিল:
+                    </span>
+
+                    <span class="text-dark fw-bold float-end">
+                        ৳{{ total_driver_bill|default:0|floatformat:2 }}
+                        (per:<small>৳{{ per_km_driver_bill|default:0|floatformat:2 }}</small>)
+                    </span>
+
+                    <hr class="my-2">
+
+                    <div class="small text-muted">
+                        Salary:
+                        ৳{{ total_summary.total_driver_salary|default:0|floatformat:2 }}
+                        <br>
+                        Allowance:
+                        ৳{{ total_summary.total_daily_allowances|default:0|floatformat:2 }}
+                        <br>
+                        Tour:
+                        ৳{{ total_summary.total_tour_bill|default:0|floatformat:2 }}
+                        <br>
+                        Per km cost:
+                        ৳{{ total_summary.per_km_driver_bill|default:0|floatformat:2 }}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Per KM Driver Bill -->
+        <div class="col-md-4">
+            <div class="card border-left-warning shadow-sm h-100">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">
+                        প্রতি কিমি অন্যান্য বিল:
+                    </span>
+                    <span class="text-dark fw-bold float-end">
+                        ৳{{ total_other_bill|default:0|floatformat:2 }}
+                        (per:<small>৳{{ per_km_other_bill|default:0|floatformat:2 }}</small>)
+                    </span>
+                    <hr class="my-2">
+                    <div class="small text-muted">
+                        Trol:
+                        ৳{{ total_summary.total_trol|default:0|floatformat:2 }}
+                        <br>
+                        Others:
+                        ৳{{ total_summary.total_others|default:0|floatformat:2 }}
+                        <br>
+                        Per km cost:
+                        ৳{{ total_summary.per_km_other_bill|default:0|floatformat:2 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- NET SUMMARY -->
+    <!-- ===================================================== -->
+
+    <div class="row mb-4">
+
+        <div class="col-md-6">
+            <div class="card border-left-success shadow-sm">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">
+                        মোট জমা:
+                    </span>
+                    <span class="float-end fw-bold text-success">
+                        ৳{{ total_summary.total_deposited|default:0|floatformat:2 }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="col-md-6">
+            <div class="card border-left-danger shadow-sm">
+                <div class="card-body">
+                    <span class="text-muted small fw-bold">
+                        নেট ব্যালেন্স:
+                    </span>
+                    <span class="float-end fw-bold
+                        {% if total_net >= 0 %}
+                            text-success
+                        {% else %}
+                            text-danger
+                        {% endif %}
+                    ">
+                        ৳{{ total_net|default:0|floatformat:2 }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- REPORT TABLE -->
+    <!-- ===================================================== -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-light fw-bold text-secondary">
+
+            📋 মাসিক ড্রাইভ রিপোর্টের বিস্তারিত তালিকা
+
+        </div>
+
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover table-striped align-middle mb-0">
+
+                    <thead class="table-dark">
+
+                        <tr>
+
+                            <th>তারিখ</th>
+
+                            <th>ড্রাইভ (KM)</th>
+
+                            <th>জমা (৳)</th>
+
+                            <th>
+                                ফুয়েল
+                                <br>
+                                <small>
+                                    LPG / Petrol / Motor
+                                </small>
+                            </th>
+
+                            <th>
+                                ড্রাইভার বিল
+                                <br>
+                                <small>
+                                    Salary / Allow / Tour
+                                </small>
+                            </th>
+
+                            <th>
+                                Trol / Others
+                            </th>
+
+                            <th>
+                                মোট খরচ
+                            </th>
+
+                            <th class="text-center">
+                                অ্যাকশন
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for report in reports %}
+
+                        <tr>
+
+                            <!-- Date -->
+                            <td class="fw-bold">
+
+                                {{ report.drive_day|date:"d M, Y" }}
+
+                            </td>
+
+
+                            <!-- KM -->
+                            <td>
+
+                                <span class="badge bg-light text-dark border">
+
+                                    {{ report.drive_km|default:0 }}
+                                    KM
+
+                                </span>
+
+                            </td>
+
+
+                            <!-- Deposited -->
+                            <td class="text-success fw-bold">
+
+                                ৳{{ report.deposited_amount|default:0|floatformat:2 }}
+
+                            </td>
+
+
+                            <!-- Fuel -->
+                            <td>
+
+                                <small>
+
+                                    LPG:
+                                    ৳{{ report.fuel_LPG|default:0|floatformat:2 }}
+
+                                    <br>
+
+                                    Petrol:
+                                    ৳{{ report.fuel_petrol|default:0|floatformat:2 }}
+
+                                    <br>
+
+                                    Motor:
+                                    ৳{{ report.motor_others|default:0|floatformat:2 }}
+                                    <br>
+                                    Per km:
+                                    ৳{{ report.per_km_fuel|default:0|floatformat:2 }}
+
+                                </small>
+
+                            </td>
+
+
+                            <!-- Driver Bill -->
+                            <td>
+
+                                <small>
+                                    Salary:
+                                    ৳{{ report.driver_salary|default:0|floatformat:2 }}
+                                    <br>
+                                    Allow:
+                                    ৳{{ report.daily_allowances|default:0|floatformat:2 }}
+                                    <br>
+                                    Tour:
+                                    ৳{{ report.tour_bill|default:0|floatformat:2 }}
+                                </small>
+
+                            </td>
+
+
+                            <!-- Trol / Others -->
+                            <td>
+
+                                <small>
+
+                                    Trol:
+                                    ৳{{ report.trol|default:0|floatformat:2 }}
+
+                                    <br>
+
+                                    Others:
+                                    ৳{{ report.others|default:0|floatformat:2 }}
+
+                                </small>
+
+                            </td>
+
+
+                            <!-- Row Total Expense -->
+                            <td class="text-danger fw-bold">
+
+                                ৳{{ report.total_expenses|default:0|floatformat:2 }}
+
+                            </td>
+
+
+                            <!-- Action -->
+                            <td class="text-center">
+
+                                <a href="{% url 'account:report_update' report.pk %}" class="btn btn-sm btn-outline-primary">
+                                  <i class="fas fa-eye"></i> দেখুন</a>
+
+                            </td>
+
+                        </tr>
+
+
+                        {% empty %}
+
+                        <tr>
+
+                            <td colspan="8"
+                                class="text-center text-muted py-5">
+
+                                <i class="fas fa-folder-open fa-2x mb-2"></i>
+
+                                <br>
+
+                                এই মাসে কোনো ড্রাইভ রিপোর্ট খুঁজে পাওয়া যায়নি।
+
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+
+                    <!-- ================================================= -->
+                    <!-- TABLE FOOTER -->
+                    <!-- ================================================= -->
+
+                    {% if reports %}
+
+                    <tfoot class="table-light">
+
+                        <tr class="fw-bold">
+
+                            <td>
+                                সর্বমোট
+                            </td>
+
+                            <td>
+                                {{ total_summary.total_drive_km|default:0|floatformat:2 }}
+                                KM
+                            </td>
+
+                            <td class="text-success">
+                                ৳{{ total_summary.total_deposited|default:0|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                ৳{{ total_fuel|default:0|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                ৳{{ total_driver_bill|default:0|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                ৳{{ total_summary.total_trol|default:0|add:total_summary.total_others|floatformat:2 }}
+                            </td>
+
+                            <td class="text-danger">
+                                ৳{{ report.row_total_expenses|floatformat:2 }}
+                            </td>
+
+                            <td></td>
+
+                        </tr>
+
+                    </tfoot>
+
+                    {% endif %}
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+</div>
+<a href="{% url 'account:report_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-success">Back
+                </a>
+
+<!-- ===================================================== -->
+<!-- CUSTOM STYLE -->
+<!-- ===================================================== -->
+
+<style>
+
+    .border-left-primary {
+        border-left: 4px solid #0d6efd;
+    }
+
+    .border-left-info {
+        border-left: 4px solid #0dcaf0;
+    }
+
+    .border-left-warning {
+        border-left: 4px solid #ffc107;
+    }
+
+    .border-left-success {
+        border-left: 4px solid #198754;
+    }
+
+    .border-left-danger {
+        border-left: 4px solid #dc3545;
+    }
+
+    .table td,
+    .table th {
+        vertical-align: middle;
+    }
+
+</style>
+
+{% endblock %}
+```
+
+### ⚠️ তবে আপনার View-তে একটি গুরুত্বপূর্ণ সমস্যা আছে
+
+উপরের HTML-এ আমি এই field রেখেছি:
+
+```django
+{{ report.total_expenses }}
+```
+
+কিন্তু আপনার `DailyDriveReport` model-এর মধ্যে `total_expenses` field আছে কিনা জানা নেই। আপনার দেওয়া view-তে প্রতিটি report-এর জন্য `total_expenses` calculate করা হয়নি।
+
+যদি `total_expenses` model field **না থাকে**, তাহলে প্রতিটি row-তে 0 দেখাবে।
+
+এটা ঠিক করতে view-তে প্রতিটি report-এর জন্য হিসাব annotate করা ভালো। যেমন:
+
+```python
+from django.db.models import F, Value
+from django.db.models.functions import Coalesce
+```
+
+তারপর:
+
+```python
+reports = DailyDriveReport.objects.filter(
+    com_id=request.user.profile.com_id,
+    byear=request.user.profile.byear,
+    drive_day__month=month
+).annotate(
+    row_total_expenses=(
+        Coalesce(F('fuel_LPG'), Value(0))
+        + Coalesce(F('fuel_petrol'), Value(0))
+        + Coalesce(F('motor_others'), Value(0))
+        + Coalesce(F('trol'), Value(0))
+        + Coalesce(F('tour_bill'), Value(0))
+        + Coalesce(F('daily_allowances'), Value(0))
+        + Coalesce(F('driver_salary'), Value(0))
+        + Coalesce(F('others'), Value(0))
+    )
+).order_by('-drive_day', '-id')
+```
+
+তাহলে HTML-এ:
+
+```django
+{{ report.row_total_expenses|floatformat:2 }}
+```
+
+ব্যবহার করবেন।
+
+**আরও একটি বিষয়:** `drive_day__month=month` দিয়ে শুধু মাস filter হচ্ছে। যদি `byear` আপনার fiscal/business year হয় এবং একই মাসের একাধিক calendar year-এর data থাকে, তাহলে `month`-এর সাথে year filtering-এর বিষয়টিও বিবেচনা করা উচিত।

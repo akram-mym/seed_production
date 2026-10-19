@@ -159,13 +159,13 @@
                     <div class="info-box">
 
                         <div class="info-label">
-                            Landlord ID
+                           Person ID
                         </div>
 
                         <div class="info-value">
 
                             {% if delivery.landlord %}
-                                {{ delivery.landlord.LLordID|default:"-" }}
+                                {{ delivery.landlord.LLordID|slice:'-7:'|default:"-" }}
                             {% else %}
                                 -
                             {% endif %}
@@ -197,7 +197,7 @@
                                 {% if delivery.landlord.LLordID %}
 
                                     <span class="text-muted">
-                                        ({{ delivery.landlord.LLordID }})
+                                        ({{ delivery.landlord.LLordID|slice:'-7:' }})
                                     </span>
 
                                 {% endif %}

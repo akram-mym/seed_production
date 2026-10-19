@@ -1,5 +1,9 @@
 # account/views.py
 
+
+# from curses import A_RIGHT
+from django.db.models.fields import DecimalField
+from reportlab.lib.enums import TA_RIGHT
 import logging
 import os
 from datetime import date, datetime, timedelta
@@ -18,15 +22,16 @@ from django.core import serializers
 from django.core.cache import cache
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db import connection, transaction
-from django.db.models import Q, Sum, Avg, Max, Count, F, FloatField, Value, OuterRef, Subquery, Case, When
-from django.db.models.functions import Coalesce, Cast, Substr
-from django.http import HttpResponse, JsonResponse
+from django.db.models import Q, ExpressionWrapper, Sum, Avg, Max, Count, F, FloatField, Value, OuterRef, Subquery, Case, When
+from django.db.models.functions import Coalesce, Cast, Round, Substr
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.cache import cache_page
 from django.views.decorators.http import require_GET
 
+import num2words
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -202,6 +207,8 @@ def main_dashboard(request):
     }
     
     return render(request, 'account/dashboard/main_dashboard.html', context)
+
+
 
 
 @login_required
@@ -1036,24 +1043,26 @@ def edit_landlord(request, pk):
     """Edit landlord."""
     landlord = get_object_or_404(Landlord, LLordID=pk)
     ctx = get_company_context(request)
-    
+
     if request.method == 'POST':
-        form = LandlordForm(request.POST, request.FILES, instance=landlord, user=request.user)
+        form = LandlordForm(
+            request.POST, request.FILES,
+            instance=landlord,
+            user=request.user,
+        )
         if form.is_valid():
             updated_landlord = form.save(commit=False)
-            updated_landlord.com_id = ctx['com_id']
-            if request.FILES.get('photo'):
-                updated_landlord.photo = request.FILES['photo']
+            updated_landlord.com_id = ctx['com_id']   # ensure this is a Company instance
+            # photo already applied by form.save(commit=False) — do NOT reassign
             updated_landlord.save()
             return redirect('account:person_list')
     else:
         form = LandlordForm(instance=landlord, user=request.user)
-    
+
     return render(request, 'account/landlord/add_edit_landlord.html', {
         'form': form,
-        'title': 'Edit Person'
+        'title': 'Edit Person',
     })
-
 
 @login_required
 def person_edit(request, LLordID):
@@ -1257,6 +1266,29 @@ def category_bulk_delete(request):
             messages.warning(request, 'No valid categories found for deletion.')
     
     return redirect('account:category_list')
+
+
+@login_required
+def category_export(request):
+    """Category মডেলের সব ডেটা CSV ফাইলে export করে।"""
+    
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="categories.csv"'
+    
+    writer = csv.writer(response)
+    
+    # Header row
+    writer.writerow(['Category ID', 'Category Name'])
+    
+    # Data rows
+    categories = Category.objects.all()
+    for category in categories:
+        writer.writerow([
+            category.catagory_id or '',
+            category.catagory,
+        ])
+    
+    return response  
 
 
 # ============================================================================
@@ -2469,7 +2501,12 @@ def com_product_delivery_detail(request, delivery_invoice_no):
         (item.amount or 0)
         for item in deliveries
     )
+    from num2words import num2words
 
+    total_amount_words = num2words(
+        total_amount,
+        lang='en'
+    ).title() + " Tk. Only"
     # ========================================================================
     # PDF EXPORT
     # ========================================================================
@@ -2503,7 +2540,7 @@ def com_product_delivery_detail(request, delivery_invoice_no):
 
         elements.append(
             Paragraph(
-                '<b>AGRI SEED COMPANY PVT. LTD.</b>',
+                '<b>Sonali Agro Firm</b>',
                 styles['Title']
             )
         )
@@ -2724,7 +2761,20 @@ def com_product_delivery_detail(request, delivery_invoice_no):
             'TOTAL',
             f'{total_quantity:.2f}',
             '',
-            f'{total_amount:.2f}',
+            f'{total_amount:,.2f}',
+        ])
+
+        # --------------------------------------------------------------------
+        # TOTAL AMOUNT IN WORDS ROW
+        # --------------------------------------------------------------------
+
+        product_data.append([
+            total_amount_words,
+            '',
+            '',
+            '',
+            '',
+            '',
         ])
 
         product_table = Table(
@@ -2735,13 +2785,16 @@ def com_product_delivery_detail(request, delivery_invoice_no):
                 2.45 * inch,
                 0.8 * inch,
                 0.9 * inch,
-                1.0 * inch
+                1.0 * inch,
             ],
             repeatRows=1
         )
 
         product_table.setStyle(
             TableStyle([
+                # ------------------------------------------------------------
+                # HEADER
+                # ------------------------------------------------------------
                 (
                     'BACKGROUND',
                     (0, 0),
@@ -2763,6 +2816,9 @@ def com_product_delivery_detail(request, delivery_invoice_no):
                     'Helvetica-Bold'
                 ),
 
+                # ------------------------------------------------------------
+                # GRID
+                # ------------------------------------------------------------
                 (
                     'GRID',
                     (0, 0),
@@ -2771,6 +2827,9 @@ def com_product_delivery_detail(request, delivery_invoice_no):
                     colors.black
                 ),
 
+                # ------------------------------------------------------------
+                # ALIGNMENT
+                # ------------------------------------------------------------
                 (
                     'ALIGN',
                     (0, 1),
@@ -2785,18 +2844,51 @@ def com_product_delivery_detail(request, delivery_invoice_no):
                     'RIGHT'
                 ),
 
+                # ------------------------------------------------------------
+                # TOTAL ROW
+                # ------------------------------------------------------------
                 (
                     'BACKGROUND',
+                    (0, -2),
+                    (-1, -2),
+                    colors.lightgrey
+                ),
+
+                (
+                    'FONTNAME',
+                    (0, -2),
+                    (-1, -2),
+                    'Helvetica-Bold'
+                ),
+
+                # ------------------------------------------------------------
+                # TOTAL AMOUNT IN WORDS
+                # ------------------------------------------------------------
+                (
+                    'SPAN',
+                    (0, -1),
+                    (-1, -1)
+                ),
+
+                (
+                    'ALIGN',
                     (0, -1),
                     (-1, -1),
-                    colors.lightgrey
+                    'RIGHT'
+                ),
+
+                (
+                    'FONTSIZE',
+                    (0, -1),
+                    (-1, -1),
+                    8
                 ),
 
                 (
                     'FONTNAME',
                     (0, -1),
                     (-1, -1),
-                    'Helvetica-Bold'
+                    'Helvetica'
                 ),
 
                 (
@@ -2818,17 +2910,17 @@ def com_product_delivery_detail(request, delivery_invoice_no):
         # SIGNATURE
         # --------------------------------------------------------------------
 
-        signature_data = [
-            [
-                'Prepared By',
-                'Checked By',
-                'Authorized Signature'
-            ],
+        signature_data = [            
 
             [
                 '________________',
                 '________________',
                 '________________'
+            ],
+            [
+                'Prepared By',
+                'Checked By',
+                'Authorized Signature'
             ]
         ]
 
@@ -3325,3 +3417,1439 @@ def employee_permission_status(request):
         "next_byear": next_byear,
         "end_time": permission.end_time.isoformat(),
     })
+
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from .forms import DailyDriveReportForm, DailyDriveReportSearchForm
+from .models import DailyDriveReport
+
+def create_report(request):
+    user_profile = request.user.profile  # Assuming the user has a related profile
+    user_byear = user_profile.byear  # Get the user's business year
+    user_com_id = user_profile.com_id  # Get the user's company ID
+    if request.method == 'POST':
+        form = DailyDriveReportForm(request.POST)
+        if form.is_valid():
+            report = form.save(commit=False)
+            report.byear = user_byear
+            report.entry_by = user_profile
+            report.com_id = user_com_id
+            report.save()
+            messages.success(request, 'ড্রাইভ রিপোর্ট সফলভাবে তৈরি হয়েছে!')
+            return redirect('account:report_list')
+        else:
+            messages.error(request, 'ফর্মটি সঠিকভাবে পূরণ করুন।')
+    else:
+        form = DailyDriveReportForm()
+    
+    return render(request, 'account/car/report_form.html', {'form': form})
+
+def search_reports(request):
+    form = DailyDriveReportSearchForm(request.GET or None)
+    reports = DailyDriveReport.objects.filter(
+        com_id=request.user.profile.com_id, 
+        byear=request.user.profile.byear
+        ).order_by('-drive_day', '-id')
+    
+    if form.is_valid():
+        if form.cleaned_data.get('start_date'):
+            reports = reports.filter(drive_day__gte=form.cleaned_data['start_date'])
+        if form.cleaned_data.get('end_date'):
+            reports = reports.filter(drive_day__lte=form.cleaned_data['end_date'])
+        if form.cleaned_data.get('min_amount'):
+            reports = reports.filter(deposited_amount__gte=form.cleaned_data['min_amount'])
+        if form.cleaned_data.get('max_amount'):
+            reports = reports.filter(deposited_amount__lte=form.cleaned_data['max_amount'])
+    
+    return render(request, 'account/car/report_list.html', {'reports': reports, 'form': form})
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db.models import Sum, Q
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from django.db.models.functions import TruncMonth, TruncYear
+import csv
+import openpyxl
+from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+from datetime import datetime
+from decimal import Decimal
+
+from .models import DailyDriveReport
+from .forms import DailyDriveReportForm, DailyDriveReportSearchForm, DailyDriveReportBulkUploadForm
+
+# @login_required
+# def ping_session(request):
+#     """ Keeps the authenticated user's session active and provides a simple response for AJAX/session heartbeat requests. """
+#     return JsonResponse({ 'status': 'ok', 'authenticated': True, })
+
+
+
+
+
+@login_required
+def report_list_info(request):
+    """
+    ড্রাইভ রিপোর্টের লিস্ট এবং মোট হিসাব দেখানোর ভিউ।
+    """
+
+    # কোম্পানি এবং business year অনুযায়ী সব রিপোর্ট
+    reports = DailyDriveReport.objects.filter(
+        com_id=request.user.profile.com_id,
+        byear=request.user.profile.byear
+    ).order_by('-drive_day', '-id')
+
+    # Database থেকে মূল Total হিসাব
+    total_summary = reports.aggregate(
+        total_deposited=Sum('deposited_amount'),
+        total_drive_km=Sum('drive_km'),
+
+        total_fuel_lpg=Sum('fuel_LPG'),
+        total_fuel_petrol=Sum('fuel_petrol'),
+        total_motor_others=Sum('motor_others'),
+
+        total_trol=Sum('trol'),
+        total_tour_bill=Sum('tour_bill'),
+        total_daily_allowances=Sum('daily_allowances'),
+        total_driver_salary=Sum('driver_salary'),
+        total_others=Sum('others'),
+    )
+
+    # None হলে 0 করার জন্য
+    total_deposited = total_summary.get('total_deposited') or 0
+    total_drive_km = total_summary.get('total_drive_km') or 0
+
+    total_fuel_lpg = total_summary.get('total_fuel_lpg') or 0
+    total_fuel_petrol = total_summary.get('total_fuel_petrol') or 0
+    total_motor_others = total_summary.get('total_motor_others') or 0
+
+    total_trol = total_summary.get('total_trol') or 0
+    total_tour_bill = total_summary.get('total_tour_bill') or 0
+    total_daily_allowances = total_summary.get('total_daily_allowances') or 0
+    total_driver_salary = total_summary.get('total_driver_salary') or 0
+    total_others = total_summary.get('total_others') or 0
+
+    # ---------------------------------------------------------
+    # মোট Fuel
+    # ---------------------------------------------------------
+    total_fuel = (
+        total_fuel_lpg
+        + total_fuel_petrol
+        + total_motor_others
+    )
+
+    # ---------------------------------------------------------
+    # মোট Driver Bill
+    # Salary + Allowance + Tour
+    # ---------------------------------------------------------
+    total_driver_bill = (
+        total_driver_salary
+        + total_daily_allowances
+        + total_tour_bill
+    )
+    # ---------------------------------------------------------
+    # মোট Others Cost
+    # ---------------------------------------------------------
+    total_others_cost = total_others + total_trol
+
+
+    # ---------------------------------------------------------
+    # মোট Expenses
+    # ---------------------------------------------------------
+    total_expenses = (
+        total_fuel
+        + total_trol
+        + total_tour_bill
+        + total_daily_allowances
+        + total_driver_salary
+        + total_others
+    )
+
+    # ---------------------------------------------------------
+    # Net
+    # ---------------------------------------------------------
+    total_net = total_deposited - total_expenses
+
+    # ---------------------------------------------------------
+    # Per KM Driver Bill
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_driver_bill = total_driver_bill / total_drive_km
+    else:
+        per_km_driver_bill = 0
+
+    per_km_driver_bill = round(per_km_driver_bill, 2)
+
+    # ---------------------------------------------------------
+    # Per KM Total Cost
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_cost = total_expenses / total_drive_km
+    else:
+        per_km_cost = 0
+
+    per_km_cost = round(per_km_cost, 2)
+
+    # ---------------------------------------------------------
+    # Per KM Fuel Cost
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_total_fuel_cost = total_fuel / total_drive_km
+    else:
+        per_total_fuel_cost = 0
+
+    per_total_fuel_cost = round(per_total_fuel_cost, 2)
+    if total_drive_km:
+        per_total_others_cost = total_others_cost / total_drive_km 
+    else: 
+        per_total_others_cost=0      
+    per_total_others_cost = round(per_total_others_cost, 2)
+
+    # Negative value না দেখানোর জন্য
+    per_km_cost = max(per_km_cost, 0)
+    per_total_fuel_cost = max(per_total_fuel_cost, 0)
+    per_km_driver_bill = max(per_km_driver_bill, 0)
+    per_total_others_cost = max(per_total_others_cost, 0)
+
+    # ---------------------------------------------------------
+    # Summary dictionary update
+    # ---------------------------------------------------------
+    total_summary.update({
+        'total_fuel': total_fuel,
+        'total_expenses': total_expenses,
+        'total_net': total_net,
+        'total_trol': total_trol,
+        'total_others': total_others,
+        'total_others_cost': total_others_cost,
+        'total_tour_bill': total_tour_bill,
+
+        'total_driver_bill': total_driver_bill,
+
+        'Per_km_cost': per_km_cost,
+        'Per_total_fuel_cost': per_total_fuel_cost,
+        'Per_km_driver_bill': per_km_driver_bill,
+        'Per_total_others_cost': per_total_others_cost,
+
+        'total_count': reports.count(),
+    })
+
+    # ---------------------------------------------------------
+    # Context
+    # ---------------------------------------------------------
+    context = {
+        'reports': reports,
+        'total_summary': total_summary,
+
+        # HTML-এ সরাসরি ব্যবহার করার জন্য
+        'total_fuel': total_fuel,
+        'total_expenses': total_expenses,
+        'total_driver_bill': total_driver_bill,
+        'total_others_cost': total_others_cost,
+        'total_trol': total_trol,
+        'total_others': total_others,
+
+        'per_km_cost': per_km_cost,
+        'per_total_fuel_cost': per_total_fuel_cost,
+        'per_km_driver_bill': per_km_driver_bill,
+        'per_total_others_cost': per_total_others_cost,
+
+        'total_net': total_net,
+    }
+
+    return render(
+        request,
+        'account/car/report_list_info.html',
+        context
+    )
+
+
+@login_required
+def report_list_info_search(request, month):
+    """
+    ড্রাইভ রিপোর্টের লিস্ট এবং মোট হিসাব দেখানোর ভিউ।
+    """
+
+    # ---------------------------------------------------------
+    # Decimal Field
+    # ---------------------------------------------------------
+    money_field = DecimalField(
+        max_digits=18,
+        decimal_places=2
+    )
+
+    # ---------------------------------------------------------
+    # Reports
+    # ---------------------------------------------------------
+    reports = DailyDriveReport.objects.filter(
+        com_id=request.user.profile.com_id,
+        byear=request.user.profile.byear,
+        drive_day__month=month
+    ).annotate(
+
+        # -----------------------------------------------------
+        # Row Total Fuel
+        # LPG + Petrol + Motor
+        # -----------------------------------------------------
+        row_total_fuel=ExpressionWrapper(
+            Coalesce(
+                F('fuel_LPG'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('fuel_petrol'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('motor_others'),
+                Value(0, output_field=money_field)
+            ),
+            output_field=money_field
+        ),
+
+        # -----------------------------------------------------
+        # Per KM Fuel
+        # Row Total Fuel / Drive KM
+        # -----------------------------------------------------
+        per_km_fuel=Case(
+            When(
+                drive_km__gt=0,
+                then=ExpressionWrapper(
+                    (
+                        Coalesce(
+                            F('fuel_LPG'),
+                            Value(0, output_field=money_field)
+                        )
+                        + Coalesce(
+                            F('fuel_petrol'),
+                            Value(0, output_field=money_field)
+                        )
+                        + Coalesce(
+                            F('motor_others'),
+                            Value(0, output_field=money_field)
+                        )
+                    ) / F('drive_km'),
+                    output_field=money_field
+                )
+            ),
+            default=Value(
+                0,
+                output_field=money_field
+            ),
+            output_field=money_field
+        ),
+
+        # -----------------------------------------------------
+        # Row Total Expenses
+        # -----------------------------------------------------
+        row_total_expenses=ExpressionWrapper(
+            Coalesce(
+                F('fuel_LPG'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('fuel_petrol'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('motor_others'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('trol'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('tour_bill'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('daily_allowances'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('driver_salary'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('others'),
+                Value(0, output_field=money_field)
+            ),
+            output_field=money_field
+        )
+
+    ).order_by(
+        '-drive_day',
+        '-id'
+    )
+
+    # ---------------------------------------------------------
+    # Database থেকে মূল Total হিসাব
+    # ---------------------------------------------------------
+    total_summary = reports.aggregate(
+        total_deposited=Sum('deposited_amount'),
+        total_drive_km=Sum('drive_km'),
+
+        total_fuel_lpg=Sum('fuel_LPG'),
+        total_fuel_petrol=Sum('fuel_petrol'),
+        total_motor_others=Sum('motor_others'),
+
+        total_trol=Sum('trol'),
+        total_tour_bill=Sum('tour_bill'),
+        total_daily_allowances=Sum('daily_allowances'),
+        total_driver_salary=Sum('driver_salary'),
+        total_others=Sum('others'),
+    )
+
+    # ---------------------------------------------------------
+    # None হলে 0
+    # ---------------------------------------------------------
+    total_deposited = total_summary.get('total_deposited') or 0
+    total_drive_km = total_summary.get('total_drive_km') or 0
+
+    total_fuel_lpg = total_summary.get('total_fuel_lpg') or 0
+    total_fuel_petrol = total_summary.get('total_fuel_petrol') or 0
+    total_motor_others = total_summary.get('total_motor_others') or 0
+
+    total_trol = total_summary.get('total_trol') or 0
+    total_tour_bill = total_summary.get('total_tour_bill') or 0
+    total_daily_allowances = total_summary.get('total_daily_allowances') or 0
+    total_driver_salary = total_summary.get('total_driver_salary') or 0
+    total_others = total_summary.get('total_others') or 0
+
+    # ---------------------------------------------------------
+    # মোট Fuel
+    # ---------------------------------------------------------
+    total_fuel = (
+        total_fuel_lpg
+        + total_fuel_petrol
+        + total_motor_others
+    )
+
+    # ---------------------------------------------------------
+    # মোট Driver Bill
+    # Salary + Allowance + Tour
+    # ---------------------------------------------------------
+    total_driver_bill = (
+        total_driver_salary
+        + total_daily_allowances
+        + total_tour_bill
+    )
+
+    # ---------------------------------------------------------
+    # Fuel ছাড়া Other Expenses
+    # Trol + Tour + Allowance + Salary + Others
+    # ---------------------------------------------------------
+    total_other_bill = (
+        total_trol        
+        + total_others
+    )
+
+    # ---------------------------------------------------------
+    # মোট Expenses
+    # ---------------------------------------------------------
+    total_expenses = (
+        total_fuel
+        + total_driver_bill
+        + total_other_bill
+    )
+
+    # ---------------------------------------------------------
+    # Net
+    # ---------------------------------------------------------
+    total_net = (
+        total_deposited
+        - total_expenses
+    )
+
+    # ---------------------------------------------------------
+    # Per KM Driver Bill
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_driver_bill = (
+            total_driver_bill / total_drive_km
+        )
+    else:
+        per_km_driver_bill = 0
+
+    per_km_driver_bill = round(
+        per_km_driver_bill,
+        2
+    )
+
+    per_km_driver_bill = max(
+        per_km_driver_bill,
+        0
+    )
+
+    # ---------------------------------------------------------
+    # Per KM Total Cost
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_cost = (
+            total_expenses / total_drive_km
+        )
+    else:
+        per_km_cost = 0
+
+    per_km_cost = round(
+        per_km_cost,
+        2
+    )
+
+    per_km_cost = max(
+        per_km_cost,
+        0
+    )
+
+    # ---------------------------------------------------------
+    # Per KM Fuel
+    # Total Fuel / Total Drive KM
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_fuel = (
+            total_fuel / total_drive_km
+        )
+    else:
+        per_km_fuel = 0
+
+    per_km_fuel = round(
+        per_km_fuel,
+        2
+    )
+
+    per_km_fuel = max(
+        per_km_fuel,
+        0
+    )
+
+    # ---------------------------------------------------------
+    # Per KM Other Bill
+    # Fuel ছাড়া অন্যান্য Expense / Total Drive KM
+    # ---------------------------------------------------------
+    if total_drive_km:
+        per_km_other_bill = (
+            total_other_bill / total_drive_km
+        )
+    else:
+        per_km_other_bill = 0
+
+    per_km_other_bill = round(
+        per_km_other_bill,
+        2
+    )
+
+    per_km_other_bill = max(
+        per_km_other_bill,
+        0
+    )
+
+    # ---------------------------------------------------------
+    # Summary dictionary update
+    # ---------------------------------------------------------
+    total_summary.update({
+        'total_fuel': total_fuel,
+        'total_other_bill': total_other_bill,
+        'total_expenses': total_expenses,
+        'total_net': total_net,
+
+        'total_driver_bill': total_driver_bill,
+
+        'Per_km_cost': per_km_cost,
+        'Per_km_driver_bill': per_km_driver_bill,
+        'Per_km_fuel': per_km_fuel,
+        'per_km_driver_bill': per_km_driver_bill,
+        'per_km_other_bill': per_km_other_bill,
+
+        'total_count': reports.count(),
+    })
+
+    # ---------------------------------------------------------
+    # Context
+    # ---------------------------------------------------------
+    context = {
+        'reports': reports,
+        'total_summary': total_summary,
+
+        'total_fuel': total_fuel,
+        'total_other_bill': total_other_bill,
+        'total_expenses': total_expenses,
+        'total_driver_bill': total_driver_bill,
+
+        'per_km_cost': per_km_cost,
+        'per_km_driver_bill': per_km_driver_bill,
+        'per_km_fuel': per_km_fuel,
+        'per_km_other_bill': per_km_other_bill,
+
+        'total_net': total_net,
+    }
+
+    return render(
+        request,
+        'account/car/report_list_info_search.html',
+        context
+    )
+
+
+
+@login_required
+def report_list(request):
+    """
+    ড্রাইভ রিপোর্টের লিস্ট দেখানোর ভিউ
+    """
+
+    # Get all reports
+    reports = DailyDriveReport.objects.filter(
+        com_id=request.user.profile.com_id,
+        byear=request.user.profile.byear
+    )
+
+    # Initialize search form
+    search_form = DailyDriveReportSearchForm(request.GET or None)
+
+    # Apply filters
+    if search_form.is_valid():
+        cleaned_data = search_form.cleaned_data
+
+        if cleaned_data.get('start_date'):
+            reports = reports.filter(
+                drive_day__gte=cleaned_data['start_date']
+            )
+
+        if cleaned_data.get('end_date'):
+            reports = reports.filter(
+                drive_day__lte=cleaned_data['end_date']
+            )
+
+        if cleaned_data.get('min_amount'):
+            reports = reports.filter(
+                deposited_amount__gte=cleaned_data['min_amount']
+            )
+
+        if cleaned_data.get('max_amount'):
+            reports = reports.filter(
+                deposited_amount__lte=cleaned_data['max_amount']
+            )
+
+    # Search by keyword
+    search_query = request.GET.get('q', '').strip()
+
+    if search_query:
+        reports = reports.filter(
+            Q(drive_day__icontains=search_query) |
+            Q(driver_salary__icontains=search_query) |
+            Q(deposited_amount__icontains=search_query)
+        )
+
+    # ---------------------------------------------------------
+    # Per Report / Row Total Expense
+    # ---------------------------------------------------------
+
+    money_field = DecimalField(
+        max_digits=18,
+        decimal_places=2
+    )
+
+    reports = reports.annotate(
+        row_total_expenses=ExpressionWrapper(
+            Coalesce(
+                F('fuel_LPG'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('fuel_petrol'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('motor_others'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('trol'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('tour_bill'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('daily_allowances'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('driver_salary'),
+                Value(0, output_field=money_field)
+            )
+            + Coalesce(
+                F('others'),
+                Value(0, output_field=money_field)
+            ),
+            output_field=money_field
+        )
+    )
+
+    # ---------------------------------------------------------
+    # Per KM Cost for EACH REPORT
+    # ---------------------------------------------------------
+
+    reports = reports.annotate(
+        row_per_km_cost=Case(
+            When(
+                drive_km__gt=0,
+                then=ExpressionWrapper(
+                    F('row_total_expenses') / F('drive_km'),
+                    output_field=money_field
+                )
+            ),
+            default=Value(0, output_field=money_field),
+            output_field=money_field
+        )
+    )
+
+    # Round Per KM Cost to 2 decimal
+    reports = reports.annotate(
+        row_per_km_cost=Round(
+            'row_per_km_cost',
+            2,
+            output_field=money_field
+        )
+    )
+
+    # Latest first
+    reports = reports.order_by('-drive_day', '-id')
+
+    month = request.GET.get('month', '').strip()
+
+    # ---------------------------------------------------------
+    # Calculate GRAND TOTAL
+    # ---------------------------------------------------------
+
+    total_summary = reports.aggregate(
+        total_deposited=Sum('deposited_amount'),
+        total_drive_km=Sum('drive_km'),
+        total_fuel_lpg=Sum('fuel_LPG'),
+        total_fuel_petrol=Sum('fuel_petrol'),
+        total_motor_others=Sum('motor_others'),
+        total_trol=Sum('trol'),
+        total_tour_bill=Sum('tour_bill'),
+        total_daily_allowances=Sum('daily_allowances'),
+        total_driver_salary=Sum('driver_salary'),
+        total_others=Sum('others'),
+        total_count=Sum('id'),
+    )
+
+    # ---------------------------------------------------------
+    # Total Fuel
+    # ---------------------------------------------------------
+
+    total_fuel = (
+        (total_summary.get('total_fuel_lpg') or 0)
+        + (total_summary.get('total_fuel_petrol') or 0) + (total_summary.get('total_motor_others') or 0)
+    )
+
+    # ---------------------------------------------------------
+    # Total Others Bill
+    # ---------------------------------------------------------
+    
+    total_others_bill = (
+        (total_summary.get('total_trol') or 0)
+        + (total_summary.get('total_others') or 0)
+
+    )
+
+    # ---------------------------------------------------------
+    # Total Expenses
+    # ---------------------------------------------------------
+
+    total_expenses = (
+        (total_summary.get('total_fuel_lpg') or 0)
+        + (total_summary.get('total_fuel_petrol') or 0)
+        + (total_summary.get('total_motor_others') or 0)
+        + (total_summary.get('total_trol') or 0)
+        + (total_summary.get('total_tour_bill') or 0)
+        + (total_summary.get('total_daily_allowances') or 0)
+        + (total_summary.get('total_driver_salary') or 0)
+        + (total_summary.get('total_others') or 0)
+    )
+
+    # ---------------------------------------------------------
+    # Total Net
+    # ---------------------------------------------------------
+
+    total_net = (
+        (total_summary.get('total_deposited') or 0)
+        - total_expenses
+    )
+
+    # ---------------------------------------------------------
+    # GRAND TOTAL Per KM Cost
+    # ---------------------------------------------------------
+
+    total_drive_km = total_summary.get('total_drive_km') or 0
+
+    if total_drive_km:
+        per_km_cost = total_expenses / total_drive_km
+    else:
+        per_km_cost = 0
+
+    per_km_cost = round(per_km_cost, 2)
+    per_km_cost = max(per_km_cost, 0)
+
+    # ---------------------------------------------------------
+    # GRAND TOTAL others Per KM Cost
+    # ---------------------------------------------------------
+    if total_drive_km:
+            per_km_others_cost = total_others_bill / total_drive_km
+    else:
+        per_km_others_cost = 0
+
+    per_km_others_cost = round(per_km_others_cost, 2)
+    per_km_others_cost = max(per_km_others_cost, 0)    
+     
+    # ---------------------------------------------------------
+    # Update Summary
+    # ---------------------------------------------------------
+
+    total_summary['total_fuel'] = total_fuel
+    total_summary['total_expenses'] = total_expenses
+    total_summary['total_net'] = total_net
+
+    # This is GRAND TOTAL per KM
+    total_summary['per_km_cost'] = per_km_cost
+    total_summary['per_km_others_cost'] = per_km_others_cost
+    total_summary['total_count'] = reports.count()
+
+    # ---------------------------------------------------------
+    # Pagination
+    # ---------------------------------------------------------
+
+    page = request.GET.get('page', 1)
+
+    paginator = Paginator(reports, 20)
+
+    try:
+        reports = paginator.page(page)
+    except PageNotAnInteger:
+        reports = paginator.page(1)
+    except EmptyPage:
+        reports = paginator.page(paginator.num_pages)
+
+    # ---------------------------------------------------------
+    # Context
+    # ---------------------------------------------------------
+
+    context = {
+        'reports': reports,
+        'search_form': search_form,
+        'search_query': search_query,
+        'total_summary': total_summary,
+        'paginator': paginator,
+        'page': page,
+        'month': month,
+        'today': timezone.now().date(),
+    }
+
+    return render(
+        request,
+        'account/car/report_list.html',
+        context
+    )
+
+
+@login_required
+def report_create(request):
+    """নতুন ড্রাইভ রিপোর্ট তৈরি করার ভিউ"""
+    if request.method == 'POST':
+        form = DailyDriveReportForm(request.POST)
+        if form.is_valid():
+            report = form.save(commit=False)  # ← commit=False যোগ করুন
+            
+            # ইউজারের প্রোফাইল থেকে ডেটা নিন
+            user_profile = request.user.profile
+            report.com_id = user_profile.com_id
+            report.byear = user_profile.byear
+            report.entry_by = user_profile
+            
+            report.save()  # ← এখন সেভ করুন
+            
+            messages.success(request, f'✅ ড্রাইভ রিপোর্ট সফলভাবে তৈরি হয়েছে!')
+            return redirect('account:report_list')
+        else:
+            messages.error(request, '❌ ফর্মটি সঠিকভাবে পূরণ করুন।')
+    else:
+        form = DailyDriveReportForm(initial={'drive_day': timezone.now().date()})
+    
+    context = {
+        'form': form,
+        'title': 'নতুন ড্রাইভ রিপোর্ট তৈরি',
+        'button_text': 'সংরক্ষণ করুন',
+        'nav_active': 'car_report',
+    }
+    
+    return render(request, 'account/car/report_form.html', context)
+    
+
+@login_required
+def report_update(request, pk):
+    """ড্রাইভ রিপোর্ট আপডেট করার ভিউ"""
+    report = get_object_or_404(DailyDriveReport, pk=pk)
+    
+    if request.method == 'POST':
+        form = DailyDriveReportForm(request.POST, instance=report)
+        if form.is_valid():
+            updated_report = form.save(commit=False)
+            # com_id, byear, entry_by আপডেট করবেন না (এগুলো অপরিবর্তিত থাকবে)
+            updated_report.save()
+            messages.success(request, f'✅ ড্রাইভ রিপোর্ট সফলভাবে আপডেট হয়েছে!')
+            return redirect('account:report_list')
+        else:
+            messages.error(request, '❌ ফর্মটি সঠিকভাবে পূরণ করুন।')
+    else:
+        form = DailyDriveReportForm(instance=report)
+    
+    context = {
+        'form': form,
+        'report': report,
+        'title': 'ড্রাইভ রিপোর্ট সম্পাদনা',
+        'button_text': 'আপডেট করুন',
+    }
+    return render(request, 'account/car/report_form.html', context)
+
+
+@login_required
+def report_delete(request, pk):
+    """
+    ড্রাইভ রিপোর্ট ডিলিট করার ভিউ
+    """
+    report = get_object_or_404(DailyDriveReport, pk=pk)
+    
+    if request.method == 'POST':
+        drive_day = report.drive_day
+        report.delete()
+        messages.success(request, f'✅ ড্রাইভ রিপোর্ট ডিলিট করা হয়েছে! তারিখ: {drive_day}')
+        return redirect('account:report_list')
+    
+    context = {
+        'report': report,
+        'title': 'ড্রাইভ রিপোর্ট ডিলিট করুন',
+    }
+    return render(request, 'account/car/report_confirm_delete.html', context)
+
+
+# account/views.py
+@login_required
+def report_detail(request, pk):
+    """ড্রাইভ রিপোর্টের বিস্তারিত দেখানোর ভিউ"""
+    report = get_object_or_404(DailyDriveReport, pk=pk)
+    
+    total_fuel = report.fuel_LPG + report.fuel_petrol
+    total_expenses = (
+        report.fuel_LPG + report.fuel_petrol + report.motor_others +
+        report.trol + report.tour_bill + report.daily_allowances + report.driver_salary +
+        report.others
+    )
+    net_amount = report.deposited_amount - total_expenses
+    
+    # Calculate estimated fuel cost
+    estimated_fuel = (report.fuel_LPG / 80 + report.fuel_petrol / 130)
+    estimated_fuel_cost = total_fuel
+    
+    context = {
+        'report': report,
+        'total_fuel': total_fuel,
+        'total_expenses': total_expenses,
+        'net_amount': net_amount,
+        'estimated_fuel': estimated_fuel,
+        'estimated_fuel_cost': estimated_fuel_cost,  # Add this
+        'nav_active': 'car_report',
+    }
+    return render(request, 'account/car/report_detail.html', context)
+
+
+@login_required
+def report_bulk_upload(request):
+    """এক্সেল/সিএসভি ফাইলের মাধ্যমে বাল্ক আপলোড ভিউ"""
+    if request.method == 'POST':
+        form = DailyDriveReportBulkUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            file = request.FILES['file']
+            
+            try:
+                if file.name.endswith('.csv'):
+                    data = process_csv_file(file)
+                else:
+                    data = process_excel_file(file)
+                
+                reports_to_create = []
+                success_count = 0
+                error_rows = []
+                
+                # ইউজার প্রোফাইল ডেটা একবার নিন
+                user_profile = request.user.profile
+                
+                for index, row in enumerate(data, start=2):
+                    try:
+                        report = DailyDriveReport(
+                            drive_day=row.get('drive_day'),
+                            deposited_amount=row.get('deposited_amount', 0),
+                            drive_km=row.get('drive_km', 0),
+                            fuel_LPG=row.get('fuel_LPG', 0),
+                            fuel_petrol=row.get('fuel_petrol', 0),
+                            motor_others=row.get('motor_others', 0),
+                            trol=row.get('trol', 0),
+                            tour_bill=row.get('tour_bill', 0),
+                            daily_allowances=row.get('daily_allowances', 0),
+                            driver_salary=row.get('driver_salary', 0),
+                            others=row.get('others', 0),
+                            byear=user_profile.byear,  # ← যোগ করুন
+                            entry_by=user_profile,       # ← যোগ করুন
+                            com_id=user_profile.com_id   # ← যোগ করুন
+                        )
+                        reports_to_create.append(report)
+                        success_count += 1
+                    except Exception as e:
+                        error_rows.append({
+                            'row': index,
+                            'error': str(e)
+                        })
+                
+                if reports_to_create:
+                    DailyDriveReport.objects.bulk_create(reports_to_create)
+                
+                messages.success(
+                    request,
+                    f'✅ {success_count} টি রিপোর্ট সফলভাবে আপলোড হয়েছে!'
+                )
+                
+                if error_rows:
+                    messages.warning(
+                        request,
+                        f'⚠️ {len(error_rows)} টি রোডে ত্রুটি পাওয়া গেছে।'
+                    )
+                
+                return redirect('account:report_list')  # ← URL ঠিক করুন
+                
+            except Exception as e:
+                messages.error(request, f'❌ ফাইল প্রক্রিয়াকরণে ত্রুটি: {str(e)}')
+    else:
+        form = DailyDriveReportBulkUploadForm()
+    
+    context = {
+        'form': form,
+        'title': 'বাল্ক আপলোড',
+        'button_text': 'আপলোড করুন',
+    }
+    return render(request, 'account/car/report_bulk_upload.html', context)
+
+
+def process_csv_file(file):
+    """
+    CSV ফাইল প্রক্রিয়াকরণ
+    """
+    import csv
+    import io
+    
+    data = []
+    file_content = file.read().decode('utf-8')
+    csv_file = io.StringIO(file_content)
+    csv_reader = csv.DictReader(csv_file)
+    
+    for row in csv_reader:
+        processed_row = {}
+        for key, value in row.items():
+            # Clean and convert data
+            key_clean = key.strip().lower().replace(' ', '_')
+            if value:
+                try:
+                    if key_clean in ['drive_day']:
+                        processed_row[key_clean] = datetime.strptime(value.strip(), '%Y-%m-%d').date()
+                    elif key_clean in ['deposited_amount', 'drive_km', 'fuel_LPG', 'fuel_petrol',
+                                      'motor_others', 'trol', 'tour_bill', 'daily_allowances', 'driver_salary', 'others']:
+                        processed_row[key_clean] = Decimal(str(value).strip()) if value else Decimal('0')
+                except Exception:
+                    processed_row[key_clean] = None
+        data.append(processed_row)
+    
+    return data
+
+
+def process_excel_file(file):
+    """
+    Excel ফাইল প্রক্রিয়াকরণ
+    """
+    import openpyxl
+    
+    wb = openpyxl.load_workbook(file, data_only=True)
+    ws = wb.active
+    
+    # Get headers from first row
+    headers = [cell.value for cell in ws[1]]
+    data = []
+    
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        if all(cell is None for cell in row):
+            continue
+        
+        row_data = {}
+        for idx, value in enumerate(row):
+            if idx < len(headers):
+                key = headers[idx].lower().replace(' ', '_') if headers[idx] else f'col_{idx}'
+                if key in ['drive_day']:
+                    row_data[key] = value.date() if hasattr(value, 'date') else value
+                else:
+                    row_data[key] = Decimal(str(value)) if value not in [None, ''] else Decimal('0')
+        data.append(row_data)
+    
+    return data
+
+
+@login_required
+def report_export_csv(request):
+    """
+    CSV ফাইলে রিপোর্ট এক্সপোর্ট
+    """
+    reports = DailyDriveReport.objects.all().order_by('-drive_day')
+    
+    # Apply filters if any
+    search_form = DailyDriveReportSearchForm(request.GET or None)
+    if search_form.is_valid():
+        cleaned_data = search_form.cleaned_data
+        if cleaned_data.get('start_date'):
+            reports = reports.filter(drive_day__gte=cleaned_data['start_date'])
+        if cleaned_data.get('end_date'):
+            reports = reports.filter(drive_day__lte=cleaned_data['end_date'])
+    
+    # Create response
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="drive_reports_{datetime.now().strftime("%Y%m%d")}.csv"'
+    
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'ড্রাইভের দিন', 'জমা করা অর্থ', 'ড্রাইভ কিমি',
+        'এলপিজি', 'পেট্রোল', 'মোটর অন্যান্য', 'ট্রল', 'ভ্রমণ বিল',
+        'দৈনিক ভাতা', 'চালকের বেতন', 'অন্যান্য'
+    ])
+    
+    for report in reports:
+        writer.writerow([
+            report.id,
+            report.drive_day,
+            report.deposited_amount,
+            report.drive_km,
+            report.fuel_LPG,
+            report.fuel_petrol,
+            report.motor_others,
+            report.trol,
+            report.tour_bill,
+            report.daily_allowances,
+            report.driver_salary,
+            report.others,
+        ])
+    
+    return response
+
+
+@login_required
+def report_export_excel(request):
+    """
+    Excel ফাইলে রিপোর্ট এক্সপোর্ট
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    import io
+    
+    reports = DailyDriveReport.objects.all().order_by('-drive_day')
+    
+    # Apply filters
+    search_form = DailyDriveReportSearchForm(request.GET or None)
+    if search_form.is_valid():
+        cleaned_data = search_form.cleaned_data
+        if cleaned_data.get('start_date'):
+            reports = reports.filter(drive_day__gte=cleaned_data['start_date'])
+        if cleaned_data.get('end_date'):
+            reports = reports.filter(drive_day__lte=cleaned_data['end_date'])
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'ড্রাইভ রিপোর্ট'
+    
+    # Define styles
+    header_font = Font(bold=True, color='FFFFFF')
+    header_fill = PatternFill(start_color='2C3E50', end_color='2C3E50', fill_type='solid')
+    header_alignment = Alignment(horizontal='center', vertical='center')
+    border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+    
+    # Headers
+    headers = [
+        'SL', 'ড্রাইভের দিন', 'জমা করা অর্থ', 'ড্রাইভ কিমি',
+        'এলপিজি', 'পেট্রোল', 'মোটর অন্যান্য', 'ট্রল', 'ভ্রমণ বিল',
+        'দৈনিক ভাতা', 'চালকের বেতন', 'অন্যান্য'
+    ]
+    
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+        cell.border = border
+    
+    # Data rows
+    for row_num, report in enumerate(reports, 2):
+        ws.cell(row=row_num, column=1, value=row_num - 1)
+        ws.cell(row=row_num, column=2, value=report.drive_day)
+        ws.cell(row=row_num, column=3, value=float(report.deposited_amount))
+        ws.cell(row=row_num, column=4, value=float(report.drive_km))
+        ws.cell(row=row_num, column=5, value=float(report.fuel_LPG))
+        ws.cell(row=row_num, column=6, value=float(report.fuel_petrol))
+        ws.cell(row=row_num, column=7, value=float(report.motor_others))
+        ws.cell(row=row_num, column=8, value=float(report.trol))
+        ws.cell(row=row_num, column=9, value=float(report.tour_bill))
+        ws.cell(row=row_num, column=10, value=float(report.daily_allowances))
+        ws.cell(row=row_num, column=11, value=float(report.driver_salary))
+        ws.cell(row=row_num, column=12, value=float(report.others))
+        
+        # Apply border and alignment to all cells in the row
+        for col in range(1, 13):
+            cell = ws.cell(row=row_num, column=col)
+            cell.border = border
+            cell.alignment = Alignment(horizontal='center', vertical='center')
+    
+    # Auto-adjust column width
+    for col in range(1, 13):
+        column_letter = get_column_letter(col)
+        ws.column_dimensions[column_letter].width = 15
+        
+        # Special width for date column
+        if col == 2:
+            ws.column_dimensions[column_letter].width = 18
+    
+    # Create response
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="drive_reports_{datetime.now().strftime("%Y%m%d")}.xlsx"'
+    
+    wb.save(response)
+    return response
+
+
+@login_required
+def report_chart_data(request):
+    """
+    চার্টের জন্য ডেটা প্রদান
+    """
+    from django.db.models import Sum
+    
+    # Get last 30 days data
+    end_date = timezone.now().date()
+    start_date = end_date - timezone.timedelta(days=30)
+    
+    reports = DailyDriveReport.objects.filter(
+        drive_day__gte=start_date,
+        drive_day__lte=end_date
+    ).order_by('drive_day')
+    
+    chart_data = {
+        'dates': [],
+        'deposited': [],
+        'expenses': [],
+        'net': [],
+        'fuel_lpg': [],
+        'fuel_petrol': [],
+        'driver_salary': [],
+    }
+    
+    for report in reports:
+        chart_data['dates'].append(report.drive_day.strftime('%Y-%m-%d'))
+        chart_data['deposited'].append(float(report.deposited_amount))
+        
+        total_expenses = (
+            report.fuel_LPG + report.fuel_petrol + report.motor_others +
+            report.trol + report.tour_bill + report.daily_allowances + report.driver_salary +
+            report.others
+        )
+        chart_data['expenses'].append(float(total_expenses))
+        chart_data['net'].append(float(report.deposited_amount - total_expenses))
+        chart_data['fuel_lpg'].append(float(report.fuel_LPG))
+        chart_data['fuel_petrol'].append(float(report.fuel_petrol))
+        chart_data['driver_salary'].append(float(report.driver_salary))
+    
+    return JsonResponse(chart_data)
+
+# reports/views.py
+from django.http import HttpResponse
+import csv
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment
+from io import BytesIO
+
+
+def download_template_csv(request):
+    """সিএসভি টেমপ্লেট ডাউনলোড"""
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="report_template.csv"'
+    
+    writer = csv.writer(response)
+    
+    # Headers
+    headers = [
+        'drive_day', 'deposited_amount', 'drive_km', 'fuel_LPG', 'fuel_petrol',
+        'motor_others', 'trol', 'tour_bill', 'daily_allowances', 'driver_salary', 'others'
+    ]
+    writer.writerow(headers)
+    
+    # Sample data
+    sample_data = [
+        '2026-09-01', '5000.00', '150.50', '20.00', '30.00',
+        '1000.00', '500.00', '1000.00', '200.00', '1500.00', '300.00'
+    ]
+    writer.writerow(sample_data)
+    
+    return response
+
+
+def download_template_excel(request):
+    """এক্সেল টেমপ্লেট ডাউনলোড"""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'রিপোর্ট টেমপ্লেট'
+    
+    # Headers
+    headers = [
+        'drive_day', 'deposited_amount', 'drive_km', 'fuel_LPG', 'fuel_petrol',
+        'motor_others', 'trol', 'tour_bill', 'daily_allowances', 'driver_salary', 'others'
+    ]
+    
+    # Style headers
+    header_font = Font(bold=True, color='FFFFFF')
+    header_fill = PatternFill(start_color='2C3E50', end_color='2C3E50', fill_type='solid')
+    
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal='center')
+    
+    # Sample data
+    sample_data = [
+        '2026-09-01', 5000.00, 150.50, 20.00, 30.00,
+        1000.00, 500.00, 1000.00, 200.00, 1500.00, 300.00
+    ]
+    
+    for col, value in enumerate(sample_data, 1):
+        ws.cell(row=2, column=col, value=value)
+    
+    # Auto-adjust column width
+    for col in range(1, 13):
+        ws.column_dimensions[chr(64 + col)].width = 18
+    
+    # Save to response
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="report_template.xlsx"'
+    
+    wb.save(response)
+    return response
+
+# account/views.py
+from django.http import HttpResponse
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib import colors
+from reportlab.lib.units import inch
+import io
+
+
+@login_required
+def report_pdf(request, pk):
+    """পিডিএফ ডাউনলোড"""
+    report = get_object_or_404(DailyDriveReport, pk=pk)
+    
+    total_fuel = report.fuel_LPG + report.fuel_petrol
+    total_expenses = (
+        report.fuel_LPG + report.fuel_petrol + report.motor_others +
+        report.trol + report.tour_bill + report.daily_allowances + report.driver_salary +
+        report.others
+    )
+    net_amount = report.deposited_amount - total_expenses
+    
+    # Create PDF
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter)
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Title'],
+        fontSize=24,
+        textColor=colors.HexColor('#2C3E50'),
+        spaceAfter=30,
+        alignment=1  # Center
+    )
+    
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=styles['Heading2'],
+        fontSize=14,
+        textColor=colors.HexColor('#667eea'),
+        spaceAfter=12,
+        spaceBefore=20
+    )
+    
+    elements = []
+    
+    # Title
+    elements.append(Paragraph(f"ড্রাইভ রিপোর্ট - {report.drive_day}", title_style))
+    elements.append(Spacer(1, 12))
+    
+    # Report data table
+    data = [
+        ['বিবরণ', 'পরিমাণ'],
+        ['তারিখ', str(report.drive_day)],
+        ['জমা করা অর্থ', f"৳{report.deposited_amount:.2f}"],
+        ['ড্রাইভ কিলোমিটার', f"{report.drive_km:.2f} কিমি"],
+        ['এলপিজি জ্বালানি', f"{report.fuel_LPG:.2f} লিটার"],
+        ['পেট্রোল জ্বালানি', f"{report.fuel_petrol:.2f} লিটার"],
+        ['মোটর অন্যান্য খরচ', f"৳{report.motor_others:.2f}"],
+        ['ট্যুর খরচ', f"৳{report.trol:.2f}"],
+        ['ভ্রমণ বিল', f"৳{report.tour_bill:.2f}"],
+        ['দৈনিক ভাতা', f"৳{report.daily_allowances:.2f}"],
+        ['চালকের বেতন', f"৳{report.driver_salary:.2f}"],
+        ['অন্যান্য খরচ', f"৳{report.others:.2f}"],
+        ['মোট খরচ', f"৳{total_expenses:.2f}"],
+        ['নেট পরিমাণ', f"৳{net_amount:.2f}"],
+    ]
+    
+    table = Table(data, colWidths=[2.5*inch, 2.5*inch])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#667eea')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -2), colors.beige),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ff6b6b')),
+        ('TEXTCOLOR', (0, -1), (-1, -1), colors.whitesmoke),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    
+    elements.append(table)
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    response = HttpResponse(buffer, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="report_{report.drive_day}.pdf"'
+    return response

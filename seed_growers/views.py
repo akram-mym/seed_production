@@ -2,6 +2,7 @@
 # IMPORTS
 # ============================================================================
 
+from dataclasses import field
 import os
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -12,6 +13,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.decorators import user_passes_test
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import (
@@ -203,19 +205,38 @@ def safe_json_serialize(data):
 # GROWER LIST VIEW
 # ============================================================================
 
+import json
+import logging
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+from django.db.models import Count, DecimalField, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
+from django.shortcuts import render
+
+logger = logging.getLogger(__name__)
+
+
 @login_required
 def grower_list(request):
     """
     Display Contract Seed Growers with search, sorting and pagination.
+    Optimized: aggregate in bulk instead of per-grower queries.
     """
     ctx = get_company_context(request)
 
-    # Check company
-    if not ctx["com_id"]:
+    # ------------------------------------------------------------
+    # Guard: company not set
+    # ------------------------------------------------------------
+    if not ctx.get("com_id"):
         messages.warning(request, "Please set your company profile first.")
+        empty_paginator = Paginator([], 20)
         return render(request, "seed_growers/about/grower_list.html", {
             "growers": [],
-            "page_obj": Paginator([], 20).get_page(1),
+            "page_obj": empty_paginator.get_page(1),
+            "paginator": empty_paginator,
             "search_query": "",
             "sort": "FName",
             "per_page": 20,
@@ -227,258 +248,223 @@ def grower_list(request):
             "end_index": 0,
         })
 
-    # Search
-    search_query = request.GET.get("search", "").strip()
-    growers = get_grower_queryset(ctx["com_id"], search_query)
+    com_id = ctx["com_id"]
+    byear = ctx.get("byear")
 
-    # Sorting
+    # ------------------------------------------------------------
+    # Search + Sort
+    # ------------------------------------------------------------
+    search_query = request.GET.get("search", "").strip()
+    growers = get_grower_queryset(com_id, search_query).select_related("catagory")
+
     sort = request.GET.get("sort", "FName").strip()
-    allowed_sort = {
-        "LLordID", "-LLordID", "FName", "-FName",
-        "LName", "-LName", "LMobile", "-LMobile",
-        "status", "-status"
-    }
-    
-    if sort not in allowed_sort:
-        sort = "FName"
-    
-    # Sorting configuration
     sort_config = {
-        "FName": ("FName", "LName", "LLordID"),
-        "-FName": ("-FName", "LName", "LLordID"),
-        "LName": ("LName", "FName", "LLordID"),
-        "-LName": ("-LName", "FName", "LLordID"),
-        "LLordID": ("LLordID", "LName", "FName"),
+        "FName":    ("FName", "LName", "LLordID"),
+        "-FName":   ("-FName", "LName", "LLordID"),
+        "LName":    ("LName", "FName", "LLordID"),
+        "-LName":   ("-LName", "FName", "LLordID"),
+        "LLordID":  ("LLordID", "LName", "FName"),
         "-LLordID": ("-LLordID", "LName", "FName"),
-        "LMobile": ("LMobile", "LName", "FName", "LLordID"),
+        "LMobile":  ("LMobile", "LName", "FName", "LLordID"),
         "-LMobile": ("-LMobile", "LName", "FName", "LLordID"),
-        "status": ("status", "LName", "FName", "LLordID"),
-        "-status": ("-status", "LName", "FName", "LLordID"),
+        "status":   ("status", "LName", "FName", "LLordID"),
+        "-status":  ("-status", "LName", "FName", "LLordID"),
     }
-    
-    growers = growers.order_by(*sort_config.get(sort, ("FName", "LName", "LLordID")))
-    total_count_growers = growers.count()
-    # ============================================================
-    # PAGINATION
-    # ============================================================
-    
-    # Get per_page from request
+    if sort not in sort_config:
+        sort = "FName"
+    growers = growers.order_by(*sort_config[sort])
+
+    # ------------------------------------------------------------
+    # Pagination
+    # ------------------------------------------------------------
     try:
         per_page = int(request.GET.get("per_page", DEFAULT_PER_PAGE))
     except (TypeError, ValueError):
         per_page = DEFAULT_PER_PAGE
-    
     if per_page not in ROWS_PER_PAGE_OPTIONS:
         per_page = DEFAULT_PER_PAGE
-    
-    # Create paginator
+
     paginator = Paginator(growers, per_page)
-    page_number = request.GET.get("page", 1)
-    
-    # Handle invalid page numbers
     try:
-        page_obj = paginator.page(page_number)
+        page_obj = paginator.page(request.GET.get("page", 1))
     except PageNotAnInteger:
         page_obj = paginator.page(1)
     except EmptyPage:
-        page_obj = paginator.page(paginator.num_pages)
-    
-    current_growers = page_obj.object_list
-    
-    # Calculate pagination info
+        page_obj = paginator.page(paginator.num_pages or 1)
+
+    current_growers = list(page_obj.object_list)
+    grower_ids = [g.LLordID for g in current_growers]
+
     total_count = paginator.count
-    start_index = (page_obj.number - 1) * per_page + 1 if page_obj.number > 0 else 0
-    end_index = min(page_obj.number * per_page, total_count)
+    start_index = page_obj.start_index()
+    end_index = page_obj.end_index()
 
-    # ============================================================
-    # BUILD JSON DATA FOR MODAL
-    # ============================================================
-    
+    # ------------------------------------------------------------
+    # BULK aggregate bills & inputs for current page only
+    # (avoids N+1 — one query each, not 5 per grower)
+    # ------------------------------------------------------------
+    bill_qs = CgBill.objects.filter(
+        com_id=com_id,
+        byear=byear,
+        cc_ID__in=grower_ids,
+    )
+
+    bill_agg = {
+        row["cc_ID"]: row
+        for row in bill_qs.values("cc_ID").annotate(
+            total_debt=Sum("debt_bill"),
+            total_credit=Sum("credit_bill"),
+            bill_count=Count("bill_no"),
+        )
+    }
+
+    # Last credit bill per grower (one query per grower id but only 1 field)
+    last_credit_map = {}
+    for gid in grower_ids:
+        val = (
+            bill_qs.filter(cc_ID=gid)
+            .order_by("-sfdate", "-rtime", "-bill_no")
+            .values_list("credit_bill", flat=True)
+            .first()
+        )
+        last_credit_map[gid] = float(val or 0)
+
+    # Inputs (ComProductDelivery) in bulk
+    input_agg = {
+        row["landlord_id"]: float(row["total"] or 0)
+        for row in ComProductDelivery.objects.filter(
+            landlord_id__in=grower_ids,
+            byear=byear,
+        ).values("landlord_id").annotate(total=Sum("amount"))
+    }
+
+    # ------------------------------------------------------------
+    # Build JSON payload for modal
+    # ------------------------------------------------------------
     growers_data = []
-    for grower in current_growers:
-        try:
-            # bill_stats = grower.cg_bills.aggregate(
-            #     total_credit=Sum("credit_bill"),
-            #     total_debt=Sum("debt_bill"),
-            # )
-            
-            # total_credit = bill_stats["total_credit"] or Decimal("0")
-            # total_debt = bill_stats["total_debt"] or Decimal("0")
-            cgbills = CgBill.objects.filter(com_id=ctx['com_id'], byear=ctx['byear']).order_by('bill_no')
-        # Subquery for total inputs
-            total_inputs_subquery = ComProductDelivery.objects.filter(
-                landlord_id=OuterRef('cc_ID'),
-                byear=ctx['byear'],
-            ).values('landlord_id').annotate(total=Sum('amount')).values('total')
-            
-            # Group by grower
-            landlord_totals_query = cgbills.values('cc_ID', 'cc_ID__FName', 'cc_ID__LName').annotate(
-                total_debt=Sum('debt_bill'),
-                total_credit=Sum('credit_bill'),
-                total_inputs=Coalesce(
-                    Subquery(total_inputs_subquery, output_field=DecimalField(max_digits=12, decimal_places=2)),
-                    Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
-                ),
-                bill_count=Count('bill_no'),
-            ).order_by('cc_ID__LName')
-            
-            # Calculate derived fields in Python
-            landlord_totals = list(landlord_totals_query)
-            for item in landlord_totals:
-                total_debt = float(item.get('total_debt') or 0)
-                total_credit = float(item.get('total_credit') or 0)
-                total_inputs = float(item.get('total_inputs') or 0)
-                item['total_due'] = total_debt - (total_credit + total_inputs)
-                item['credit_bill_percentage'] = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0
-            
-            # Grand totals
-            grand_totals_raw = cgbills.aggregate(
-                total_debt=Sum('debt_bill'),
-                total_credit=Sum('credit_bill'),
-            )
-            total_debt = float(grand_totals_raw['total_debt'] or 0)
-            total_credit = float(grand_totals_raw['total_credit'] or 0)
-            
-            total_inputs = float(
-                ComProductDelivery.objects.filter(
-                    landlord__catagory=GROWER_CATEGORY,
-                    landlord__com_id=ctx['com_id'],
-                    byear=ctx['byear'],
-                ).aggregate(total=Sum('amount'))['total'] or 0
-            )
-            total_credit = total_credit + total_inputs
-            credit_bill_percentage = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0    
+    for g in current_growers:
+        agg = bill_agg.get(g.LLordID, {})
+        total_debt = float(agg.get("total_debt") or 0)
+        total_credit = float(agg.get("total_credit") or 0)
+        total_inputs = input_agg.get(g.LLordID, 0.0)
+        bill_count = int(agg.get("bill_count") or 0)
 
+        total_paid = total_credit + total_inputs
+        total_due = total_debt - total_paid
+        pct = (total_paid * 100.0 / total_debt) if total_debt else 0.0
 
+        growers_data.append({
+            "LLordID": str(g.LLordID),
+            "FName": g.FName or "",
+            "LName": g.LName or "",
+            "Address": g.Address or "Not provided",
+            "LMobile": g.LMobile or "Not provided",
+            "status": g.status or "Active",
+            "photo": g.photo.url if g.photo else None,
+            "catagory_name": str(g.catagory) if g.catagory else "Seed Grower",
+            "total_bills": bill_count,
+            "last_credit_bill": last_credit_map.get(g.LLordID, 0.0),
+            "total_bills_amount": round(total_debt, 2),
+            "total_paid": round(total_paid, 2),
+            "total_due": round(total_due, 2),
+            "credit_bill_percentage": round(pct, 2),
+        })
 
-            
-            photo_url = grower.photo.url if grower.photo else None
-            grower_bill_totals = grower.cg_bills.aggregate(
-                total_debt=Sum('debt_bill'),
-                total_credit=Sum('credit_bill'),
-            )
-            grower_total_bills_amount = float(grower_bill_totals['total_debt'] or 0)
-            grower_total_credit = float(grower_bill_totals['total_credit'] or 0)
-            grower_total_inputs = float(ComProductDelivery.objects.filter(
-                landlord=grower,
-                byear=ctx['byear'],
-            ).aggregate(total=Sum('amount'))['total'] or 0)
-            last_credit_bill = grower.cg_bills.filter(
-                byear=ctx['byear'],
-            ).order_by('-sfdate', '-rtime', '-bill_no').values_list(
-                'credit_bill', flat=True
-            ).first() or 0
-
-
-            
-            grower_credit_bill_percentage = (
-                (grower_total_credit + grower_total_inputs) * 100.0 / grower_total_bills_amount
-                if grower_total_bills_amount else 0.0
-            )
-            
-            growers_data.append({
-                "LLordID": str(grower.LLordID),
-                "LName": str(grower.LName or ""),
-                "FName": str(grower.FName or ""),
-                "Address": str(grower.Address or "Not provided"),
-                "LMobile": str(grower.LMobile or "Not provided"),
-                "status": str(grower.status or "Active"),
-                "photo": photo_url,
-                "catagory_name": str(grower.catagory if grower.catagory else "Seed Grower"),
-                "total_bills": int(grower.cg_bills.count()),
-                "last_credit_bill": float(last_credit_bill),
-                "total_bills_amount": grower_total_bills_amount,
-                "total_due": float(grower_total_bills_amount - (grower_total_credit + grower_total_inputs)),
-                "total_paid": float(grower_total_credit + grower_total_inputs),
-                "credit_bill_percentage": grower_credit_bill_percentage
-            })
-        except Exception as e:
-            print(f"Error processing grower {grower.LLordID}: {e}")
-
-    # JSON serialization
     try:
-        growers_data_json = safe_json_serialize(growers_data)
-    except Exception as e:
-        print(f"JSON Serialization Error: {e}")
+        growers_data_json = json.dumps(growers_data, default=str)
+    except Exception:
+        logger.exception("grower_list: JSON serialization failed")
         growers_data_json = "[]"
 
+    # ------------------------------------------------------------
     # Categories
-    categories = Category.objects.filter(com_id=ctx["com_id"]).order_by("pk")
+    # ------------------------------------------------------------
+    categories = Category.objects.filter(com_id=com_id).order_by("pk")
 
-    # ============================================================
-    # CONTEXT
-    # ============================================================
-    
+    # ------------------------------------------------------------
+    # Context
+    # ------------------------------------------------------------
     context = {
-        # Grower data
-        "total_growers": total_count_growers,
+        "total_growers": total_count,
         "growers": current_growers,
         "page_obj": page_obj,
         "paginator": paginator,
-        
-        # Pagination info
+
         "total_count": total_count,
         "start_index": start_index,
         "end_index": end_index,
         "per_page": per_page,
         "rows_per_page": ROWS_PER_PAGE_OPTIONS,
-        
-        # Search and sort
+
         "search_query": search_query,
-        "search": search_query,
         "sort": sort,
         "selected_sort": sort,
-        
-        # Categories
+
         "categories": categories,
-        "byear": ctx.get('byear'),
-        
-        # JSON data for modal
+        "byear": byear,
+
         "growers_data_json": growers_data_json,
     }
-
     return render(request, "seed_growers/about/grower_list.html", context)
-
 
 # ============================================================================
 # GROWER EDIT VIEW
 # ============================================================================
 
 @login_required
-def grower_edit(request, llord_id): # type: ignore
+def grower_edit(request, llord_id):
     """Edit grower information."""
     ctx = get_company_context(request)
-    
+
     grower = get_object_or_404(
         Landlord,
         LLordID=llord_id,
         com_id=ctx['com_id'],
-        catagory_id=GROWER_CATEGORY
+        catagory_id=GROWER_CATEGORY,
     )
-    
+
     if request.method == 'POST':
+        # ---- সাধারণ field আপডেট ----
         grower.FName = request.POST.get('FName', grower.FName).strip()
         grower.LName = request.POST.get('LName', grower.LName or '').strip()
         grower.Address = request.POST.get('Address', grower.Address or '').strip()
         grower.LMobile = request.POST.get('LMobile', grower.LMobile or '').strip()
         grower.status = request.POST.get('status', grower.status)
-        
-        cat_id = request.POST.get('catagory')
+
+        # ---- Category update (safe + multi-tenant) ----
+        cat_id = request.POST.get('catagory', '').strip()
         if cat_id:
             try:
-                grower.catagory = Category.objects.get(id=cat_id)
-            except Category.DoesNotExist:
-                pass
-        
+                grower.catagory = Category.objects.get(
+                    id=cat_id,
+                    com_id=ctx['com_id'],   # ✅ একই company এর category হতে হবে
+                )
+            except (Category.DoesNotExist, ValueError, ValidationError):
+                # ✅ silent pass নয় — user কে জানানো হচ্ছে
+                messages.error(
+                    request,
+                    f"Invalid category selected (ID: {cat_id}). "
+                    "Category was not changed."
+                )
+                # চাইলে এখানেই return redirect করে দিতে পারেন
+
+        # ---- Photo update ----
         if 'photo' in request.FILES:
             grower.photo = request.FILES['photo']
-        
+
         grower.save()
-        messages.success(request, f"Grower {grower.LLordID} updated successfully!")
+        messages.success(
+            request,
+            f"Grower {grower.LLordID} updated successfully!"
+        )
         return redirect('seed_growers:grower_list')
-    
-    categories = Category.objects.filter(com_id=ctx['com_id']).order_by('pk')
-    
+
+    categories = (
+        Category.objects
+        .filter(com_id=ctx['com_id'])
+        .order_by('pk')
+    )
+
     return render(request, 'seed_growers/about/grower_edit.html', {
         'grower': grower,
         'categories': categories,
@@ -818,6 +804,104 @@ def cg_bill_list(request):
         'cg_totals': cg_totals,
     })
 
+import requests
+from django.conf import settings
+from django.contrib import messages
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect
+
+
+def cg_bill_sms_send(request, bill_no):
+    """Send SMS for a specific CG bill (only if sms_status is 'No')."""
+    profile = get_user_profile(request)
+    cgbill = get_object_or_404(
+        CgBill,
+        bill_no=bill_no,
+        com_id=profile.com_id,
+        byear=profile.byear,
+    )
+
+    # ১. শুধুমাত্র sms_status == "No" হলে SMS পাঠাবে
+    if cgbill.sms_status != "No":
+        messages.warning(
+            request,
+            f"SMS already sent for bill #{cgbill.bill_no}. No SMS was sent again.",
+        )
+        return redirect("seed_growers:cg_bill_list")
+
+    # ২. মোবাইল নম্বর যাচাই
+    mobile = cgbill.cc_ID.LMobile
+    if not mobile:
+        messages.error(
+            request,
+            f"Mobile number not found for bill #{cgbill.bill_no}.",
+        )
+        return redirect("seed_growers:cg_bill_list")
+
+    # ২ক. এই cc_ID (grower)-এর সব bill-এর credit_bill যোগফল
+    total_credit = (
+        CgBill.objects
+        .filter(
+            cc_ID=cgbill.cc_ID,
+            com_id=profile.com_id,
+            byear=profile.byear,
+        )
+        .aggregate(total=Sum("credit_bill"))
+        .get("total")
+    ) or 0
+
+    # ৩. SMS content তৈরি
+    sms_content = (
+        f"Dear {cgbill.cc_ID.FName}, your bill #{cgbill.bill_no} "
+        f"dated {cgbill.sfdate} has  paid amount of {cgbill.credit_bill} "
+        f"(total paid: {total_credit}) "
+        f"and details : {cgbill.Descr} "
+        f"and Byear : {cgbill.byear}. Please check your account."
+    )
+
+    # ৪. BulkSMSBD API payload
+    payload = {
+        "api_key": settings.BULKSMS_API_KEY,
+        "senderid": settings.BULKSMS_SENDER_ID,   # ✅ "8809617611063"
+        "number": mobile,
+        "message": sms_content,
+        "type": "text",
+    }
+
+    # ৫. API call এবং response handling
+    try:
+        response = requests.post(
+            settings.BULKSMS_API_URL,
+            data=payload,
+            timeout=15,
+        )
+        response.raise_for_status()
+        result = response.json()
+
+        # BulkSMSBD সফল হলে response_code = 202
+        if str(result.get("response_code")) == "202":
+            cgbill.sms_status = "Yes"
+            cgbill.save(update_fields=["sms_status"])
+            messages.success(
+                request,
+                f"SMS sent successfully to {cgbill.cc_ID.FName}(mobile: {cgbill.cc_ID.LMobile}, credit: {cgbill.credit_bill}, total credit: {total_credit}).",
+            )
+        else:
+            # API ব্যর্থ — sms_status পরিবর্তন হবে না, পরে retry করা যাবে
+            messages.error(
+                request,
+                f"SMS failed. API response: "
+                f"{result.get('response_code')} - "
+                f"{result.get('success_message', 'Unknown error')}",
+            )
+
+    except requests.exceptions.RequestException as e:
+        # Network / HTTP error — sms_status অপরিবর্তিত থাকবে
+        messages.error(request, f"SMS sending failed: {e}")
+
+    return redirect("seed_growers:cg_bill_list")
+
+
 
 @login_required
 def cg_bill_create(request):
@@ -1022,6 +1106,7 @@ def cgbill_total_bill(request):
     credit_bill_percentage = ((total_credit + total_inputs) * 100.0 / total_debt) if total_debt else 0.0
     
     return render(request, 'seed_growers/payment/cgbill_total_bill.html', {
+        'total_growers': len(landlord_totals),
         'landlord_totals': landlord_totals,
         'grand_totals': {
             'total_debt': total_debt,
@@ -1072,7 +1157,7 @@ def seed_grower_report(request):
         due = total_debt - (total_credit + total_delivery)
         credit_percent = ((total_credit + total_delivery) / total_debt * 100) if total_debt > 0 else 0
         
-        report_data.append({
+        report_data.append({            
             'grower': g,
             'total_debt': total_debt,
             'total_credit': total_credit,
@@ -2775,3 +2860,95 @@ def export_seed_send_pdf(request):
     ])
 
     return response
+
+
+
+# seed_growers/views.py
+from django.conf import settings
+from django.core.mail import send_mail
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from .models import CgBill
+from .utils import send_cgbill_notification
+
+
+@csrf_exempt
+@require_POST
+def notify_cgbill_change(request):
+    """
+    Manual endpoint to trigger a CgBill notification.
+    POST params:
+        bill_no  (required)
+        action   (optional) 'inserted' | 'edited'  (default: 'edited')
+    """
+    bill_no = request.POST.get('bill_no')
+    action = request.POST.get('action', 'edited').lower()
+
+    if not bill_no:
+        return JsonResponse({'status': 'error', 'message': 'bill_no is required'}, status=400)
+
+    if action not in ('inserted', 'edited'):
+        return JsonResponse({'status': 'error', 'message': "action must be 'inserted' or 'edited'"}, status=400)
+
+    try:
+        bill = CgBill.objects.get(pk=bill_no)
+    except CgBill.DoesNotExist:
+        return JsonResponse({'status': 'error', 'message': f'CgBill {bill_no} not found'}, status=404)
+
+    user = request.user.username if request.user.is_authenticated else 'Anonymous'
+
+    try:
+        send_cgbill_notification(action=action, instance=bill, user=user)
+        return JsonResponse({'status': 'success', 'message': f'Notification sent for {bill_no}'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+def cgbill_today_summary(request):
+    """
+    Returns a JSON summary of CgBill records created/modified today.
+    GET only.
+    """
+    today = timezone.localdate()
+
+    # If you have an updated_at field, filter by it. Otherwise filter by sfdate.
+    today_bills = CgBill.objects.filter(sfdate=today)
+
+    data = {
+        'date': str(today),
+        'count': today_bills.count(),
+        'bills': [
+            {
+                'bill_no': b.bill_no,
+                'sfdate': str(b.sfdate),
+                'landlord': str(b.cc_ID),
+                'company': str(b.com_id),
+                'debt_bill': str(b.debt_bill),
+                'credit_bill': str(b.credit_bill),
+                'rtime': b.rtime.strftime('%Y-%m-%d %H:%M:%S'),
+            }
+            for b in today_bills
+        ],
+    }
+    return JsonResponse(data)
+
+
+def test_email(request):
+    """
+    Quick test endpoint to verify email config works.
+    Visit: /api/test-email/
+    """
+    try:
+        send_mail(
+            subject='[TEST] CgBill Notification System',
+            message='If you received this, your email configuration is working correctly.',
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[settings.NOTIFICATION_EMAIL],
+            fail_silently=False,
+        )
+        return JsonResponse({'status': 'success', 'message': f'Test email sent to {settings.NOTIFICATION_EMAIL}'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)

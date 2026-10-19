@@ -1,4 +1,5 @@
 from multiprocessing.heap import Heap
+import os
 from django import forms
 from PIL import Image
 from urllib import request
@@ -15,25 +16,34 @@ from django import forms
 # Base form 
 #=======================
 class ComIDModelForm(forms.ModelForm):
-    """
-    Base ModelForm that automatically sets com_id from logged-in user.
-    All forms inheriting from this should pass `user=request.user` on init.
-    """
     def __init__(self, *args, **kwargs):
-        self.user = kwargs.pop('user', None)
+        self.user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+
+        self.com_id = (
+            getattr(getattr(self.user, "profile", None), "com_id", None)
+            if self.user and self.user.is_authenticated
+            else None
+        )
+
+        # Edit এ old com_id protected
+        if self.instance and self.instance.pk and getattr(self.instance, "com_id", None):
+            self.com_id = self.instance.com_id
 
     def clean(self):
         cleaned_data = super().clean()
-        if self.user:
-            cleaned_data['com_id'] = self.user.profile.com_id
+        if not self.com_id:
+            raise forms.ValidationError("Company profile is missing.")
         return cleaned_data
 
     def save(self, commit=True):
         instance = super().save(commit=False)
-        instance.com_id = self.cleaned_data.get('com_id')
+        if not instance.pk or not getattr(instance, "com_id", None):
+            instance.com_id = self.com_id
         if commit:
             instance.save()
+            if hasattr(self, "save_m2m"):
+                self.save_m2m()
         return instance
     
  #===================
@@ -227,23 +237,7 @@ from django import forms
 from django.contrib.auth.models import User
 from .models import UserProfile, Employee_Info
 
-# ---------- User Creation Form ----------
-# class UserForm(UserCreationForm):
-#     # If you want to customize the form further
-#     class Meta:
-#         model = User
-#         fields = ['username', 'email', 'first_name', 'last_name', 'password1', 'password2']
-        
-#     def __init__(self, *args, **kwargs):
-#         super().__init__(*args, **kwargs)
-#         # Add Bootstrap classes to form fields
-#         for field_name, field in self.fields.items():
-#             field.widget.attrs.update({'class': 'form-control'})
-#             if field_name == 'password1' or field_name == 'password2':
-#                 field.widget.attrs.update({
-#                     'class': 'form-control password-field',
-#                     'autocomplete': 'new-password'
-#                 })
+
 
 from django import forms
 from django.contrib.auth.models import User
@@ -466,54 +460,104 @@ class UserProfileUpdateForm(forms.ModelForm):
 #======================
 
 from django import forms
-from .models import Landlord, Category
+
+from .models import Category, Landlord
 
 
 class LandlordForm(ComIDModelForm):
+    """Landlord (Grower) add/edit form — company-scoped category."""
+
     catagory = forms.ModelChoiceField(
-        queryset=Category.objects.all().order_by('catagory'),
-        empty_label="Select Category",
+        queryset=Category.objects.none(),          # safe default
+        empty_label="— Select Category —",
         label="Category",
-        widget=forms.Select(attrs={'class': 'form-control'})
+        required=True,
+        error_messages={
+            "required": "Category is required.",
+            "invalid_choice": "Selected category is not valid for your company.",
+        },
+        widget=forms.Select(attrs={
+            "class": "form-select",                # Bootstrap 5
+            "id": "id_catagory",
+        }),
     )
 
     class Meta:
         model = Landlord
         fields = [
-            'catagory',            
-            'FName',
-            'LName',
-            'Address',
-            'LMobile',
-            'status',
-            'photo',
+            "catagory",
+            "FName",
+            "LName",
+            "Address",
+            "LMobile",
+            "status",
+            "photo",
         ]
-        widgets = {            
-            'FName': forms.TextInput(attrs={'class': 'form-control'}),
-            'LName': forms.TextInput(attrs={'class': 'form-control'}),
-            'Address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'LMobile': forms.TextInput(attrs={'class': 'form-control'}),
-            'status': forms.Select(attrs={'class': 'form-control'}),
-            'photo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+        widgets = {
+            "FName":   forms.TextInput(attrs={"class": "form-control"}),
+            "LName":   forms.TextInput(attrs={"class": "form-control"}),
+            "Address": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "LMobile": forms.TextInput(attrs={"class": "form-control"}),
+            "status":  forms.Select(attrs={"class": "form-select"}),
+            "photo":   forms.ClearableFileInput(attrs={"class": "form-control"}),
         }
 
     def __init__(self, *args, **kwargs):
-        self.user = kwargs.pop('user', None)
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)          # base sets self.com_id
 
-        # Show: CAT001 - Residential
-        self.fields['catagory'].label_from_instance = (
+        # ---- Category queryset scoped to current company ----
+        if self.com_id:
+            self.fields["catagory"].queryset = (
+                Category.objects
+                .filter(com_id=self.com_id)
+                .order_by("catagory")              # ← field name যাচাই করুন
+            )
+        else:
+            self.fields["catagory"].queryset = Category.objects.none()
+
+        # ---- Label: "CAT001 - Residential" ----
+        self.fields["catagory"].label_from_instance = (
             lambda obj: f"{obj.catagory_id} - {obj.catagory}"
         )
 
-        # Apply Bootstrap class to all fields
-        for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
+        # ---- Photo is optional ----
+        self.fields["photo"].required = False
+
+        # ---- Apply Bootstrap classes without overwriting form-select ----
+        for name, field in self.fields.items():
+            widget = field.widget
+            current = widget.attrs.get("class", "")
+            target = "form-select" if isinstance(widget, forms.Select) else "form-control"
+            if target not in current.split():
+                widget.attrs["class"] = f"{current} {target}".strip()
 
     def clean_photo(self):
-        photo = self.cleaned_data.get('photo')
-        if photo and photo.size > 3 * 1024 * 1024:
-            raise forms.ValidationError("Photo size must be under 3MB")
+        photo = self.cleaned_data.get("photo")
+        if not photo:
+            return photo
+
+        # ---- Size limit: 3 MB ----
+        if photo.size > 3 * 1024 * 1024:
+            raise forms.ValidationError("Photo size must be under 3MB.")
+
+        # ---- Type check: use content_type if present, else extension ----
+        allowed_types = {
+            "image/jpeg", "image/jpg", "image/pjpeg",
+            "image/png", "image/x-png",
+            "image/webp",
+            "image/gif",
+            "image/heic", "image/heif",          # iPhone photos
+        }
+        allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}
+
+        ctype = (getattr(photo, "content_type", None) or "").lower()
+        ext = os.path.splitext(getattr(photo, "name", ""))[1].lower()
+
+        # Accept if EITHER the content-type is allowed OR the extension is allowed.
+        if ctype not in allowed_types and ext not in allowed_exts:
+            raise forms.ValidationError(
+                "Photo must be a JPEG, PNG, WEBP, or GIF image."
+            )
         return photo
     
     
@@ -1095,4 +1139,342 @@ class UserUpdateForm1(forms.ModelForm):
             user.set_password(self.cleaned_data['password'])
         if commit:
             user.save()
-        return user           
+        return user    
+
+
+
+# reports/forms.py
+from django import forms
+from django.core.exceptions import ValidationError
+from .models import DailyDriveReport
+from datetime import date, datetime
+import os
+
+
+class DailyDriveReportForm(forms.ModelForm):
+    """
+    ফর্মটি DailyDriveReport মডেলের জন্য তৈরি করা হয়েছে
+    """
+    
+    class Meta:
+        model = DailyDriveReport
+        fields = [
+            'drive_day', 'deposited_amount', 'drive_km', 
+            'fuel_LPG', 'fuel_petrol', 'motor_others', 
+            'trol', 'tour_bill', 'daily_allowances', 'driver_salary', 'others'
+        ]         
+        exclude = ['com_id', 'byear', 'entry_by', 'created_at', 'updated_at']
+        widgets = {
+            'drive_day': forms.DateInput(
+                attrs={
+                    'type': 'date',
+                    'class': 'form-control',
+                    'placeholder': 'ড্রাইভের দিন নির্বাচন করুন'
+                }
+            ),
+            'deposited_amount': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ৫০০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'drive_km': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ১৫০.৫০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'fuel_LPG': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ২০.৫০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'fuel_petrol': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ৩০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'motor_others': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ১০০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'trol': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ৫০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'tour_bill': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ১০০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'daily_allowances': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ২০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'driver_salary': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ১৫০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+            'others': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'যেমন: ৩০০.০০',
+                    'step': '0.01',
+                    'min': '0'
+                }
+            ),
+        }
+        labels = {
+            'drive_day': 'ড্রাইভের দিন',
+            'deposited_amount': 'জমা করা অর্থ (টাকা)',
+            'drive_km': 'ড্রাইভ কিলোমিটার (কিমি)',
+            'fuel_LPG': 'এলপিজি জ্বালানি (লিটার)',
+            'fuel_petrol': 'পেট্রোল জ্বালানি (লিটার)',
+            'motor_others': 'মোটর অন্যান্য খরচ (টাকা)',
+            'trol': 'ট্ল খরচ (টাকা)',
+            'tour_bill': 'ভ্রমণ বিল (টাকা)',
+            'daily_allowances': 'দৈনিক ভাতা (টাকা)',
+            'driver_salary': 'চালকের বেতন (টাকা)',
+            'others': 'অন্যান্য খরচ (টাকা)',
+        }
+        help_texts = {
+            'drive_day': 'যে দিনে ড্রাইভ সম্পন্ন হয়েছে',
+            'deposited_amount': 'সেই দিন জমা করা মোট অর্থ',
+            'drive_km': 'মোট ড্রাইভ দূরত্ব',
+            'fuel_LPG': 'এলপিজি জ্বালানির পরিমাণ',
+            'fuel_petrol': 'পেট্রোল জ্বালানির পরিমাণ',
+            'motor_others': 'মোটরের অন্যান্য খরচ',
+            'trol': 'ট্রল সম্পর্কিত খরচ',
+            'tour_bill': 'ভ্রমণ সংক্রান্ত বিল',
+            'daily_allowances': 'দৈনিক ভাতার পরিমাণ',
+            'driver_salary': 'চালকের দৈনিক বেতন',
+            'others': 'অন্যান্য খরচসমূহ',
+        }
+        error_messages = {
+            'drive_day': {
+                'required': 'ড্রাইভের দিন উল্লেখ করা আবশ্যক',
+                'invalid': 'সঠিক তারিখ দিন',
+            },
+            'deposited_amount': {
+                'required': 'জমা করা অর্থ উল্লেখ করা আবশ্যক',
+                'invalid': 'সঠিক সংখ্যা দিন',
+                'min_value': 'ঋণাত্মক মান হতে পারে না',
+            },
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        
+        # Add CSS classes to all fields
+        for field_name, field in self.fields.items():
+            if not isinstance(field.widget, forms.DateInput):
+                if 'class' in field.widget.attrs:
+                    field.widget.attrs['class'] += ' form-control'
+                else:
+                    field.widget.attrs['class'] = 'form-control'
+
+    def clean(self):
+        """
+        ফর্ম ডেটা ভ্যালিডেশন
+        """
+        cleaned_data = super().clean()
+        
+        # Get all fields
+        deposited_amount = cleaned_data.get('deposited_amount')
+        fuel_LPG = cleaned_data.get('fuel_LPG')
+        fuel_petrol = cleaned_data.get('fuel_petrol')
+        motor_others = cleaned_data.get('motor_others')
+        trol = cleaned_data.get('trol')
+        tour_bill = cleaned_data.get('tour_bill')
+        daily_allowances = cleaned_data.get('daily_allowances')
+        driver_salary = cleaned_data.get('driver_salary')
+        others = cleaned_data.get('others')
+        
+        # Check if at least one fuel type is provided
+        if (fuel_LPG is None or fuel_LPG == 0) and (fuel_petrol is None or fuel_petrol == 0):
+            raise ValidationError(
+                'কমপক্ষে একটি জ্বালানি (এলপিজি অথবা পেট্রোল) উল্লেখ করতে হবে।',
+                code='no_fuel'
+            )
+        
+        # Check if total expenses exceed deposited amount
+        if all(value is not None for value in [
+            deposited_amount, fuel_LPG, fuel_petrol, motor_others, 
+            trol, daily_allowances, driver_salary, others
+        ]):
+            total_expenses = (
+                (fuel_LPG or 0) + (fuel_petrol or 0) + (motor_others or 0) + 
+                (trol or 0) + (tour_bill or 0) + (daily_allowances or 0) + (driver_salary or 0) + 
+                (others or 0)
+            )
+            
+            if total_expenses > deposited_amount:
+                raise ValidationError(
+                    f'মোট খরচ ({total_expenses:.2f} টাকা) জমা করা অর্থের চেয়ে বেশি ({deposited_amount:.2f} টাকা)',
+                    code='expenses_exceed_deposit'
+                )
+        
+        return cleaned_data
+
+    def clean_drive_day(self):
+        """
+        ড্রাইভের দিন ভ্যালিডেশন (ভবিষ্যত তারিখ গ্রহণ না করা)
+        """
+        drive_day = self.cleaned_data.get('drive_day')
+        if drive_day and drive_day > date.today():
+            raise ValidationError(
+                'ভবিষ্যতের তারিখ দেওয়া যাবে না।',
+                code='future_date'
+            )
+        return drive_day
+
+    def clean_deposited_amount(self):
+        """
+        জমা করা অর্থ ভ্যালিডেশন
+        """
+        amount = self.cleaned_data.get('deposited_amount')
+        if amount and amount < 0:
+            raise ValidationError(
+                'জমা করা অর্থ ঋণাত্মক হতে পারে না।',
+                code='negative_amount'
+            )
+        return amount
+
+
+class DailyDriveReportSearchForm(forms.Form):
+    """
+    ড্রাইভ রিপোর্ট সার্চ ফর্ম
+    """
+    start_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(
+            attrs={
+                'type': 'date',
+                'class': 'form-control',
+                'placeholder': 'শুরু তারিখ'
+            }
+        ),
+        label='শুরু তারিখ'
+    )
+    end_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(
+            attrs={
+                'type': 'date',
+                'class': 'form-control',
+                'placeholder': 'শেষ তারিখ'
+            }
+        ),
+        label='শেষ তারিখ'
+    )
+    min_amount = forms.DecimalField(
+        required=False,
+        widget=forms.NumberInput(
+            attrs={
+                'class': 'form-control',
+                'placeholder': 'ন্যূনতম পরিমাণ',
+                'step': '0.01'
+            }
+        ),
+        label='ন্যূনতম জমা',
+        min_value=0
+    )
+    max_amount = forms.DecimalField(
+        required=False,
+        widget=forms.NumberInput(
+            attrs={
+                'class': 'form-control',
+                'placeholder': 'সর্বোচ্চ পরিমাণ',
+                'step': '0.01'
+            }
+        ),
+        label='সর্বোচ্চ জমা',
+        min_value=0
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+        min_amount = cleaned_data.get('min_amount')
+        max_amount = cleaned_data.get('max_amount')
+        
+        if start_date and end_date and start_date > end_date:
+            raise ValidationError(
+                'শুরু তারিখ শেষ তারিখের চেয়ে বড় হতে পারে না।',
+                code='invalid_date_range'
+            )
+        
+        if min_amount and max_amount and min_amount > max_amount:
+            raise ValidationError(
+                'ন্যূনতম পরিমাণ সর্বোচ্চ পরিমাণের চেয়ে বড় হতে পারে না।',
+                code='invalid_amount_range'
+            )
+        
+        return cleaned_data
+
+
+class DailyDriveReportBulkUploadForm(forms.Form):
+    """
+    এক্সেল/সিএসভি ফাইলের মাধ্যমে বাল্ক আপলোড ফর্ম
+    """
+    file = forms.FileField(
+        required=True,
+        widget=forms.FileInput(
+            attrs={
+                'class': 'form-control',
+                'accept': '.csv, .xlsx, .xls'
+            }
+        ),
+        label='এক্সেল/সিএসভি ফাইল আপলোড করুন',
+        help_text='শুধুমাত্র .csv, .xlsx, .xls ফাইল সমর্থিত'
+    )
+    
+    def clean_file(self):
+        file = self.cleaned_data.get('file')
+        if file:
+            # File size limit (e.g., 5MB)
+            if file.size > 5 * 1024 * 1024:
+                raise ValidationError(
+                    'ফাইলের সাইজ ৫ এমবি-এর বেশি হতে পারে না।',
+                    code='file_too_large'
+                )
+            
+            # File extension check
+            allowed_extensions = ['.csv', '.xlsx', '.xls']
+            file_extension = os.path.splitext(file.name)[1].lower()
+            if file_extension not in allowed_extensions:
+                raise ValidationError(
+                    f'শুধুমাত্র {", ".join(allowed_extensions)} ফাইল সমর্থিত।',
+                    code='invalid_file_type'
+                )
+        return file           

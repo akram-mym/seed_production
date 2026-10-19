@@ -1,4 +1,5 @@
 from django import forms
+from django.core.serializers import python
 from .models import SBCBill, SBCSeedRateBill
 from account.models import Byear, Landlord
 
@@ -67,57 +68,59 @@ class SBCBillForm(forms.ModelForm):
             ),
         }
 
+   
+
+  
     def __init__(self, *args, **kwargs):
 
-        # Get company from view
-        self.company = kwargs.pop('company', None)
+            # Get company and user from view
+            self.company = kwargs.pop('company', None)
+            user = kwargs.pop('user', None)
 
-        super().__init__(*args, **kwargs)
+            super().__init__(*args, **kwargs)
 
-        # =====================================================
-        # Landlord / CC
-        # =====================================================
-
-        self.fields['cc_ID'].queryset = (
-            Landlord.objects
-            .filter(
-                catagory_id=3,
-                status='ON'
-            )
-            .order_by(
-                'FName',
-                'LName'
-            )
-        )
-
-        # =====================================================
-        # Business Year
-        # =====================================================
-
-        if self.company:
-            self.fields['byear'].queryset = (
-                Byear.objects
+            # Landlord / CC
+            self.fields['cc_ID'].queryset = (
+                Landlord.objects
                 .filter(
-                    com_id=self.company
+                    catagory_id=3,
+                    status='ON'
                 )
-                .order_by('-byear')
+                .order_by('FName', 'LName')
             )
-        else:
-            self.fields['byear'].queryset = Byear.objects.none()
 
-        # =====================================================
-        # Edit Form
-        # =====================================================
+            # Business Year filtered by company
+            if self.company:
+                self.fields['byear'].queryset = (
+                    Byear.objects
+                    .filter(com_id=self.company)
+                    .order_by('-byear')
+                )
+            else:
+                self.fields['byear'].queryset = Byear.objects.none()
 
-        if self.instance and self.instance.pk:
-
+            # Business Year required
             self.fields['byear'].required = True
-
-            self.fields['byear'].label = "Business Year"
+            self.fields['byear'].label = 'Business Year'
 
             self.fields['byear'].widget.attrs.update({
                 'class': 'form-select',
+                'required': 'required',
             })
+
+            # Automatically select current Business Year
+            # Only for new forms, not edit forms
+            if self.company and not self.instance.pk:
+
+                current_year = Byear.objects.filter(
+                    com_id=self.company,
+                    current_status='ON'
+                ).first()
+
+                if current_year:
+                    self.initial['byear'] = current_year.pk
+    
+
 
             
         

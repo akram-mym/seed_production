@@ -1,0 +1,706 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}বাল্ক আপলোড - ড্রাইভ রিপোর্ট{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-header {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        color: white;
+        padding: 20px 0;
+        margin-bottom: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .upload-header h2 {
+        margin: 0;
+        font-weight: 600;
+    }
+    .upload-container {
+        background: white;
+        border-radius: 10px;
+        padding: 30px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #e9ecef;
+    }
+    .upload-area {
+        border: 2px dashed #ced4da;
+        border-radius: 10px;
+        padding: 40px 20px;
+        text-align: center;
+        transition: all 0.3s;
+        cursor: pointer;
+        background: #f8f9fa;
+        position: relative;
+    }
+    .upload-area:hover {
+        border-color: #28a745;
+        background: #f0fdf4;
+    }
+    .upload-area.dragover {
+        border-color: #28a745;
+        background: #e8f5e9;
+    }
+    .upload-area .upload-icon {
+        font-size: 4rem;
+        color: #28a745;
+        margin-bottom: 15px;
+    }
+    .upload-area .upload-text {
+        font-size: 1.2rem;
+        color: #6c757d;
+        margin-bottom: 10px;
+    }
+    .upload-area .upload-subtext {
+        font-size: 0.9rem;
+        color: #adb5bd;
+    }
+    .upload-area input[type="file"] {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+    .file-preview {
+        display: none;
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        border-left: 4px solid #28a745;
+    }
+    .file-preview .file-info {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+    .file-preview .file-name {
+        font-weight: 600;
+        color: #2c3e50;
+    }
+    .file-preview .file-size {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+    .file-preview .file-icon {
+        font-size: 2rem;
+        color: #28a745;
+        margin-right: 15px;
+    }
+    .template-section {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 20px;
+        margin-top: 20px;
+        border: 1px solid #e9ecef;
+    }
+    .template-section h5 {
+        color: #2c3e50;
+        margin-bottom: 15px;
+    }
+    .template-table {
+        font-size: 0.9rem;
+    }
+    .template-table th {
+        background: #e9ecef;
+        color: #2c3e50;
+        font-weight: 600;
+    }
+    .template-table td {
+        padding: 8px 12px;
+    }
+    .template-table .required {
+        color: #dc3545;
+        font-weight: 600;
+    }
+    .template-table .optional {
+        color: #6c757d;
+    }
+    .instructions {
+        background: #fff3cd;
+        border-left: 4px solid #ffc107;
+        padding: 15px 20px;
+        border-radius: 4px;
+        margin-top: 20px;
+    }
+    .instructions ul {
+        margin-bottom: 0;
+        padding-left: 20px;
+    }
+    .instructions ul li {
+        margin-bottom: 5px;
+    }
+    .example-data {
+        background: #e8f5e9;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.85rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+    .progress-bar-container {
+        display: none;
+        margin-top: 20px;
+    }
+    .progress {
+        height: 25px;
+        border-radius: 12px;
+        background: #e9ecef;
+        overflow: hidden;
+    }
+    .progress-bar {
+        background: linear-gradient(90deg, #28a745, #20c997);
+        transition: width 0.3s ease;
+        font-weight: 600;
+        font-size: 0.9rem;
+        line-height: 25px;
+    }
+    .upload-stats {
+        display: none;
+        margin-top: 20px;
+    }
+    .upload-stats .stat-card {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        text-align: center;
+        border: 1px solid #e9ecef;
+    }
+    .upload-stats .stat-card .stat-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+    }
+    .upload-stats .stat-card .stat-label {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+    .upload-stats .stat-card.success .stat-value {
+        color: #28a745;
+    }
+    .upload-stats .stat-card.error .stat-value {
+        color: #dc3545;
+    }
+    .upload-stats .stat-card.warning .stat-value {
+        color: #ffc107;
+    }
+    .btn-download-template {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        transition: all 0.3s;
+    }
+    .btn-download-template:hover {
+        background: #218838;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3);
+    }
+    .btn-upload {
+        background: linear-gradient(135deg, #28a745, #20c997);
+        color: white;
+        border: none;
+        padding: 12px 40px;
+        border-radius: 6px;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+    .btn-upload:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);
+        color: white;
+    }
+    .btn-upload:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    .error-list {
+        margin-top: 10px;
+    }
+    .error-list .error-item {
+        padding: 8px 12px;
+        background: #f8d7da;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        color: #721c24;
+        font-size: 0.9rem;
+        border-left: 3px solid #dc3545;
+    }
+    .success-list .success-item {
+        padding: 8px 12px;
+        background: #d4edda;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        color: #155724;
+        font-size: 0.9rem;
+        border-left: 3px solid #28a745;
+    }
+    @media (max-width: 768px) {
+        .upload-area {
+            padding: 20px 15px;
+        }
+        .upload-area .upload-icon {
+            font-size: 3rem;
+        }
+        .template-table {
+            font-size: 0.8rem;
+        }
+        .template-table td, .template-table th {
+            padding: 5px 8px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <!-- Page Header -->
+    <div class="upload-header text-center">
+        <div class="container">
+            <h2><i class="fas fa-upload me-2"></i>বাল্ক আপলোড</h2>
+            <p class="mb-0 opacity-75">এক্সেল বা সিএসভি ফাইলের মাধ্যমে একসাথে একাধিক রিপোর্ট আপলোড করুন</p>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <div class="upload-container">
+                <!-- Upload Form -->
+                <form method="post" enctype="multipart/form-data" id="uploadForm">
+                    {% csrf_token %}
+                    
+                    <!-- Upload Area -->
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <div class="upload-text">
+                            <strong>ফাইল নির্বাচন করুন</strong> অথবা এখানে ড্র্যাগ করুন
+                        </div>
+                        <div class="upload-subtext">
+                            সমর্থিত ফরম্যাট: .csv, .xlsx, .xls (সর্বোচ্চ ৫ এমবি)
+                        </div>
+                        {{ form.file }}
+                    </div>
+
+                    <!-- File Preview -->
+                    <div class="file-preview" id="filePreview">
+                        <div class="file-info">
+                            <div class="d-flex align-items-center">
+                                <div class="file-icon">
+                                    <i class="fas fa-file-excel"></i>
+                                </div>
+                                <div>
+                                    <div class="file-name" id="fileName">report_data.xlsx</div>
+                                    <div class="file-size" id="fileSize">২.৫ এমবি</div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="removeFile">
+                                <i class="fas fa-times"></i> সরান
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Form Errors -->
+                    {% if form.errors %}
+                        <div class="alert alert-danger mt-3">
+                            <h6><i class="fas fa-exclamation-triangle me-2"></i>ফর্ম ত্রুটি:</h6>
+                            {{ form.errors }}
+                        </div>
+                    {% endif %}
+
+                    <!-- Progress Bar -->
+                    <div class="progress-bar-container" id="progressContainer">
+                        <div class="progress">
+                            <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%;">
+                                ০%
+                            </div>
+                        </div>
+                        <div class="text-center text-muted mt-2" id="progressText">
+                            আপলোড হচ্ছে...
+                        </div>
+                    </div>
+
+                    <!-- Upload Stats -->
+                    <div class="upload-stats" id="uploadStats">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="stat-card success">
+                                    <div class="stat-value" id="successCount">০</div>
+                                    <div class="stat-label"><i class="fas fa-check-circle me-1"></i>সফল</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stat-card error">
+                                    <div class="stat-value" id="errorCount">০</div>
+                                    <div class="stat-label"><i class="fas fa-times-circle me-1"></i>ত্রুটি</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stat-card warning">
+                                    <div class="stat-value" id="totalCount">০</div>
+                                    <div class="stat-label"><i class="fas fa-file-alt me-1"></i>মোট</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="text-center mt-4">
+                        <button type="submit" class="btn btn-upload" id="uploadBtn">
+                            <i class="fas fa-upload me-2"></i>আপলোড শুরু করুন
+                        </button>
+                        <a href="{% url 'account:report_list' %}" class="btn btn-secondary ms-2">
+                            <i class="fas fa-arrow-left me-1"></i> ফিরে যান
+                        </a>
+                    </div>
+                </form>
+
+                <!-- Template Section -->
+                <div class="template-section">
+                    <h5><i class="fas fa-download me-2"></i>টেমপ্লেট ডাউনলোড</h5>
+                    <p class="text-muted">নিচের বাটনে ক্লিক করে টেমপ্লেট ফাইল ডাউনলোড করুন এবং ডেটা পূরণ করে আপলোড করুন।</p>
+                    
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <a href="{% url 'account:download_template_csv' %}" class="btn btn-download-template w-100">
+                                <i class="fas fa-file-csv me-2"></i>সিএসভি টেমপ্লেট ডাউনলোড
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="{% url 'account:download_template_excel' %}" class="btn btn-download-template w-100">
+                                <i class="fas fa-file-excel me-2"></i>এক্সেল টেমপ্লেট ডাউনলোড
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <h6><i class="fas fa-info-circle me-1"></i>টেমপ্লেট ফরম্যাট:</h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered template-table">
+                                <thead>
+                                    <tr>
+                                        <th>কলাম নাম</th>
+                                        <th>বিবরণ</th>
+                                        <th>প্রয়োজনীয়তা</th>
+                                        <th>উদাহরণ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><code>drive_day</code></td>
+                                        <td>ড্রাইভের তারিখ</td>
+                                        <td><span class="required">* আবশ্যক</span></td>
+                                        <td>2026-09-03</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>deposited_amount</code></td>
+                                        <td>জমা করা অর্থ</td>
+                                        <td><span class="required">* আবশ্যক</span></td>
+                                        <td>5000.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>drive_km</code></td>
+                                        <td>ড্রাইভ কিলোমিটার</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>150.50</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>fuel_LPG</code></td>
+                                        <td>এলপিজি জ্বালানি</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>20.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>fuel_petrol</code></td>
+                                        <td>পেট্রোল জ্বালানি</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>30.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>motor_others</code></td>
+                                        <td>মোটর অন্যান্য খরচ</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>1000.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>trol</code></td>
+                                        <td>ট্রল খরচ</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>500.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>daily_allowances</code></td>
+                                        <td>দৈনিক ভাতা</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>200.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>driver_salary</code></td>
+                                        <td>চালকের বেতন</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>1500.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td><code>others</code></td>
+                                        <td>অন্যান্য খরচ</td>
+                                        <td><span class="optional">ঐচ্ছিক</span></td>
+                                        <td>300.00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Sample Data -->
+                    <div class="mt-3">
+                        <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse" data-bs-target="#sampleData">
+                            <i class="fas fa-eye me-1"></i>নমুনা ডেটা দেখুন
+                        </button>
+                        <div class="collapse mt-2" id="sampleData">
+                            <div class="example-data">
+                                drive_day,deposited_amount,drive_km,fuel_LPG,fuel_petrol,motor_others,trol,daily_allowances,driver_salary,others
+                                2026-09-01,5000.00,150.50,20.00,30.00,1000.00,500.00,200.00,1500.00,300.00
+                                2026-09-02,7500.00,200.00,25.00,35.00,1200.00,600.00,250.00,1600.00,400.00
+                                2026-09-03,6200.00,180.00,22.00,28.00,900.00,450.00,220.00,1400.00,250.00
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Instructions -->
+                <div class="instructions">
+                    <h6><i class="fas fa-lightbulb me-2"></i>গুরুত্বপূর্ণ নির্দেশনা:</h6>
+                    <ul>
+                        <li><strong>তারিখ ফরম্যাট:</strong> তারিখ অবশ্যই <code>YYYY-MM-DD</code> ফরম্যাটে হতে হবে (যেমন: 2026-09-03)</li>
+                        <li><strong>সংখ্যা ফরম্যাট:</strong> দশমিক সংখ্যার জন্য <code>.</code> (ডট) ব্যবহার করুন (যেমন: 5000.50)</li>
+                        <li><strong>প্রয়োজনীয় ফিল্ড:</strong> <code>drive_day</code> এবং <code>deposited_amount</code> অবশ্যই পূরণ করতে হবে</li>
+                        <li><strong>ফাইলের সাইজ:</strong> সর্বোচ্চ ৫ এমবি ফাইল আপলোড করা যাবে</li>
+                        <li><strong>ডুপ্লিকেট:</strong> একই তারিখের একাধিক রিপোর্ট থাকলে তা যুক্ত হবে</li>
+                        <li><strong>এনকোডিং:</strong> সিএসভি ফাইলের জন্য UTF-8 এনকোডিং ব্যবহার করুন</li>
+                    </ul>
+                </div>
+
+                <!-- Error/Success Lists (shown after upload) -->
+                <div id="resultContainer"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function() {
+    const uploadArea = $('#uploadArea');
+    const fileInput = $('#id_file');
+    const filePreview = $('#filePreview');
+    const fileName = $('#fileName');
+    const fileSize = $('#fileSize');
+    const removeFileBtn = $('#removeFile');
+    const uploadForm = $('#uploadForm');
+    const uploadBtn = $('#uploadBtn');
+    const progressContainer = $('#progressContainer');
+    const progressBar = $('#progressBar');
+    const progressText = $('#progressText');
+    const uploadStats = $('#uploadStats');
+    const resultContainer = $('#resultContainer');
+
+    // Drag and drop functionality
+    uploadArea.on('dragover', function(e) {
+        e.preventDefault();
+        $(this).addClass('dragover');
+    });
+
+    uploadArea.on('dragleave', function(e) {
+        e.preventDefault();
+        $(this).removeClass('dragover');
+    });
+
+    uploadArea.on('drop', function(e) {
+        e.preventDefault();
+        $(this).removeClass('dragover');
+        const files = e.originalEvent.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput[0].files = files;
+            updateFilePreview(files[0]);
+        }
+    });
+
+    // File input change
+    fileInput.on('change', function() {
+        if (this.files.length > 0) {
+            updateFilePreview(this.files[0]);
+        }
+    });
+
+    // Update file preview
+    function updateFilePreview(file) {
+        const validExtensions = ['.csv', '.xlsx', '.xls'];
+        const extension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+        
+        if (!validExtensions.includes(extension)) {
+            alert('দয়া করে .csv, .xlsx, অথবা .xls ফাইল নির্বাচন করুন।');
+            fileInput.val('');
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            alert('ফাইলের সাইজ ৫ এমবি-এর বেশি হতে পারে না।');
+            fileInput.val('');
+            return;
+        }
+
+        fileName.text(file.name);
+        const size = (file.size / 1024).toFixed(1);
+        if (size > 1024) {
+            fileSize.text((size / 1024).toFixed(1) + ' এমবি');
+        } else {
+            fileSize.text(size + ' কেবি');
+        }
+        
+        filePreview.show();
+        uploadArea.css('border-color', '#28a745');
+    }
+
+    // Remove file
+    removeFileBtn.on('click', function() {
+        fileInput.val('');
+        filePreview.hide();
+        uploadArea.css('border-color', '#ced4da');
+        $('#uploadStats').hide();
+        $('#resultContainer').empty();
+    });
+
+    // Form submit with AJAX
+    uploadForm.on('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        
+        // Check if file is selected
+        if (!fileInput[0].files[0]) {
+            alert('দয়া করে একটি ফাইল নির্বাচন করুন।');
+            return;
+        }
+
+        // Show progress
+        progressContainer.show();
+        progressBar.css('width', '0%');
+        progressBar.text('০%');
+        uploadBtn.prop('disabled', true);
+        uploadBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>আপলোড হচ্ছে...');
+
+        $.ajax({
+            url: window.location.href,
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            xhr: function() {
+                const xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function(e) {
+                    if (e.lengthComputable) {
+                        const percent = Math.round((e.loaded / e.total) * 100);
+                        progressBar.css('width', percent + '%');
+                        progressBar.text(percent + '%');
+                        progressText.text('আপলোড হচ্ছে... ' + percent + '%');
+                    }
+                });
+                return xhr;
+            },
+            success: function(response) {
+                // Hide progress
+                progressContainer.hide();
+                uploadBtn.prop('disabled', false);
+                uploadBtn.html('<i class="fas fa-upload me-2"></i>আপলোড শুরু করুন');
+                
+                // Show stats
+                uploadStats.show();
+                
+                // Parse response
+                const data = typeof response === 'string' ? JSON.parse(response) : response;
+                
+                if (data.success) {
+                    $('#successCount').text(data.success_count || 0);
+                    $('#errorCount').text(data.error_count || 0);
+                    $('#totalCount').text(data.total_count || 0);
+                    
+                    // Show success/error details
+                    let html = '';
+                    
+                    if (data.success_count > 0) {
+                        html += '<div class="success-list mt-3">';
+                        html += '<h6><i class="fas fa-check-circle text-success me-2"></i>সফলভাবে আপলোড হয়েছে:</h6>';
+                        html += '<div class="success-item">' + data.success_count + ' টি রিপোর্ট সফলভাবে আপলোড হয়েছে</div>';
+                        html += '</div>';
+                    }
+                    
+                    if (data.error_count > 0 && data.errors) {
+                        html += '<div class="error-list mt-3">';
+                        html += '<h6><i class="fas fa-exclamation-circle text-danger me-2"></i>ত্রুটিপূর্ণ এন্ট্রি:</h6>';
+                        data.errors.forEach(function(error) {
+                            html += '<div class="error-item">' + error + '</div>';
+                        });
+                        html += '</div>';
+                    }
+                    
+                    resultContainer.html(html);
+                    
+                    // Auto redirect after 3 seconds if all successful
+                    if (data.success_count > 0 && data.error_count === 0) {
+                        setTimeout(function() {
+                            window.location.href = "{% url 'account:report_list' %}";
+                        }, 3000);
+                    }
+                } else {
+                    $('#successCount').text('০');
+                    $('#errorCount').text('১');
+                    $('#totalCount').text('১');
+                    resultContainer.html('<div class="alert alert-danger mt-3">' + data.message + '</div>');
+                }
+            },
+            error: function(xhr, status, error) {
+                progressContainer.hide();
+                uploadBtn.prop('disabled', false);
+                uploadBtn.html('<i class="fas fa-upload me-2"></i>আপলোড শুরু করুন');
+                
+                let errorMsg = 'আপলোড করতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                }
+                
+                resultContainer.html('<div class="alert alert-danger mt-3">' + errorMsg + '</div>');
+            }
+        });
+    });
+
+    // Auto-dismiss alerts
+    setTimeout(function() {
+        $('.alert').fadeOut('slow');
+    }, 5000);
+});
+</script>
+{% endblock %}

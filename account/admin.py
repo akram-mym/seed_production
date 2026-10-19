@@ -83,3 +83,27 @@ class LandlordAdmin(admin.ModelAdmin):
     readonly_fields = ('LLordID',)  # LLordID auto-generated, make it read-only in admin
 
 
+from django.contrib import admin
+from .models import DailyDriveReport
+
+@admin.register(DailyDriveReport)
+class DailyDriveReportAdmin(admin.ModelAdmin):
+    list_display = ['id', 'drive_day', 'deposited_amount', 'driver_salary', 'net_amount']
+    list_filter = ['drive_day']
+    search_fields = ['drive_day']
+    readonly_fields = ['total_fuel', 'total_expenses', 'net_amount']
+    fieldsets = (
+        ('প্রধান তথ্য', {
+            'fields': ('drive_day', 'deposited_amount', 'drive_km')
+        }),
+        ('জ্বালানি খরচ', {
+            'fields': ('fuel_LPG', 'fuel_petrol')
+        }),
+        ('অন্যান্য খরচ', {
+            'fields': ('motor_others', 'trol', 'daily_allowances', 'driver_salary', 'others')
+        }),
+        ('গণনাকৃত তথ্য', {
+            'fields': ('total_fuel', 'total_expenses', 'net_amount'),
+            'classes': ('collapse',)
+        }),
+    )

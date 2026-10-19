@@ -1352,13 +1352,13 @@ def role_group_create(request):
         form = RoleGroupForm()
 
     return render(
-        request,
-        "permissions/role_group_form.html",
-        {
-            "title": "Add Role Group",
-            "form": form,
-            "is_create": True,
-        },
+    request,
+    "permissions/role_group_form.html",
+    {
+        "title": "Add Role Group",
+        "form": form,
+        "is_create": True,
+    },
     )
 
 

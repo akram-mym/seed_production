@@ -17,6 +17,7 @@ from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from matplotlib.style import context
 
 from bills.utils.forms import BillAnalysisForm
 from seedbuyer.models import SBCBill
@@ -30,11 +31,17 @@ from .utils.report_generator import ReportGenerator, create_report_data, generat
 # =============================================
 
 CATEGORY_ID = 3  # Landlord category ID
-MONTH_NAMES = {
+BENGOLI_MONTH_NAMES = {
     1: 'জানুয়ারি', 2: 'ফেব্রুয়ারি', 3: 'মার্চ',
     4: 'এপ্রিল', 5: 'মে', 6: 'জুন',
     7: 'জুলাই', 8: 'আগস্ট', 9: 'সেপ্টেম্বর',
     10: 'অক্টোবর', 11: 'নভেম্বর', 12: 'ডিসেম্বর'
+}
+ENGLISH_MONTH_NAMES = {
+    1: 'January', 2: 'February', 3: 'March',
+    4: 'April', 5: 'May', 6: 'June',
+    7: 'July', 8: 'August', 9: 'September',
+    10: 'October', 11: 'November', 12: 'December'
 }
 ROWS_PER_PAGE = [10, 25, 50, 100]
 DEFAULT_PER_PAGE = 25
@@ -62,7 +69,12 @@ def get_com_id(request) -> Optional[str]:
 
 def get_month_name(month: int) -> str:
     """Get Bengali month name"""
-    return MONTH_NAMES.get(month, 'অজানা')
+    return BENGOLI_MONTH_NAMES.get(month, 'অজানা')
+
+
+def get_english_month_name(month: int) -> str:
+    """Get English month name"""
+    return ENGLISH_MONTH_NAMES.get(month, 'Unknown')
 
 
 def get_pagination_params(request) -> Tuple[int, int]:
@@ -712,7 +724,7 @@ def landlord_detail(request, landlord_id):
         
         total_debt = float(summary.get('total_debt', 0))
         total_credit = float(summary.get('total_credit', 0))
-        net_balance = total_debt + total_credit
+        net_balance = total_debt - total_credit
         
         monthly_chart = chart_gen.create_monthly_chart(monthly_data, total_credit=total_credit)
         
@@ -962,3 +974,185 @@ def handler403(request, *args, **argv):
         'error_title': 'Access Denied',
         'error_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }, status=403)
+
+
+
+from decimal import Decimal
+
+from django.shortcuts import render
+from django.utils import timezone
+
+from seedbuyer.models import SBCBill
+from account.models import Company, Landlord, Byear
+
+
+
+def monthly_report(request):
+    today = timezone.now()
+
+    # ---- Month (GET থেকে, না থাকলে চলতি মাস) ----
+    try:
+        month = int(request.GET.get("month", today.month))
+        if not (1 <= month <= 12):
+            month = today.month
+    except (TypeError, ValueError):
+        month = today.month
+
+    customer_id = request.GET.get("customer") or None
+
+    # ---- User-এর company (profile থেকে) ----
+    com_id = get_com_id(request)
+
+    # ---- User-এর byear (profile থেকে; না থাকলে company-র সর্বশেষ) ----
+    profile = get_user_profile(request)
+    byear = getattr(profile, "byear", None) if profile else None
+    if byear is None and com_id:
+        byear = Byear.objects.filter(com_id=com_id).order_by("-id").first()
+
+    year = getattr(byear, "year", None) or today.year
+
+    # ---- Bills queryset ----
+    bills_qs = (
+        SBCBill.objects
+        .filter(bill_date__month=month)
+        .select_related("cc_ID", "com_id")
+        .order_by("cc_ID_id", "bill_date", "bill_no")
+    )
+    if byear is not None:
+        bills_qs = bills_qs.filter(byear=byear)
+    if com_id:
+        bills_qs = bills_qs.filter(com_id=com_id)
+    if customer_id:
+        bills_qs = bills_qs.filter(cc_ID_id=customer_id)
+
+    # ---- Customer অনুযায়ী গ্রুপিং + Cumulative Credit ----
+    customers = {}
+    for bill in bills_qs:
+        cid = bill.cc_ID_id
+        if cid not in customers:
+            customers[cid] = {
+                "customer": bill.cc_ID,
+                "rows": [],
+                "total_debit": Decimal("0"),
+                "total_credit": Decimal("0"),
+                "cumulative_credit": Decimal("0"),
+            }
+        grp = customers[cid]
+        grp["cumulative_credit"] += bill.credit_bill
+        grp["total_debit"]       += bill.debt_bill
+        grp["total_credit"]      += bill.credit_bill
+        grp["rows"].append({
+            "bill": bill,
+            "cumulative_credit": grp["cumulative_credit"],
+        })
+
+    company = Company.objects.filter(com_id=com_id).first() if com_id else None
+
+    context = {
+        "month": month,
+        "year": year,
+        "month_name": get_month_name(month),
+        "total_bills": bills_qs.count(),
+        "customers": list(customers.values()),
+        "company": company,
+        "landlords": Landlord.objects.filter(catagory_id=3),
+        "selected_customer": customer_id,
+        "signatures": ["Alifur Rahman", "Muhammad Akramuzzaman"],
+    }
+    return render(request, "bills/monthly_report.html", context)
+
+
+from decimal import Decimal
+
+from django.shortcuts import render
+from django.utils import timezone
+from django.db.models import Sum
+from django.db.models.functions import TruncMonth
+
+from account.models import Company, Landlord, Byear
+
+
+
+MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def yearly_report(request):
+    today = timezone.now()
+
+    customer_id = request.GET.get("customer") or None
+    com_id      = get_com_id(request)
+
+    profile = get_user_profile(request)
+    byear   = getattr(profile, "byear", None) if profile else None
+    if byear is None and com_id:
+        byear = Byear.objects.filter(com_id=com_id).order_by("-id").first()
+
+    # ---- year নির্ধারণ ----
+    year_param = request.GET.get("year")
+    if year_param:
+        try:
+            year = int(year_param)
+        except (TypeError, ValueError):
+            year = getattr(byear, "year", None) or today.year
+    else:
+        year = getattr(byear, "year", None) or today.year
+
+    # ---- Queryset: শুধু bill_date-এর ক্যালেন্ডার বছর দিয়ে ফিল্টার ----
+    #      ⚠️ byear দিয়ে আর ফিল্টার করছি না — এটাই Bug ১ ও ২-এর সমাধান।
+    bills_qs = SBCBill.objects.filter(bill_date__year=year)
+    if com_id:
+        bills_qs = bills_qs.filter(com_id=com_id)
+    if customer_id:
+        bills_qs = bills_qs.filter(cc_ID_id=customer_id)
+
+    # ---- Monthly aggregate (year+month দুটোই একসাথে ধরা) ----
+    monthly = (
+        bills_qs
+        .annotate(m=TruncMonth("bill_date"))
+        .values("m")
+        .annotate(total=Sum("credit_bill"))
+        .order_by("m")
+    )
+    # key = পুরো date (year+month) → collision নেই
+    monthly_map = {
+        (row["m"].year, row["m"].month): (row["total"] or Decimal("0"))
+        for row in monthly
+        if row["m"] is not None
+    }
+
+    months_data = []
+    cum = Decimal("0")
+    for m in range(1, 13):
+        amt = monthly_map.get((year, m), Decimal("0"))
+        cum += amt
+        months_data.append({
+            "sl": m,
+            "month_label": f"{MONTH_ABBR[m - 1]}{year}",
+            "amount": amt,
+            "cum_total": cum,
+        })
+
+    grand_total = cum
+
+    # ---- Sanity check: সরাসরি aggregate-এর সাথে তুলনা ----
+    direct_sum = bills_qs.aggregate(s=Sum("credit_bill"))["s"] or Decimal("0")
+    # if direct_sum != grand_total:
+    #     # কোনো বিলের bill_date null হলে এখানে ধরা পড়বে (তবে default থাকায় হওয়ার কথা নয়)
+    #     print(f"[yearly_report] ⚠️ MISMATCH: direct_sum={direct_sum} "
+    #           f"cum={grand_total} (diff={direct_sum - grand_total})")
+    # print(f"[yearly_report] year={year} com_id={com_id} customer={customer_id} "
+    #       f"count={bills_qs.count()} total={grand_total}")
+
+    company = Company.objects.filter(com_id=com_id).first() if com_id else None
+
+    context = {
+        "year": year,
+        "months_data": months_data,
+        "grand_total": grand_total,
+        "company": company,
+        "landlords": Landlord.objects.filter(catagory_id=3),
+        "selected_customer": customer_id,
+        "signatures": ["Alifur Rahman", "Muhammad Akramuzzaman"],
+    }
+    return render(request, "bills/yearly_report.html", context)

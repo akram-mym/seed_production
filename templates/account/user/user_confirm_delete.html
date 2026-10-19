@@ -1,0 +1,88 @@
+{% extends "common_code/account_base.html" %}
+{% load static %}
+
+{% block title %}Delete User - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            
+            <div class="card border-danger shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Confirm User Deletion
+                    </h4>
+                </div>
+                
+                <div class="card-body">
+                    <div class="alert alert-warning">
+                        <strong>সতর্কতা!</strong> এই কাজটি ফিরিয়ে আনা যাবে না।
+                    </div>
+                    
+                    <p class="mb-3">আপনি কি নিশ্চিত যে নিচের ইউজারটি মুছে ফেলতে চান?</p>
+                    
+                    <table class="table table-bordered">
+                        <tr>
+                            <th style="width: 40%;">Username</th>
+                            <td><strong>{{ user.username }}</strong></td>
+                        </tr>
+                        <tr>
+                            <th>Full Name</th>
+                            <td>{{ user.get_full_name|default:"—" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email</th>
+                            <td>{{ user.email|default:"—" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Staff Status</th>
+                            <td>
+                                {% if user.is_staff %}
+                                    <span class="badge bg-success">Yes</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">No</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Superuser</th>
+                            <td>
+                                {% if user.is_superuser %}
+                                    <span class="badge bg-danger">Yes</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">No</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Last Login</th>
+                            <td>{{ user.last_login|date:"d M Y, H:i"|default:"Never" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date Joined</th>
+                            <td>{{ user.date_joined|date:"d M Y, H:i" }}</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div class="card-footer d-flex justify-content-between">
+                    <a href="{% url 'account:user_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Cancel
+                    </a>
+                    
+                    <form method="post" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger"
+                                onclick="return confirm('আপনি কি সত্যিই এই ইউজারটি মুছে ফেলতে চান?');">
+                            <i class="fas fa-trash"></i> Yes, Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+{% endblock %}

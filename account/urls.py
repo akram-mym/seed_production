@@ -9,7 +9,8 @@ urlpatterns = [
     # ============================================================================
     # AUTHENTICATION
     # ============================================================================
-    path('', views.user_login, name='user_login'),
+    path('', views.dashboard, name='dashboard'),                    # ✅ Root = home
+    path('login/', views.user_login, name='user_login'),  # ✅ Login আলাদা
     path('register/', views.register, name='register'),
     path('logout/', views.user_logout, name='user_logout'),
 
@@ -100,6 +101,7 @@ urlpatterns = [
     path('categories/<int:pk>/edit/', views.category_update, name='category_update'),
     path('categories/<int:pk>/delete/', views.category_delete, name='category_delete'),
     path('categories/bulk-delete/', views.category_bulk_delete, name='category_bulk_delete'),
+    path('categories/export/', views.category_export, name='category_export'),
     
     
     # ============================================================================
@@ -191,6 +193,48 @@ urlpatterns = [
     path('mrr/add/', views.mrr_create, name='mrr_create'),
     path('mrr/calc/', views.mrr_calc_ajax, name='mrr_calc_ajax'),
     
+    # ============================================================================
+    # Car Management / Reports
+    # ============================================================================
+
+    # Report list
+    path('reports-info/', views.report_list_info, name='report_list_info'),
+    path('report-list/', views.report_list, name='report_list'),
+    path('reports/', views.report_list, name='report_list_alt'),
+    path('reports-info/<str:month>/', views.report_list_info_search, name='report_list_info_search'),
+
+    # Report CRUD
+    path('reports/create/', views.report_create, name='report_create'),
+    path('reports/<int:pk>/', views.report_detail, name='report_detail'),
+    path('reports/<int:pk>/update/', views.report_update, name='report_update'),
+    path('reports/<int:pk>/delete/', views.report_delete, name='report_delete'),
+
+    # Bulk upload
+    path('reports/bulk-upload/', views.report_bulk_upload, name='report_bulk_upload'),
+
+    # Export
+    path('reports/export/csv/', views.report_export_csv, name='report_export_csv'),
+    path('reports/export/excel/', views.report_export_excel, name='report_export_excel'),
+
+    # Template download
+    path(
+        'reports/download-template/csv/',
+        views.download_template_csv,
+        name='download_template_csv'
+    ),
+    path(
+        'reports/download-template/excel/',
+        views.download_template_excel,
+        name='download_template_excel'
+    ),
+
+    # PDF
+    path('reports/<int:pk>/pdf/', views.report_pdf, name='report_pdf'),
+
+    # Chart data
+    path('reports/chart-data/', views.report_chart_data, name='report_chart_data'),
+    
+
     # ============================================================================
     # TOOLS
     # ============================================================================
