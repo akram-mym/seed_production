@@ -1,23 +1,39 @@
 
-# Python virtual environment
-.venv/
-venv/
 
-# Python cache files
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 
-# Environment variables and secrets
-.env
-.env.*
-
-# Django generated files
-staticfiles/
+# Django
+db.sqlite3
 media/
+staticfiles/
+.env
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# React / Node
+node_modules/
+dist/
+build/
+
+# Environment variables
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
 
 # Logs
 *.log
 
-# IDE files
-.vscode/
-.idea/
