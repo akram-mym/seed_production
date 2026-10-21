@@ -7,6 +7,29 @@ from account.models import Byear, Employee_Info, Landlord, Company
 def sbc_bill_image_upload_to(instance, filename):
     return f"sbc_bill_images/{instance.bill_no}/{filename}"
 
+class SBCBillCounter(models.Model):
+    com_id = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE
+    )
+    byear = models.ForeignKey(
+        Byear,
+        on_delete=models.CASCADE
+    )
+    last_number = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        db_table = "sbc_bill_counter"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["com_id", "byear"],
+                name="uniq_sbc_counter_company_byear"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.com_id}-{self.byear}: {self.last_number}"
+
 class SBCBill(models.Model):
     bill_no = models.CharField(max_length=50, primary_key=True)
     bill_date = models.DateField(default=timezone.now)  # ✅ auto
@@ -28,28 +51,77 @@ class SBCBill(models.Model):
         db_table = "sbc_bill"
 
     def generate_bill_no(self):
-        sfdate_str = self.rtime.strftime("%Y%m%d%H%M%S")
-        last_bill = SBCBill.objects.filter(
-            com_id=self.com_id, byear=self.byear
-        ).select_for_update().order_by('-bill_no').first()
 
-        last_count = 0
-        if last_bill:
+        """
+        Must be called inside transaction.atomic().
+        Allocates a sequential number per company and business year.
+        """
+
+        if not self.com_id_id or not self.byear_id:
+            raise ValueError(
+                "Company and Business Year are required "
+                "to generate bill_no."
+            )
+
+        # Existing bills থেকে সর্বোচ্চ serial বের করা।
+        # এটি পুরোনো বিলের serial থেকে নতুন sequence চালু করতে সাহায্য করে।
+        existing_bill_numbers = SBCBill.objects.filter(
+            com_id_id=self.com_id_id,
+            byear_id=self.byear_id
+        ).values_list("bill_no", flat=True)
+
+        max_existing_number = 0
+
+        for bill_no in existing_bill_numbers:
             try:
-                last_count = int(last_bill.bill_no.split('-')[-1])
-            except:
-                pass
+                number = int(bill_no.rsplit("-", 1)[-1])
+                max_existing_number = max(
+                    max_existing_number,
+                    number
+                )
+            except (ValueError, AttributeError):
+                continue
 
-        return f"{self.com_id}-{self.byear}-{sfdate_str}-{last_count+1:04d}"
+        # প্রথমবার counter তৈরি হলে পুরোনো serial থেকে শুরু করবে।
+        counter, created = SBCBillCounter.objects.get_or_create(
+            com_id_id=self.com_id_id,
+            byear_id=self.byear_id,
+            defaults={
+                "last_number": max_existing_number
+            }
+        )
+
+        # একই Company + Business Year-এর concurrent request serialize করবে।
+        counter = (
+            SBCBillCounter.objects
+            .select_for_update()
+            .get(pk=counter.pk)
+        )
+
+        # পুরোনো বিল থেকে counter পিছিয়ে থাকলে তা ঠিক করা।
+        counter.last_number = max(
+            counter.last_number,
+            max_existing_number
+        ) + 1
+
+        counter.save(update_fields=["last_number"])
+
+        sfdate_str = (self.rtime or timezone.now()).strftime(
+            "%Y%m%d%H%M%S"
+        )
+
+        return (
+            f"{self.com_id}-{self.byear}-"
+            f"{sfdate_str}-{counter.last_number:04d}"
+        )
+
 
     def save(self, *args, **kwargs):
-        if not self.bill_no:
-            with transaction.atomic():
+        with transaction.atomic():
+            if not self.bill_no:
                 self.bill_no = self.generate_bill_no()
-        super().save(*args, **kwargs)
 
-    def __str__(self):
-        return self.bill_no
+            super().save(*args, **kwargs)
 
 import os
 from django.db import models

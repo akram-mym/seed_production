@@ -57,7 +57,7 @@
     .signature-block {
         display: flex;
         justify-content: space-between;
-        margin-top: 80px;
+        margin-top: 100px;
     }
     .signature-block .sig {
         width: 45%;
@@ -87,6 +87,9 @@
 
 <!-- ================= Filter bar (screen only) ================= -->
 <form class="filters no-print" method="get">
+     <label>Year:
+        <input type="number" name="year" value="{{ year }}" placeholder="Year">
+    </label>
     <label>Month:
         <select name="month">
             <option value="1"  {% if month == 1  %}selected{% endif %}>January</option>
@@ -125,6 +128,7 @@
         <div class="company-name">
             {{ company.cname|default:"Sonali Agro firm" }}
         </div>
+    
         <div class="period">
             <strong>{{ month_name }} {{ year }}.</strong>
             Total Bills: <strong>{{ total_bills }}</strong>

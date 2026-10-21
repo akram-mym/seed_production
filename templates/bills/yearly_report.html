@@ -52,7 +52,7 @@
     .signature-block {
         display: flex;
         justify-content: space-between;
-        margin-top: 80px;
+        margin-top: 100px;
     }
     .signature-block .sig {
         width: 45%;
@@ -75,6 +75,18 @@
         .page { page-break-after: always; }
         .page:last-child { page-break-after: auto; }
     }
+    /* ---- Customer banner ---- */
+        .customer-banner {
+            font-size: 15px;
+            font-weight: bold;
+            margin: 18px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #999;
+        }
+        .customer-banner small {
+            font-weight: normal;
+            color: #555;
+        }
 </style>
 {% endblock extra_css %}
 
@@ -108,11 +120,25 @@
         <div class="company-name">
             {{ company.cname|default:"Sonali Agro firm" }}
         </div>
+       
+
         <div class="period">
             <strong>Year: {{ year }}</strong>
         </div>
     </div>
-
+    {% if selected_customer %}
+            {% for grp in customers %}
+                <div class="customer-banner">
+                    Customer: {{ grp.customer }}
+                    <small>({{ grp.customer.pk|stringformat:"04d" }})</small>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="customer-banner">
+                All Seed Buyer Companies
+            </div>
+        {% endif %}
+        
     <table>
         <thead>
             <tr>
@@ -146,5 +172,6 @@
             <div class="sig">{{ sig }}</div>
         {% endfor %}
     </div>
+   
 </div>
 {% endblock content %}

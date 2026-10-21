@@ -239,7 +239,7 @@
             {% if pie_chart %}
             <div class="col-md-6">
                 <div class="card shadow-sm h-100">
-                    <div class="card-header"><h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Landlord Debt Distribution</h5></div>
+                    <div class="card-header"><h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>SeebBuyer Debt Distribution</h5></div>
                     <div class="card-body text-center">
                         <img src="data:image/png;base64,{{ pie_chart }}" class="img-fluid" alt="Pie Chart">
                     </div>
@@ -309,7 +309,7 @@
                                             {% if selected_landlord_id %}
                                                 {{ selected_landlord_name|default:"Filter" }}
                                             {% else %}
-                                                All Landlords
+                                                All SeebBuyer
                                             {% endif %}
                                         </button>
                                         <ul class="dropdown-menu" style="max-height: 300px; overflow-y: auto;">
@@ -346,13 +346,13 @@
 
         <!-- ===== LANDLORD TABLE ===== -->
         <div class="card mt-4 shadow-sm">
-            <div class="card-header"><h5 class="mb-0"><i class="fas fa-users me-2"></i>Top Landlords</h5></div>
+            <div class="card-header"><h5 class="mb-0"><i class="fas fa-users me-2"></i>Top SeedBuyers</h5></div>
             <div class="card-body table-responsive">
                 <table class="table table-bordered table-hover align-middle">
                     <thead class="table-dark">
                         <tr>
                             <th>#</th>
-                            <th>Landlord Name</th>
+                            <th>SeedBuyer Name</th>
                             <th>Total Debit</th>
                             <th>Total Credit</th>
                             <th>Bills</th>
@@ -379,7 +379,7 @@
                             </td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="6" class="text-center text-muted">No landlord data available</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted">No SeedBuyer data available</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -396,7 +396,7 @@
                         <tr>
                             <th>Bill No</th>
                             <th>Date</th>
-                            <th>Landlord</th>
+                            <th>SeedBuyer</th>
                             <th>Credit</th>
                             <th>Debit</th>
                             <th>Action</th>

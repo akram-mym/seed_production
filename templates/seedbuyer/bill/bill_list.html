@@ -539,6 +539,9 @@
                             <th>
                                 Entry Person
                             </th>
+                            <th>
+                               B year
+                            </th>   
 
                             <th>
                                 Action
@@ -717,7 +720,22 @@
                                 {% endif %}
 
                             </td>
+                            <td>
 
+                                {% if bill.byear %}
+
+                                    {{ bill.byear }}
+
+                                {% else %}
+
+                                    <span class="text-muted">
+                                        -
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+                            
 
                             <!-- ====================== -->
                             <!-- Action -->

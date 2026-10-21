@@ -1,10 +1,20 @@
 {% block content %}
 
 <div class="d-flex flex-wrap mb-3">
-    <a href="{% url 'bills:dashboard' %}" class="btn btn-outline-primary me-2 mb-2">Dashboard</a>
-    <a href="{% url 'bills:monthly_report' %}" class="btn btn-outline-primary me-2 mb-2">Monthly Report</a>
-    <a href="{% url 'bills:yearly_report' %}" class="btn btn-outline-primary me-2 mb-2">Yearly Report</a>
-    
-    
+    <a href="{% url 'bills:dashboard' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'dashboard' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+       Dashboard
+    </a>
+
+    <a href="{% url 'bills:monthly_report' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'monthly_report' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+       Monthly Report
+    </a>
+
+    <a href="{% url 'bills:yearly_report' %}"
+       class="btn me-2 mb-2 {% if request.resolver_match.url_name == 'yearly_report' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+       Yearly Report
+    </a>
 </div>
+
 {% endblock %}
